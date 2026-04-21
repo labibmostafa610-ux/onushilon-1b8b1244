@@ -1,0 +1,263 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { PageShell } from "@/components/PageShell";
+import { PageTransition } from "@/components/PageTransition";
+import { RequireAuth } from "@/components/RequireAuth";
+import { findSubject, findPaper, buildExamQuestions, type MCQ } from "@/data/mockTestData";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
+import { saveExam } from "@/lib/examSession";
+import { getRandomMcqs } from "@/server/mcq.functions";
+import { toast } from "sonner";
+
+interface SearchParams {
+  subject: string;
+  paper: string;
+}
+
+export const Route = createFileRoute("/exam/chapters")({
+  validateSearch: (search: Record<string, unknown>): SearchParams => ({
+    subject: String(search.subject ?? ""),
+    paper: String(search.paper ?? ""),
+  }),
+  head: () => ({
+    meta: [
+      { title: "অধ্যায় নির্বাচন — মক টেস্ট" },
+      { name: "description", content: "যে অধ্যায়গুলো থেকে পরীক্ষা দিতে চাও সেগুলো বেছে নাও।" },
+    ],
+  }),
+  component: () => (
+    <RequireAuth>
+      <ChaptersPage />
+    </RequireAuth>
+  ),
+});
+
+function ChaptersPage() {
+  const { subject: subjectId, paper: paperId } = Route.useSearch();
+  const navigate = useNavigate();
+  const subject = useMemo(() => findSubject(subjectId), [subjectId]);
+  const paper = useMemo(() => findPaper(subjectId, paperId), [subjectId, paperId]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [starting, setStarting] = useState(false);
+
+  if (!subject || !paper) {
+    return (
+      <PageShell title="মক টেস্ট">
+        <PageTransition>
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+            <AlertCircle className="mx-auto mb-3 h-8 w-8 text-destructive" />
+            <p className="text-[15px] text-foreground">বিষয় বা পত্র খুঁজে পাওয়া যায়নি।</p>
+            <Link
+              to="/exam/select"
+              className="mt-4 inline-block rounded-full bg-brand px-5 py-2 text-[14px] font-semibold text-brand-foreground"
+            >
+              আবার বেছে নাও
+            </Link>
+          </div>
+        </PageTransition>
+      </PageShell>
+    );
+  }
+
+  const allChapterIds = paper.chapters.map((c) => c.id);
+  const totalChapters = allChapterIds.length;
+
+  function toggle(id: string) {
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+  function selectAll() {
+    setPicked(allChapterIds);
+  }
+  function clearAll() {
+    setPicked([]);
+  }
+
+  async function handleStart() {
+    if (picked.length === 0 || !subject || !paper || starting) return;
+    setStarting(true);
+    try {
+      const quota = subject.quota;
+      // 1) Try the live question bank first.
+      let questions: MCQ[] = [];
+      try {
+        const res = await getRandomMcqs({ data: { chapterIds: picked, count: quota } } as any);
+        const dbRows = (res?.questions ?? []) as Array<{
+          id: string;
+          question: string;
+          option_a: string;
+          option_b: string;
+          option_c: string;
+          option_d: string;
+          correct_index: number;
+          explanation: string | null;
+        }>;
+        questions = dbRows.map((r) => ({
+          id: r.id,
+          question: r.question,
+          options: [r.option_a, r.option_b, r.option_c, r.option_d],
+          correctIndex: Math.max(0, Math.min(3, r.correct_index)) as 0 | 1 | 2 | 3,
+          explanation: r.explanation ?? "",
+        }));
+      } catch (e) {
+        console.warn("Live MCQ fetch failed, falling back to local pool", e);
+      }
+
+      // 2) Top up from local hardcoded pool if the bank is short.
+      if (questions.length < quota) {
+        const local = buildExamQuestions(subject.id, paper.id, picked);
+        const seen = new Set(questions.map((q) => q.question));
+        for (const q of local) {
+          if (questions.length >= quota) break;
+          if (!seen.has(q.question)) questions.push(q);
+        }
+      }
+
+      if (questions.length === 0) {
+        toast.error("কোনো প্রশ্ন পাওয়া যায়নি — অ্যাডমিনের সাথে যোগাযোগ করো।");
+        return;
+      }
+
+      const chapterNames = paper.chapters
+        .filter((c) => picked.includes(c.id))
+        .map((c) => c.name);
+
+      saveExam({
+        subjectId: subject.id,
+        subjectName: subject.name,
+        paperId: paper.id,
+        paperName: paper.name,
+        chapterIds: picked,
+        chapterNames,
+        questions,
+        answers: {},
+        startedAt: Date.now(),
+        durationSec: questions.length * 60, // 1 minute per MCQ
+      });
+      navigate({ to: "/exam/run" });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const showPaperBadge = subject.papers.length > 1;
+
+  return (
+    <PageShell title={subject.name}>
+      <PageTransition>
+        <div className="mb-4 flex items-center gap-2">
+          <Link
+            to="/exam/select"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
+            aria-label="ফেরত"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <p className="truncate text-[15px] text-muted-foreground">
+            ধাপ ২ — অধ্যায় বেছে নাও
+          </p>
+        </div>
+
+        <div
+          className="mb-5 rounded-2xl border-2 bg-card p-4"
+          style={{ borderColor: `color-mix(in oklab, ${subject.color} 40%, transparent)` }}
+        >
+          <div className="flex items-start gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={{
+                background: `color-mix(in oklab, ${subject.color} 18%, transparent)`,
+                color: subject.color,
+              }}
+            >
+              <BookOpen className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[16px] font-bold text-foreground leading-tight">
+                  {subject.name}
+                </p>
+                {showPaperBadge && (
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    style={{
+                      background: `color-mix(in oklab, ${subject.color} 22%, transparent)`,
+                      color: subject.color,
+                    }}
+                  >
+                    {paper.name}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[14px] text-muted-foreground">
+                মোট প্রশ্ন: <span className="font-semibold text-foreground">{subject.quota}</span> ·
+                সময়: <span className="font-semibold text-foreground">{subject.quota} মিনিট</span>
+              </p>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                {totalChapters}টি অধ্যায় থেকে যেগুলো ইচ্ছা বাছাই করো — প্রশ্ন সমানভাবে নেওয়া হবে।
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[18px] font-bold text-foreground">অধ্যায়সমূহ</h2>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={selectAll}
+              className="rounded-full border border-border bg-card px-3 py-1 text-[12px] font-medium text-foreground hover:bg-accent/40"
+            >
+              সব
+            </button>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="rounded-full border border-border bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground hover:bg-accent/40"
+            >
+              মুছো
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pb-28">
+          {paper.chapters.map((c, idx) => {
+            const checked = picked.includes(c.id);
+            return (
+              <Label
+                key={c.id}
+                htmlFor={c.id}
+                className={
+                  "flex cursor-pointer items-center gap-3 rounded-xl border-2 p-4 transition-colors " +
+                  (checked
+                    ? "border-brand bg-accent/40"
+                    : "border-border bg-card hover:bg-accent/20")
+                }
+              >
+                <Checkbox id={c.id} checked={checked} onCheckedChange={() => toggle(c.id)} />
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-[13px] font-bold text-foreground">
+                  {idx + 1}
+                </span>
+                <span className="flex-1 text-[16px] font-semibold text-foreground leading-tight">
+                  {c.name}
+                </span>
+              </Label>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleStart}
+          disabled={picked.length === 0 || starting}
+          className="fixed inset-x-0 bottom-20 z-30 mx-auto flex max-w-md items-center justify-center gap-2 rounded-full bg-brand px-6 py-3.5 text-[16px] font-semibold text-brand-foreground shadow-lg transition-all disabled:cursor-not-allowed disabled:opacity-40"
+          style={{ width: "calc(100% - 2.5rem)" }}
+        >
+          {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+          {starting ? "প্রশ্ন তৈরি হচ্ছে…" : `পরীক্ষা শুরু করো (${picked.length})`}
+        </button>
+      </PageTransition>
+    </PageShell>
+  );
+}

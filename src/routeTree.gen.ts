@@ -9,38 +9,308 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SetupProfileRouteImport } from './routes/setup-profile'
+import { Route as ResourcesRouteImport } from './routes/resources'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as PersonalInfoRouteImport } from './routes/personal-info'
+import { Route as HistoryRouteImport } from './routes/history'
+import { Route as ExamRouteImport } from './routes/exam'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as ResourcesMedicalRouteImport } from './routes/resources.medical'
+import { Route as ResourcesEngineeringRouteImport } from './routes/resources.engineering'
+import { Route as ExamSelectRouteImport } from './routes/exam.select'
+import { Route as ExamRunRouteImport } from './routes/exam.run'
+import { Route as ExamResultRouteImport } from './routes/exam.result'
+import { Route as ExamChaptersRouteImport } from './routes/exam.chapters'
+import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
+import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
 
+const SetupProfileRoute = SetupProfileRouteImport.update({
+  id: '/setup-profile',
+  path: '/setup-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResourcesRoute = ResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PersonalInfoRoute = PersonalInfoRouteImport.update({
+  id: '/personal-info',
+  path: '/personal-info',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExamRoute = ExamRouteImport.update({
+  id: '/exam',
+  path: '/exam',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ResourcesMedicalRoute = ResourcesMedicalRouteImport.update({
+  id: '/medical',
+  path: '/medical',
+  getParentRoute: () => ResourcesRoute,
+} as any)
+const ResourcesEngineeringRoute = ResourcesEngineeringRouteImport.update({
+  id: '/engineering',
+  path: '/engineering',
+  getParentRoute: () => ResourcesRoute,
+} as any)
+const ExamSelectRoute = ExamSelectRouteImport.update({
+  id: '/select',
+  path: '/select',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamRunRoute = ExamRunRouteImport.update({
+  id: '/run',
+  path: '/run',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamResultRoute = ExamResultRouteImport.update({
+  id: '/result',
+  path: '/result',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamChaptersRoute = ExamChaptersRouteImport.update({
+  id: '/chapters',
+  path: '/chapters',
+  getParentRoute: () => ExamRoute,
+} as any)
+const AdminMcqUploadRoute = AdminMcqUploadRouteImport.update({
+  id: '/mcq/upload',
+  path: '/mcq/upload',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMcqReviewRoute = AdminMcqReviewRouteImport.update({
+  id: '/mcq/review',
+  path: '/mcq/review',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/dashboard': typeof DashboardRoute
+  '/exam': typeof ExamRouteWithChildren
+  '/history': typeof HistoryRoute
+  '/personal-info': typeof PersonalInfoRoute
+  '/profile': typeof ProfileRoute
+  '/resources': typeof ResourcesRouteWithChildren
+  '/setup-profile': typeof SetupProfileRoute
+  '/exam/chapters': typeof ExamChaptersRoute
+  '/exam/result': typeof ExamResultRoute
+  '/exam/run': typeof ExamRunRoute
+  '/exam/select': typeof ExamSelectRoute
+  '/resources/engineering': typeof ResourcesEngineeringRoute
+  '/resources/medical': typeof ResourcesMedicalRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/mcq/review': typeof AdminMcqReviewRoute
+  '/admin/mcq/upload': typeof AdminMcqUploadRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
+  '/exam': typeof ExamRouteWithChildren
+  '/history': typeof HistoryRoute
+  '/personal-info': typeof PersonalInfoRoute
+  '/profile': typeof ProfileRoute
+  '/resources': typeof ResourcesRouteWithChildren
+  '/setup-profile': typeof SetupProfileRoute
+  '/exam/chapters': typeof ExamChaptersRoute
+  '/exam/result': typeof ExamResultRoute
+  '/exam/run': typeof ExamRunRoute
+  '/exam/select': typeof ExamSelectRoute
+  '/resources/engineering': typeof ResourcesEngineeringRoute
+  '/resources/medical': typeof ResourcesMedicalRoute
+  '/admin': typeof AdminIndexRoute
+  '/admin/mcq/review': typeof AdminMcqReviewRoute
+  '/admin/mcq/upload': typeof AdminMcqUploadRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/dashboard': typeof DashboardRoute
+  '/exam': typeof ExamRouteWithChildren
+  '/history': typeof HistoryRoute
+  '/personal-info': typeof PersonalInfoRoute
+  '/profile': typeof ProfileRoute
+  '/resources': typeof ResourcesRouteWithChildren
+  '/setup-profile': typeof SetupProfileRoute
+  '/exam/chapters': typeof ExamChaptersRoute
+  '/exam/result': typeof ExamResultRoute
+  '/exam/run': typeof ExamRunRoute
+  '/exam/select': typeof ExamSelectRoute
+  '/resources/engineering': typeof ResourcesEngineeringRoute
+  '/resources/medical': typeof ResourcesMedicalRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/mcq/review': typeof AdminMcqReviewRoute
+  '/admin/mcq/upload': typeof AdminMcqUploadRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/dashboard'
+    | '/exam'
+    | '/history'
+    | '/personal-info'
+    | '/profile'
+    | '/resources'
+    | '/setup-profile'
+    | '/exam/chapters'
+    | '/exam/result'
+    | '/exam/run'
+    | '/exam/select'
+    | '/resources/engineering'
+    | '/resources/medical'
+    | '/admin/'
+    | '/admin/mcq/review'
+    | '/admin/mcq/upload'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/dashboard'
+    | '/exam'
+    | '/history'
+    | '/personal-info'
+    | '/profile'
+    | '/resources'
+    | '/setup-profile'
+    | '/exam/chapters'
+    | '/exam/result'
+    | '/exam/run'
+    | '/exam/select'
+    | '/resources/engineering'
+    | '/resources/medical'
+    | '/admin'
+    | '/admin/mcq/review'
+    | '/admin/mcq/upload'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/dashboard'
+    | '/exam'
+    | '/history'
+    | '/personal-info'
+    | '/profile'
+    | '/resources'
+    | '/setup-profile'
+    | '/exam/chapters'
+    | '/exam/result'
+    | '/exam/run'
+    | '/exam/select'
+    | '/resources/engineering'
+    | '/resources/medical'
+    | '/admin/'
+    | '/admin/mcq/review'
+    | '/admin/mcq/upload'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
+  DashboardRoute: typeof DashboardRoute
+  ExamRoute: typeof ExamRouteWithChildren
+  HistoryRoute: typeof HistoryRoute
+  PersonalInfoRoute: typeof PersonalInfoRoute
+  ProfileRoute: typeof ProfileRoute
+  ResourcesRoute: typeof ResourcesRouteWithChildren
+  SetupProfileRoute: typeof SetupProfileRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/setup-profile': {
+      id: '/setup-profile'
+      path: '/setup-profile'
+      fullPath: '/setup-profile'
+      preLoaderRoute: typeof SetupProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/resources': {
+      id: '/resources'
+      path: '/resources'
+      fullPath: '/resources'
+      preLoaderRoute: typeof ResourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/personal-info': {
+      id: '/personal-info'
+      path: '/personal-info'
+      fullPath: '/personal-info'
+      preLoaderRoute: typeof PersonalInfoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exam': {
+      id: '/exam'
+      path: '/exam'
+      fullPath: '/exam'
+      preLoaderRoute: typeof ExamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,11 +318,126 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/resources/medical': {
+      id: '/resources/medical'
+      path: '/medical'
+      fullPath: '/resources/medical'
+      preLoaderRoute: typeof ResourcesMedicalRouteImport
+      parentRoute: typeof ResourcesRoute
+    }
+    '/resources/engineering': {
+      id: '/resources/engineering'
+      path: '/engineering'
+      fullPath: '/resources/engineering'
+      preLoaderRoute: typeof ResourcesEngineeringRouteImport
+      parentRoute: typeof ResourcesRoute
+    }
+    '/exam/select': {
+      id: '/exam/select'
+      path: '/select'
+      fullPath: '/exam/select'
+      preLoaderRoute: typeof ExamSelectRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/run': {
+      id: '/exam/run'
+      path: '/run'
+      fullPath: '/exam/run'
+      preLoaderRoute: typeof ExamRunRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/result': {
+      id: '/exam/result'
+      path: '/result'
+      fullPath: '/exam/result'
+      preLoaderRoute: typeof ExamResultRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/chapters': {
+      id: '/exam/chapters'
+      path: '/chapters'
+      fullPath: '/exam/chapters'
+      preLoaderRoute: typeof ExamChaptersRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/admin/mcq/upload': {
+      id: '/admin/mcq/upload'
+      path: '/mcq/upload'
+      fullPath: '/admin/mcq/upload'
+      preLoaderRoute: typeof AdminMcqUploadRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/mcq/review': {
+      id: '/admin/mcq/review'
+      path: '/mcq/review'
+      fullPath: '/admin/mcq/review'
+      preLoaderRoute: typeof AdminMcqReviewRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
+interface AdminRouteChildren {
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminMcqReviewRoute: typeof AdminMcqReviewRoute
+  AdminMcqUploadRoute: typeof AdminMcqUploadRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminIndexRoute: AdminIndexRoute,
+  AdminMcqReviewRoute: AdminMcqReviewRoute,
+  AdminMcqUploadRoute: AdminMcqUploadRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface ExamRouteChildren {
+  ExamChaptersRoute: typeof ExamChaptersRoute
+  ExamResultRoute: typeof ExamResultRoute
+  ExamRunRoute: typeof ExamRunRoute
+  ExamSelectRoute: typeof ExamSelectRoute
+}
+
+const ExamRouteChildren: ExamRouteChildren = {
+  ExamChaptersRoute: ExamChaptersRoute,
+  ExamResultRoute: ExamResultRoute,
+  ExamRunRoute: ExamRunRoute,
+  ExamSelectRoute: ExamSelectRoute,
+}
+
+const ExamRouteWithChildren = ExamRoute._addFileChildren(ExamRouteChildren)
+
+interface ResourcesRouteChildren {
+  ResourcesEngineeringRoute: typeof ResourcesEngineeringRoute
+  ResourcesMedicalRoute: typeof ResourcesMedicalRoute
+}
+
+const ResourcesRouteChildren: ResourcesRouteChildren = {
+  ResourcesEngineeringRoute: ResourcesEngineeringRoute,
+  ResourcesMedicalRoute: ResourcesMedicalRoute,
+}
+
+const ResourcesRouteWithChildren = ResourcesRoute._addFileChildren(
+  ResourcesRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
+  DashboardRoute: DashboardRoute,
+  ExamRoute: ExamRouteWithChildren,
+  HistoryRoute: HistoryRoute,
+  PersonalInfoRoute: PersonalInfoRoute,
+  ProfileRoute: ProfileRoute,
+  ResourcesRoute: ResourcesRouteWithChildren,
+  SetupProfileRoute: SetupProfileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
