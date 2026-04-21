@@ -115,6 +115,7 @@ export type Database = {
           created_by: string | null
           explanation: string | null
           id: string
+          image_description: string | null
           option_a: string
           option_b: string
           option_c: string
@@ -134,6 +135,7 @@ export type Database = {
           created_by?: string | null
           explanation?: string | null
           id?: string
+          image_description?: string | null
           option_a: string
           option_b: string
           option_c: string
@@ -153,6 +155,7 @@ export type Database = {
           created_by?: string | null
           explanation?: string | null
           id?: string
+          image_description?: string | null
           option_a?: string
           option_b?: string
           option_c?: string
@@ -267,6 +270,7 @@ export type Database = {
           created_by: string | null
           explanation: string | null
           id: string
+          image_description: string | null
           option_a: string
           option_b: string
           option_c: string
