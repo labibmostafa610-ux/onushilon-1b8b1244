@@ -114,7 +114,10 @@ function UploadPage() {
 
   const statusLabel = (() => {
     if (jobStatus === "queued") return "Queued — preparing to extract…";
-    if (jobStatus === "processing") return "Gemini is reading the PDF and extracting MCQs…";
+    if (jobStatus === "processing")
+      return jobInserted > 0
+        ? `Inserting MCQs… ${jobInserted} saved so far.`
+        : "Gemini is reading the PDF and extracting MCQs…";
     if (jobStatus === "completed") return `Done — inserted ${jobInserted} MCQs.`;
     if (jobStatus === "failed") return jobError ?? "Extraction failed";
     return null;
@@ -124,9 +127,10 @@ function UploadPage() {
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold text-foreground">Upload PDF & Extract MCQs</h1>
       <p className="mt-1 text-[14px] text-muted-foreground">
-        Pick the chapter, drop a PDF (max 20&nbsp;MB), and AI will extract every MCQ — including the
-        ব্যাখ্যা (explanation) — into the question bank as <em>pending</em> for your review.
-        Extraction runs in the background, so the page won't time out on long PDFs.
+        Pick the chapter, drop a PDF (max 20&nbsp;MB), and Gemini will extract every MCQ —
+        including the ব্যাখ্যা (explanation) and detailed descriptions of any diagrams — into
+        the question bank as <em>pending</em> for your review. Extraction runs server-side, so
+        large PDFs won't crash your browser.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4 rounded-2xl border border-border bg-card p-5">
@@ -213,15 +217,33 @@ function UploadPage() {
         </button>
 
         {statusLabel && jobStatus !== "completed" && jobStatus !== "failed" && (
-          <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3 text-[14px] text-foreground">
-            <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-muted-foreground" />
-            <div>
-              {statusLabel}
-              <div className="mt-1 text-[12px] text-muted-foreground">
-                Job&nbsp;ID: <code className="font-mono">{jobId?.slice(0, 8)}</code> · Safe to leave this page open;
-                it polls every few seconds.
+          <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3 text-[14px] text-foreground">
+            <div className="flex items-start gap-2">
+              <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-muted-foreground" />
+              <div className="flex-1">
+                <div className="font-medium">{statusLabel}</div>
+                <div className="mt-1 text-[12px] text-muted-foreground">
+                  Job&nbsp;ID: <code className="font-mono">{jobId?.slice(0, 8)}</code> · Safe to leave this page open;
+                  it polls every few seconds.
+                </div>
               </div>
             </div>
+            {/* Progress bar — indeterminate while reading PDF, then fills as rows insert */}
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              {jobInserted > 0 ? (
+                <div
+                  className="h-full rounded-full bg-brand transition-all duration-500"
+                  style={{ width: `${Math.min(100, (jobInserted / Math.max(jobInserted + 25, 50)) * 100)}%` }}
+                />
+              ) : (
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-brand/60" />
+              )}
+            </div>
+            {jobInserted > 0 && (
+              <div className="text-right text-[12px] font-medium text-foreground">
+                {jobInserted} MCQs saved
+              </div>
+            )}
           </div>
         )}
 
