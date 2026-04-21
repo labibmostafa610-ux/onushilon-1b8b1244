@@ -210,6 +210,14 @@ function RunExamPage() {
                     {q.question}
                   </p>
                 </div>
+                {(q as any).image_description && (
+                  <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[13.5px] leading-relaxed text-amber-900 dark:text-amber-200">
+                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                      📐 চিত্রের বিবরণ (Diagram Note)
+                    </div>
+                    {(q as any).image_description}
+                  </div>
+                )}
                 <div className="space-y-2">
                   {q.options.map((opt, oIdx) => {
                     const active = chosen === oIdx;
