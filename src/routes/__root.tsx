@@ -1,6 +1,9 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import { ThemeProvider } from "@/lib/theme";
+import { AuthProvider } from "@/lib/auth";
+import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   return (
@@ -29,14 +32,18 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "অনুশীলন — তোমার প্রস্তুতি সহায়ক" },
+      { name: "description", content: "এইচএসসি, এসএসসি ও অ্যাডমিশনের জন্য প্রশ্ন, বই এবং এক্সাম সিস্টেম সমন্বিত প্লাটফর্ম।" },
+      { name: "author", content: "Anushilan" },
+      { property: "og:title", content: "অনুশীলন — তোমার প্রস্তুতি সহায়ক" },
+      { property: "og:description", content: "এইচএসসি, এসএসসি ও অ্যাডমিশনের জন্য প্রশ্ন, বই এবং এক্সাম সিস্টেম সমন্বিত প্লাটফর্ম।" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "অনুশীলন — তোমার প্রস্তুতি সহায়ক" },
+      { name: "twitter:description", content: "এইচএসসি, এসএসসি ও অ্যাডমিশনের জন্য প্রশ্ন, বই এবং এক্সাম সিস্টেম সমন্বিত প্লাটফর্ম।" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bcd72f4c-a063-4c14-a2a2-8b2782796935" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bcd72f4c-a063-4c14-a2a2-8b2782796935" },
     ],
     links: [
       {
@@ -65,5 +72,12 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  return <Outlet />;
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <Outlet />
+        <Toaster />
+      </AuthProvider>
+    </ThemeProvider>
+  );
 }
