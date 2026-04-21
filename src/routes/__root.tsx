@@ -1,9 +1,11 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/lib/theme";
 import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
+import { installServerFnAuthInterceptor } from "@/lib/serverFnAuth";
 
 function NotFoundComponent() {
   return (
@@ -72,6 +74,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
+  useEffect(() => {
+    installServerFnAuthInterceptor();
+  }, []);
   return (
     <ThemeProvider>
       <AuthProvider>
