@@ -19,6 +19,7 @@ interface ChapterStat {
 function AdminDashboard() {
   const [stats, setStats] = useState<ChapterStat[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -26,8 +27,9 @@ function AdminDashboard() {
       try {
         const res = await getChapterStats();
         if (!cancelled) setStats((res.stats as ChapterStat[]) ?? []);
-      } catch (e) {
-        console.error(e);
+      } catch (e: any) {
+        console.error("getChapterStats failed", e);
+        if (!cancelled) setError(e?.message ?? "Failed to load chapter stats");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -81,7 +83,11 @@ function AdminDashboard() {
           <BookOpen className="h-4 w-4 text-muted-foreground" />
           Chapter coverage
         </h2>
-        {loading ? (
+        {error ? (
+          <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : loading ? (
           <p className="text-[13px] text-muted-foreground">Loading…</p>
         ) : (
           <div className="space-y-4">
