@@ -54,6 +54,11 @@ function UploadPage() {
         const j = res.job;
         setJobStatus(j.status as JobStatus);
         setJobInserted(j.inserted_count ?? 0);
+        // While still processing, error_message can hold a transient
+        // "Retrying… server busy" note. Show it as status, not as a failure.
+        if (j.status !== "failed") {
+          setJobError(j.error_message ?? null);
+        }
         if (j.status === "completed") {
           setBusy(false);
           toast.success(`${j.inserted_count} MCQs extracted. Head to Review to approve.`);
@@ -112,7 +117,13 @@ function UploadPage() {
     }
   }
 
+  const isRetrying =
+    (jobStatus === "processing" || jobStatus === "queued") &&
+    !!jobError &&
+    /retry|busy|503|502|504/i.test(jobError);
+
   const statusLabel = (() => {
+    if (isRetrying) return `⏳ Retrying… Gemini server is busy. ${jobError}`;
     if (jobStatus === "queued") return "Queued — preparing to extract…";
     if (jobStatus === "processing")
       return jobInserted > 0

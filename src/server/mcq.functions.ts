@@ -93,80 +93,124 @@ async function runExtractionInBackground(params: {
     const base64 = btoa(binary);
     const dataUrl = `data:application/pdf;base64,${base64}`;
 
-    const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-pro",
-        messages: [
-          { role: "system", content: MCQ_SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Extract every MCQ from this PDF. For each question, also capture the ব্যাখ্যা (explanation) text if printed.",
-              },
-              { type: "file", file: { filename: "source.pdf", file_data: dataUrl } },
-            ],
-          },
-        ],
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "save_mcqs",
-              description: "Save the list of extracted MCQs.",
-              parameters: {
-                type: "object",
-                properties: {
-                  questions: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        question: { type: "string" },
-                        options: {
-                          type: "array",
-                          items: { type: "string" },
-                          minItems: 4,
-                          maxItems: 4,
-                        },
-                        correctIndex: { type: "integer", minimum: 0, maximum: 3 },
-                        explanation: { type: "string" },
-                        imageDescription: {
-                          type: "string",
-                          description:
-                            "Detailed Bengali description of any diagram/figure attached to this question, so a student can visualise it. Null if no diagram.",
-                        },
-                        sourcePage: { type: "integer", minimum: 1 },
+    const aiBody = JSON.stringify({
+      model: "google/gemini-2.5-pro",
+      messages: [
+        { role: "system", content: MCQ_SYSTEM_PROMPT },
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: "Extract every MCQ from this PDF. For each question, also capture the ব্যাখ্যা (explanation) text if printed.",
+            },
+            { type: "file", file: { filename: "source.pdf", file_data: dataUrl } },
+          ],
+        },
+      ],
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "save_mcqs",
+            description: "Save the list of extracted MCQs.",
+            parameters: {
+              type: "object",
+              properties: {
+                questions: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      question: { type: "string" },
+                      options: {
+                        type: "array",
+                        items: { type: "string" },
+                        minItems: 4,
+                        maxItems: 4,
                       },
-                      required: ["question", "options", "correctIndex"],
-                      additionalProperties: false,
+                      correctIndex: { type: "integer", minimum: 0, maximum: 3 },
+                      explanation: { type: "string" },
+                      imageDescription: {
+                        type: "string",
+                        description:
+                          "Detailed Bengali description of any diagram/figure attached to this question, so a student can visualise it. Null if no diagram.",
+                      },
+                      sourcePage: { type: "integer", minimum: 1 },
                     },
+                    required: ["question", "options", "correctIndex"],
+                    additionalProperties: false,
                   },
                 },
-                required: ["questions"],
-                additionalProperties: false,
               },
+              required: ["questions"],
+              additionalProperties: false,
             },
           },
-        ],
-        tool_choice: { type: "function", function: { name: "save_mcqs" } },
-      }),
+        },
+      ],
+      tool_choice: { type: "function", function: { name: "save_mcqs" } },
     });
 
-    if (!aiResp.ok) {
-      const t = await aiResp.text().catch(() => "");
-      console.error(`[extraction job ${jobId}] AI HTTP ${aiResp.status}:`, t.slice(0, 1000));
-      if (aiResp.status === 429) return await fail("AI rate limit hit. Try again in a minute.");
+    // Retry on transient upstream errors (502/503/504/overloaded). Gemini frequently
+    // returns 503 when the model is temporarily overloaded — a short backoff usually
+    // succeeds. We surface the "retrying" state into the job row so the UI can show
+    // it instead of a raw HTML error blob.
+    const MAX_ATTEMPTS = 4;
+    const BACKOFFS_MS = [4000, 10000, 20000, 30000];
+    let aiResp: Response | null = null;
+    let lastErrText = "";
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: aiBody,
+      });
+
+      if (aiResp.ok) break;
+
+      lastErrText = await aiResp.text().catch(() => "");
+      console.error(
+        `[extraction job ${jobId}] AI HTTP ${aiResp.status} (attempt ${attempt}/${MAX_ATTEMPTS}):`,
+        lastErrText.slice(0, 500),
+      );
+
+      // Non-retryable
+      if (aiResp.status === 429)
+        return await fail("AI rate limit hit. Please wait a minute and try again.");
       if (aiResp.status === 402)
         return await fail("Lovable AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-      return await fail(`AI extraction failed (${aiResp.status}). ${t.slice(0, 200)}`);
+      if (aiResp.status < 500 && aiResp.status !== 408)
+        return await fail(`AI extraction failed (${aiResp.status}). Try a smaller PDF.`);
+
+      // Retryable (5xx / 408). Surface status in the job row so the UI shows
+      // "Retrying… server is busy" instead of the user thinking it crashed.
+      if (attempt < MAX_ATTEMPTS) {
+        const wait = BACKOFFS_MS[attempt - 1];
+        await supabaseAdmin
+          .from("mcq_extraction_jobs")
+          .update({
+            error_message: `Gemini server busy (HTTP ${aiResp.status}). Retrying in ${Math.round(wait / 1000)}s… (attempt ${attempt + 1}/${MAX_ATTEMPTS})`,
+          })
+          .eq("id", jobId);
+        await new Promise((r) => setTimeout(r, wait));
+      }
     }
+
+    if (!aiResp || !aiResp.ok) {
+      return await fail(
+        `Gemini is overloaded right now (HTTP ${aiResp?.status ?? "?"}) after ${MAX_ATTEMPTS} retries. Please wait a few minutes and try again, or upload a smaller PDF.`,
+      );
+    }
+
+    // Clear the transient "retrying" message now that we have a successful response.
+    await supabaseAdmin
+      .from("mcq_extraction_jobs")
+      .update({ error_message: null })
+      .eq("id", jobId);
 
     // Read body as text first so we can log it on parse failure.
     const rawBody = await aiResp.text();
