@@ -4,7 +4,7 @@ import { PageShell } from "@/components/PageShell";
 import { PageTransition } from "@/components/PageTransition";
 import { RequireAuth } from "@/components/RequireAuth";
 import { SUBJECTS, type Subject, type Paper } from "@/data/mockTestData";
-import { ArrowLeft, BookOpen, ChevronRight, Clock, FileText } from "lucide-react";
+import { ArrowLeft, BookOpen } from "lucide-react";
 
 export const Route = createFileRoute("/exam/select")({
   head: () => ({
@@ -97,7 +97,7 @@ function PaperGroup({
       <h2 className="mb-3 text-[14px] font-bold uppercase tracking-wide text-muted-foreground">
         {title}
       </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
         {entries.map((e) => (
           <PaperCard
             key={`${e.subject.id}-${e.paper.id}`}
@@ -111,55 +111,41 @@ function PaperGroup({
 }
 
 function PaperCard({ entry, onClick }: { entry: PaperEntry; onClick: () => void }) {
-  const { subject, paper, quota } = entry;
-  const chapters = paper.chapters.length;
+  const { subject, paper } = entry;
   // Hide the paper sub-label when the subject has only one paper (e.g. ICT)
   const showPaperBadge = subject.papers.length > 1;
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-3 rounded-2xl border-2 bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]"
+      className="group flex aspect-square w-full flex-col items-center justify-center gap-4 rounded-2xl border-2 bg-card p-5 text-center transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98]"
       style={{ borderColor: `color-mix(in oklab, ${subject.color} 40%, transparent)` }}
     >
       <span
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
         style={{
           background: `color-mix(in oklab, ${subject.color} 18%, transparent)`,
           color: subject.color,
         }}
       >
-        <BookOpen className="h-6 w-6" />
+        <BookOpen className="h-8 w-8" />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate text-[17px] font-bold text-foreground leading-tight">
-            {subject.name}
-          </p>
-          {showPaperBadge && (
-            <span
-              className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
-              style={{
-                background: `color-mix(in oklab, ${subject.color} 22%, transparent)`,
-                color: subject.color,
-              }}
-            >
-              {paper.name}
-            </span>
-          )}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground leading-snug">
-          <span className="inline-flex items-center gap-1">
-            <FileText className="h-3.5 w-3.5" />
-            {chapters}টি অধ্যায়
+      <div className="flex flex-col items-center gap-2">
+        <p className="text-[20px] font-extrabold leading-tight text-foreground sm:text-[22px]">
+          {subject.name}
+        </p>
+        {showPaperBadge && (
+          <span
+            className="rounded-full px-3 py-1 text-[12px] font-bold"
+            style={{
+              background: `color-mix(in oklab, ${subject.color} 22%, transparent)`,
+              color: subject.color,
+            }}
+          >
+            {paper.name}
           </span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" />
-            {quota}টি প্রশ্ন · {quota} মিনিট
-          </span>
-        </div>
+        )}
       </div>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
     </button>
   );
 }
