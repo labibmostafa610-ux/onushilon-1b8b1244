@@ -117,7 +117,13 @@ function UploadPage() {
     }
   }
 
+  const isRetrying =
+    (jobStatus === "processing" || jobStatus === "queued") &&
+    !!jobError &&
+    /retry|busy|503|502|504/i.test(jobError);
+
   const statusLabel = (() => {
+    if (isRetrying) return `⏳ Retrying… Gemini server is busy. ${jobError}`;
     if (jobStatus === "queued") return "Queued — preparing to extract…";
     if (jobStatus === "processing")
       return jobInserted > 0
