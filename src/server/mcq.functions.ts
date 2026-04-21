@@ -28,8 +28,9 @@ Rules:
 3. Preserve the original Bengali script EXACTLY as printed — do NOT translate, transliterate, or paraphrase. Keep মাত্রা, যুক্তাক্ষর, এবং গাণিতিক চিহ্ন intact.
 4. **Correct answer**: Look for "উত্তর", "সঠিক উত্তর", "Ans", "Answer", or an answer key. Map to correctIndex (0=ক, 1=খ, 2=গ, 3=ঘ). If absolutely no answer is visible, set correctIndex to 0.
 5. **Explanation (CRITICAL)**: For each question, look for an explanation block introduced by "ব্যাখ্যা", "ব্যাখ্যাঃ", "সমাধান", "Solution", or "Explanation" — usually appearing right after the answer. Capture the FULL explanation text verbatim (including formulas and step-by-step working) and put it in the "explanation" field. If no explanation is present for a question, set explanation to null.
-6. Keep options concise — STRIP leading labels like "(ক)", "ক)", "ক।", "i.", "A)" from each option string.
-7. Return ALL questions found in one tool call. If no MCQs are present, return an empty list.`;
+6. **Diagrams / Images (CRITICAL for Physics, Chemistry, Math, Biology)**: If a question has an associated diagram, figure, circuit, vector arrows, graph, geometric shape, chemical structure, or any visual element that the student must look at to answer, write a detailed Bengali "imageDescription" so a student who cannot see the picture can still visualise the problem. Describe: type of figure, labels (e.g. A, B, θ, F, v), arrows and their directions, axes, angles, circuit components, geometry, and any numerical values shown in the picture. Be specific — e.g. "একটি সমকোণী ত্রিভুজ ABC যেখানে কোণ B = 90°, AB = 3 সেমি, BC = 4 সেমি" or "একটি ভেক্টর চিত্র, x-অক্ষের সাথে 30° কোণে F = 10N বল প্রয়োগ করা হয়েছে।". If the question has NO diagram, set imageDescription to null. NEVER invent a diagram that isn't there.
+7. Keep options concise — STRIP leading labels like "(ক)", "ক)", "ক।", "i.", "A)" from each option string.
+8. Return ALL questions found in one tool call. If no MCQs are present, return an empty list.`;
 
 // ---------- extract from PDF (background job pattern) ----------
 // Cloudflare Workers have a hard request timeout. Gemini PDF extraction can
@@ -136,6 +137,11 @@ async function runExtractionInBackground(params: {
                         },
                         correctIndex: { type: "integer", minimum: 0, maximum: 3 },
                         explanation: { type: "string" },
+                        imageDescription: {
+                          type: "string",
+                          description:
+                            "Detailed Bengali description of any diagram/figure attached to this question, so a student can visualise it. Null if no diagram.",
+                        },
                         sourcePage: { type: "integer", minimum: 1 },
                       },
                       required: ["question", "options", "correctIndex"],
@@ -192,6 +198,7 @@ async function runExtractionInBackground(params: {
         options: string[];
         correctIndex: number;
         explanation?: string;
+        imageDescription?: string | null;
         sourcePage?: number;
       }>;
     } = { questions: [] };
@@ -248,6 +255,10 @@ async function runExtractionInBackground(params: {
         option_d: String(q.options[3]).trim(),
         correct_index: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
         explanation: q.explanation && q.explanation.trim() ? q.explanation.trim() : null,
+        image_description:
+          q.imageDescription && String(q.imageDescription).trim()
+            ? String(q.imageDescription).trim()
+            : null,
         status: "pending" as const,
         source_pdf: storagePath,
         source_page: q.sourcePage ?? null,
@@ -256,11 +267,18 @@ async function runExtractionInBackground(params: {
 
     let totalInserted = 0;
     if (rows.length > 0) {
-      for (let i = 0; i < rows.length; i += 100) {
-        const slice = rows.slice(i, i + 100);
+      // Insert in small batches and update progress after each batch so the
+      // upload UI's progress bar advances in real time while polling.
+      const BATCH = 25;
+      for (let i = 0; i < rows.length; i += BATCH) {
+        const slice = rows.slice(i, i + BATCH);
         const { error: insErr } = await supabaseAdmin.from("mcq_questions").insert(slice);
         if (insErr) return await fail("Database insert failed: " + insErr.message);
         totalInserted += slice.length;
+        await supabaseAdmin
+          .from("mcq_extraction_jobs")
+          .update({ inserted_count: totalInserted })
+          .eq("id", jobId);
       }
     }
 
