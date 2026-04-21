@@ -14,16 +14,288 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      exam_results: {
+        Row: {
+          auto_submitted: boolean
+          chapter_names: string[]
+          created_at: string
+          exam_key: string
+          exam_metadata: Json | null
+          id: string
+          paper_name: string | null
+          score: number
+          subject_name: string
+          time_taken_sec: number
+          total_questions: number
+          user_id: string
+        }
+        Insert: {
+          auto_submitted?: boolean
+          chapter_names?: string[]
+          created_at?: string
+          exam_key: string
+          exam_metadata?: Json | null
+          id?: string
+          paper_name?: string | null
+          score: number
+          subject_name: string
+          time_taken_sec: number
+          total_questions: number
+          user_id: string
+        }
+        Update: {
+          auto_submitted?: boolean
+          chapter_names?: string[]
+          created_at?: string
+          exam_key?: string
+          exam_metadata?: Json | null
+          id?: string
+          paper_name?: string | null
+          score?: number
+          subject_name?: string
+          time_taken_sec?: number
+          total_questions?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcq_extraction_jobs: {
+        Row: {
+          chapter_id: string
+          created_at: string
+          created_by: string | null
+          error_message: string | null
+          finished_at: string | null
+          id: string
+          inserted_count: number
+          paper_id: string
+          started_at: string | null
+          status: string
+          storage_path: string
+          subject_id: string
+          updated_at: string
+        }
+        Insert: {
+          chapter_id: string
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          inserted_count?: number
+          paper_id: string
+          started_at?: string | null
+          status?: string
+          storage_path: string
+          subject_id: string
+          updated_at?: string
+        }
+        Update: {
+          chapter_id?: string
+          created_at?: string
+          created_by?: string | null
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          inserted_count?: number
+          paper_id?: string
+          started_at?: string | null
+          status?: string
+          storage_path?: string
+          subject_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      mcq_questions: {
+        Row: {
+          chapter_id: string
+          correct_index: number
+          created_at: string
+          created_by: string | null
+          explanation: string | null
+          id: string
+          option_a: string
+          option_b: string
+          option_c: string
+          option_d: string
+          paper_id: string
+          question: string
+          source_page: number | null
+          source_pdf: string | null
+          status: string
+          subject_id: string
+          updated_at: string
+        }
+        Insert: {
+          chapter_id: string
+          correct_index: number
+          created_at?: string
+          created_by?: string | null
+          explanation?: string | null
+          id?: string
+          option_a: string
+          option_b: string
+          option_c: string
+          option_d: string
+          paper_id: string
+          question: string
+          source_page?: number | null
+          source_pdf?: string | null
+          status?: string
+          subject_id: string
+          updated_at?: string
+        }
+        Update: {
+          chapter_id?: string
+          correct_index?: number
+          created_at?: string
+          created_by?: string | null
+          explanation?: string | null
+          id?: string
+          option_a?: string
+          option_b?: string
+          option_c?: string
+          option_d?: string
+          paper_id?: string
+          question?: string
+          source_page?: number | null
+          source_pdf?: string | null
+          status?: string
+          subject_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          college: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          institution: string | null
+          klass: string | null
+          name: string | null
+          phone: string | null
+          phone_number: string | null
+          standard: string | null
+          study_group: string | null
+          updated_at: string
+        }
+        Insert: {
+          college?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+          institution?: string | null
+          klass?: string | null
+          name?: string | null
+          phone?: string | null
+          phone_number?: string | null
+          standard?: string | null
+          study_group?: string | null
+          updated_at?: string
+        }
+        Update: {
+          college?: string | null
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          institution?: string | null
+          klass?: string | null
+          name?: string | null
+          phone?: string | null
+          phone_number?: string | null
+          standard?: string | null
+          study_group?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_exam_rank: {
+        Args: { _exam_key: string; _score: number; _time_taken_sec: number }
+        Returns: {
+          rank: number
+          total: number
+        }[]
+      }
+      get_mcq_chapter_stats: {
+        Args: never
+        Returns: {
+          approved_count: number
+          chapter_id: string
+          paper_id: string
+          pending_count: number
+          subject_id: string
+        }[]
+      }
+      get_random_mcqs: {
+        Args: { _chapter_ids: string[]; _count: number }
+        Returns: {
+          chapter_id: string
+          correct_index: number
+          created_at: string
+          created_by: string | null
+          explanation: string | null
+          id: string
+          option_a: string
+          option_b: string
+          option_c: string
+          option_d: string
+          paper_id: string
+          question: string
+          source_page: number | null
+          source_pdf: string | null
+          status: string
+          subject_id: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "mcq_questions"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +422,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const
