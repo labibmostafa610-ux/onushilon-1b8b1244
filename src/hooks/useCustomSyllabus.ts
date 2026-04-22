@@ -1,10 +1,15 @@
 import { useEffect, useState, useCallback } from "react";
-import { loadCustomSyllabus, type CustomSubject } from "@/lib/customSyllabus";
+import {
+  loadCustomExams,
+  flattenSubjects,
+  type CustomExam,
+  type CustomSubject,
+} from "@/lib/customSyllabus";
 
 export function useCustomSyllabus() {
-  const [data, setData] = useState<CustomSubject[]>(() => loadCustomSyllabus());
+  const [exams, setExams] = useState<CustomExam[]>(() => loadCustomExams());
 
-  const refresh = useCallback(() => setData(loadCustomSyllabus()), []);
+  const refresh = useCallback(() => setExams(loadCustomExams()), []);
 
   useEffect(() => {
     const onChange = () => refresh();
@@ -16,5 +21,8 @@ export function useCustomSyllabus() {
     };
   }, [refresh]);
 
-  return { data, refresh };
+  // Backwards-compat: `data` returns flattened subject list (used by routine page).
+  const data: CustomSubject[] = flattenSubjects(exams);
+
+  return { exams, data, refresh };
 }
