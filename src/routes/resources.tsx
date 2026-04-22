@@ -96,8 +96,11 @@ const questionBankCategories = [
 function ResourcesPage() {
   const [activeCategory, setActiveCategory] = useState<null | "engineering" | "medical" | "varsity">(null);
   const [query, setQuery] = useState("");
-  const [sscOpen, setSscOpen] = useState(true);
-  const [hscOpen, setHscOpen] = useState(false);
+  // Mutually exclusive level selector — HSC click korle SSC band hoye jabe ebong vice-versa.
+  const [activeLevel, setActiveLevel] = useState<"ssc" | "hsc">("ssc");
+  const sscOpen = activeLevel === "ssc";
+  const hscOpen = activeLevel === "hsc";
+  const selectLevel = (lvl: "ssc" | "hsc") => setActiveLevel((cur) => (cur === lvl ? cur : lvl));
   const [hscBooksOpen, setHscBooksOpen] = useState(false);
   const [hscGuidesOpen, setHscGuidesOpen] = useState(false);
 
@@ -210,10 +213,11 @@ function ResourcesPage() {
         />
       </div>
 
-      {/* SSC Segment */}
+      {/* SSC / HSC selector — exclusive segment behavior */}
       <SegmentHeader
         open={sscOpen}
-        onToggle={() => setSscOpen((v) => !v)}
+        active={sscOpen}
+        onToggle={() => selectLevel("ssc")}
         title="এসএসসি"
         subtitle={`${sscBooks.length.toLocaleString("bn-BD")} টি বই`}
         tone="var(--chart-2)"
@@ -221,7 +225,7 @@ function ResourcesPage() {
       />
       {sscOpen && (
         <section
-          className="mb-5 rounded-2xl border-2 bg-card/50 p-4"
+          className="mb-5 rounded-2xl border-2 bg-card/50 p-4 animate-fade-in"
           style={{ borderColor: "color-mix(in oklab, var(--chart-2) 35%, transparent)" }}
         >
           {filteredSsc.length === 0 ? (
@@ -241,7 +245,8 @@ function ResourcesPage() {
       {/* HSC Segment */}
       <SegmentHeader
         open={hscOpen}
-        onToggle={() => setHscOpen((v) => !v)}
+        active={hscOpen}
+        onToggle={() => selectLevel("hsc")}
         title="এইচএসসি"
         subtitle={`${books.length.toLocaleString("bn-BD")} টি বই + টেস্ট পেপার`}
         tone="var(--chart-4)"
@@ -370,6 +375,7 @@ function ResourcesPage() {
 
 function SegmentHeader({
   open,
+  active = false,
   onToggle,
   title,
   subtitle,
@@ -377,24 +383,38 @@ function SegmentHeader({
   icon,
 }: {
   open: boolean;
+  active?: boolean;
   onToggle: () => void;
   title: string;
   subtitle: string;
   tone: string;
   icon: React.ReactNode;
 }) {
+  const isActive = active || open;
   return (
     <button
       onClick={onToggle}
       aria-expanded={open}
-      className="mb-3 flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md"
-      style={{ borderColor: `color-mix(in oklab, ${tone} 50%, transparent)` }}
+      aria-pressed={isActive}
+      className="mb-3 flex w-full items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] active:translate-y-0"
+      style={{
+        background: isActive
+          ? `color-mix(in oklab, ${tone} 14%, var(--card))`
+          : "var(--card)",
+        borderColor: isActive
+          ? tone
+          : `color-mix(in oklab, ${tone} 30%, transparent)`,
+        boxShadow: isActive
+          ? `0 6px 20px -10px color-mix(in oklab, ${tone} 70%, transparent), inset 0 0 0 1px color-mix(in oklab, ${tone} 40%, transparent)`
+          : undefined,
+      }}
     >
       <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200"
         style={{
-          background: `color-mix(in oklab, ${tone} 18%, transparent)`,
+          background: `color-mix(in oklab, ${tone} ${isActive ? 28 : 18}%, transparent)`,
           color: tone,
+          transform: isActive ? "scale(1.05)" : undefined,
         }}
       >
         {icon}
@@ -403,6 +423,17 @@ function SegmentHeader({
         <p className="text-[20px] font-bold text-foreground leading-tight">{title}</p>
         <p className="mt-0.5 text-[18px] text-muted-foreground leading-snug">{subtitle}</p>
       </div>
+      {isActive && (
+        <span
+          className="hidden sm:inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide"
+          style={{
+            background: `color-mix(in oklab, ${tone} 22%, transparent)`,
+            color: tone,
+          }}
+        >
+          Active
+        </span>
+      )}
       {open ? <ChevronUp className="h-5 w-5 text-brand" /> : <ChevronDown className="h-5 w-5 text-brand" />}
     </button>
   );
