@@ -375,6 +375,7 @@ function ResourcesPage() {
 
 function SegmentHeader({
   open,
+  active = false,
   onToggle,
   title,
   subtitle,
@@ -382,24 +383,38 @@ function SegmentHeader({
   icon,
 }: {
   open: boolean;
+  active?: boolean;
   onToggle: () => void;
   title: string;
   subtitle: string;
   tone: string;
   icon: React.ReactNode;
 }) {
+  const isActive = active || open;
   return (
     <button
       onClick={onToggle}
       aria-expanded={open}
-      className="mb-3 flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md"
-      style={{ borderColor: `color-mix(in oklab, ${tone} 50%, transparent)` }}
+      aria-pressed={isActive}
+      className="mb-3 flex w-full items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] active:translate-y-0"
+      style={{
+        background: isActive
+          ? `color-mix(in oklab, ${tone} 14%, var(--card))`
+          : "var(--card)",
+        borderColor: isActive
+          ? tone
+          : `color-mix(in oklab, ${tone} 30%, transparent)`,
+        boxShadow: isActive
+          ? `0 6px 20px -10px color-mix(in oklab, ${tone} 70%, transparent), inset 0 0 0 1px color-mix(in oklab, ${tone} 40%, transparent)`
+          : undefined,
+      }}
     >
       <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200"
         style={{
-          background: `color-mix(in oklab, ${tone} 18%, transparent)`,
+          background: `color-mix(in oklab, ${tone} ${isActive ? 28 : 18}%, transparent)`,
           color: tone,
+          transform: isActive ? "scale(1.05)" : undefined,
         }}
       >
         {icon}
@@ -408,6 +423,17 @@ function SegmentHeader({
         <p className="text-[20px] font-bold text-foreground leading-tight">{title}</p>
         <p className="mt-0.5 text-[18px] text-muted-foreground leading-snug">{subtitle}</p>
       </div>
+      {isActive && (
+        <span
+          className="hidden sm:inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide"
+          style={{
+            background: `color-mix(in oklab, ${tone} 22%, transparent)`,
+            color: tone,
+          }}
+        >
+          Active
+        </span>
+      )}
       {open ? <ChevronUp className="h-5 w-5 text-brand" /> : <ChevronDown className="h-5 w-5 text-brand" />}
     </button>
   );
