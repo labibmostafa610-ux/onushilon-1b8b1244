@@ -220,7 +220,7 @@ function QuestionList({
   result,
 }: {
   indices: number[];
-  kind: "correct" | "wrong" | "skipped";
+  kind: FilterKind;
   result: NonNullable<ReturnType<typeof loadResult>>;
 }) {
   if (indices.length === 0) {
