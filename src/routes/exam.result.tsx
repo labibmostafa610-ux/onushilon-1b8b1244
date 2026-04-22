@@ -22,8 +22,11 @@ export const Route = createFileRoute("/exam/result")({
 
 const OPTION_LABELS = ["i", "ii", "iii", "iv"] as const;
 
+type FilterKind = "all" | "correct" | "wrong" | "skipped";
+
 function ResultPage() {
   const [result] = useState(() => loadResult());
+  const [filter, setFilter] = useState<FilterKind>("all");
 
   const stats = useMemo(() => {
     if (!result) return { correct: [], wrong: [], skipped: [], total: 0 };
@@ -81,41 +84,65 @@ function ResultPage() {
           )}
         </p>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <Stat
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          <StatButton
+            icon={<Trophy className="h-4 w-4" />}
+            label="সব"
+            value={stats.total}
+            color="var(--brand)"
+            active={filter === "all"}
+            onClick={() => setFilter("all")}
+          />
+          <StatButton
             icon={<CheckCircle2 className="h-4 w-4" />}
             label="সঠিক"
             value={stats.correct.length}
             color="var(--success)"
+            active={filter === "correct"}
+            onClick={() => setFilter("correct")}
           />
-          <Stat
+          <StatButton
             icon={<XCircle className="h-4 w-4" />}
             label="ভুল"
             value={stats.wrong.length}
             color="var(--destructive)"
+            active={filter === "wrong"}
+            onClick={() => setFilter("wrong")}
           />
-          <Stat
+          <StatButton
             icon={<MinusCircle className="h-4 w-4" />}
             label="স্কিপ"
             value={stats.skipped.length}
             color="var(--muted-foreground)"
+            active={filter === "skipped"}
+            onClick={() => setFilter("skipped")}
           />
         </div>
       </section>
 
-      <Tabs defaultValue="correct" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="correct" className="text-[13px]">
+      <Tabs value={filter} onValueChange={(v) => setFilter(v as FilterKind)} className="w-full">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="all" className="text-[12px]">
+            সব ({stats.total})
+          </TabsTrigger>
+          <TabsTrigger value="correct" className="text-[12px]">
             সঠিক ({stats.correct.length})
           </TabsTrigger>
-          <TabsTrigger value="wrong" className="text-[13px]">
+          <TabsTrigger value="wrong" className="text-[12px]">
             ভুল ({stats.wrong.length})
           </TabsTrigger>
-          <TabsTrigger value="skipped" className="text-[13px]">
+          <TabsTrigger value="skipped" className="text-[12px]">
             স্কিপ ({stats.skipped.length})
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="all" className="mt-4">
+          <QuestionList
+            indices={result.questions.map((_, i) => i)}
+            kind="all"
+            result={result}
+          />
+        </TabsContent>
         <TabsContent value="correct" className="mt-4">
           <QuestionList indices={stats.correct} kind="correct" result={result} />
         </TabsContent>
@@ -146,23 +173,31 @@ function ResultPage() {
   );
 }
 
-function Stat({
+function StatButton({
   icon,
   label,
   value,
   color,
+  active,
+  onClick,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
   color: string;
+  active: boolean;
+  onClick: () => void;
 }) {
   return (
-    <div
-      className="rounded-xl border p-2.5"
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className="rounded-xl border p-2.5 text-center transition-all active:scale-95"
       style={{
-        background: `color-mix(in oklab, ${color} 10%, transparent)`,
-        borderColor: `color-mix(in oklab, ${color} 30%, transparent)`,
+        background: `color-mix(in oklab, ${color} ${active ? 22 : 10}%, transparent)`,
+        borderColor: `color-mix(in oklab, ${color} ${active ? 70 : 30}%, transparent)`,
+        boxShadow: active ? `0 0 0 2px color-mix(in oklab, ${color} 40%, transparent)` : undefined,
       }}
     >
       <div
@@ -175,7 +210,7 @@ function Stat({
         {value}
       </p>
       <p className="mt-0.5 text-[11px] text-muted-foreground">{label}</p>
-    </div>
+    </button>
   );
 }
 
@@ -185,7 +220,7 @@ function QuestionList({
   result,
 }: {
   indices: number[];
-  kind: "correct" | "wrong" | "skipped";
+  kind: FilterKind;
   result: NonNullable<ReturnType<typeof loadResult>>;
 }) {
   if (indices.length === 0) {
