@@ -90,7 +90,9 @@ export type Database = {
           chapter_id: string
           created_at: string
           created_by: string | null
+          current_chunk: number
           error_message: string | null
+          file_name: string | null
           file_size_bytes: number | null
           finished_at: string | null
           id: string
@@ -107,6 +109,8 @@ export type Database = {
           storage_path: string
           subject_id: string
           timeout_at: string | null
+          total_chunks: number | null
+          total_pages: number | null
           updated_at: string
         }
         Insert: {
@@ -115,7 +119,9 @@ export type Database = {
           chapter_id: string
           created_at?: string
           created_by?: string | null
+          current_chunk?: number
           error_message?: string | null
+          file_name?: string | null
           file_size_bytes?: number | null
           finished_at?: string | null
           id?: string
@@ -132,6 +138,8 @@ export type Database = {
           storage_path: string
           subject_id: string
           timeout_at?: string | null
+          total_chunks?: number | null
+          total_pages?: number | null
           updated_at?: string
         }
         Update: {
@@ -140,7 +148,9 @@ export type Database = {
           chapter_id?: string
           created_at?: string
           created_by?: string | null
+          current_chunk?: number
           error_message?: string | null
+          file_name?: string | null
           file_size_bytes?: number | null
           finished_at?: string | null
           id?: string
@@ -157,6 +167,8 @@ export type Database = {
           storage_path?: string
           subject_id?: string
           timeout_at?: string | null
+          total_chunks?: number | null
+          total_pages?: number | null
           updated_at?: string
         }
         Relationships: []
