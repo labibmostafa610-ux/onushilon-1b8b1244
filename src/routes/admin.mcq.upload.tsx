@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   startMcqExtraction,
   getExtractionJob,
+  processMcqExtractionJob,
   extractMcqsFromText,
 } from "@/server/mcq.functions";
 import { toast } from "sonner";
@@ -48,41 +49,67 @@ function UploadPage() {
     setChapterId(p.chapters[0].id);
   }
 
-  // Poll job status every 4 seconds while a job is active
+  // Drive the job: each tick, ask the server to process the next chunk.
+  // The server function returns the latest job state, so a single round-trip
+  // both advances the work AND refreshes the UI. No more passive "queued".
   useEffect(() => {
     if (!jobId || !session) return;
     if (jobStatus === "completed" || jobStatus === "failed") return;
 
+    let cancelled = false;
+    let inFlight = false;
+
     async function tick() {
+      if (cancelled || inFlight) return;
+      inFlight = true;
       try {
-        const res = await getExtractionJob({
+        const isTerminal = (s: string) =>
+          s === "completed" || s === "failed" || s === "timed_out" || s === "cancelled";
+        // Advance one chunk (also returns refreshed job).
+        const res = await processMcqExtractionJob({
           data: { jobId: jobId! },
           headers: { Authorization: `Bearer ${session!.access_token}` },
         } as any);
         const j = res.job;
+        if (cancelled) return;
         setJobStatus(j.status as JobStatus);
         setJobInserted(j.inserted_count ?? 0);
-        // While still processing, error_message can hold a transient
-        // "Retrying… server busy" note. Show it as status, not as a failure.
-        if (j.status !== "failed") {
-          setJobError(j.error_message ?? null);
-        }
+        if (j.status !== "failed") setJobError(j.error_message ?? null);
+
         if (j.status === "completed") {
           setBusy(false);
           toast.success(`${j.inserted_count} MCQs extracted. Head to Review to approve.`);
-        } else if (j.status === "failed") {
+        } else if (isTerminal(j.status)) {
           setBusy(false);
           setJobError(j.error_message ?? "Extraction failed");
           toast.error(j.error_message ?? "Extraction failed");
         }
       } catch (e: any) {
-        console.error("Poll failed:", e);
+        console.error("Process tick failed:", e);
+        // Fall back to a passive read so the UI still updates.
+        try {
+          const res = await getExtractionJob({
+            data: { jobId: jobId! },
+            headers: { Authorization: `Bearer ${session!.access_token}` },
+          } as any);
+          const j = res.job;
+          if (!cancelled) {
+            setJobStatus(j.status as JobStatus);
+            setJobInserted(j.inserted_count ?? 0);
+            setJobError(j.error_message ?? null);
+          }
+        } catch (err) {
+          console.error("Status fallback failed:", err);
+        }
+      } finally {
+        inFlight = false;
       }
     }
 
     tick();
-    pollRef.current = setInterval(tick, 4000);
+    pollRef.current = setInterval(tick, 2500);
     return () => {
+      cancelled = true;
       if (pollRef.current) clearInterval(pollRef.current);
     };
   }, [jobId, jobStatus, session]);
