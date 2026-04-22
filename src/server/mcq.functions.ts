@@ -541,27 +541,38 @@ async function processNextChunk(job: ExtractionJobRow) {
 
   const response = await callAi(job.id, buildAiBody(chunkDataUrl, chunkLabel));
   const parsed = parseAiQuestions(await response.text());
-  const rows = (parsed.questions ?? [])
-    .filter((q) => q.question && Array.isArray(q.options) && q.options.length === 4)
-    .map((q) => ({
-      subject_id: job.subject_id,
-      paper_id: job.paper_id,
-      chapter_id: job.chapter_id,
-      question: String(q.question).trim(),
-      option_a: String(q.options[0]).trim(),
-      option_b: String(q.options[1]).trim(),
-      option_c: String(q.options[2]).trim(),
-      option_d: String(q.options[3]).trim(),
-      correct_index: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
-      explanation: q.explanation && String(q.explanation).trim() ? String(q.explanation).trim() : null,
-      image_description: q.imageDescription && String(q.imageDescription).trim() ? String(q.imageDescription).trim() : null,
-      status: "pending" as const,
-      source_pdf: job.storage_path,
-      source_page: q.sourcePage ?? null,
-      created_by: job.created_by,
-      extraction_job_id: job.id,
-      source_chunk: currentChunk,
-    }));
+  const validQuestions = (parsed.questions ?? []).filter(
+    (q) => q.question && Array.isArray(q.options) && q.options.length === 4,
+  );
+
+  const rows = await Promise.all(
+    validQuestions.map(async (q) => {
+      const description = q.imageDescription && String(q.imageDescription).trim()
+        ? String(q.imageDescription).trim()
+        : null;
+      const imageUrl = description ? await generateFigureImage(description, job.id) : null;
+      return {
+        subject_id: job.subject_id,
+        paper_id: job.paper_id,
+        chapter_id: job.chapter_id,
+        question: String(q.question).trim(),
+        option_a: String(q.options[0]).trim(),
+        option_b: String(q.options[1]).trim(),
+        option_c: String(q.options[2]).trim(),
+        option_d: String(q.options[3]).trim(),
+        correct_index: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
+        explanation: q.explanation && String(q.explanation).trim() ? String(q.explanation).trim() : null,
+        image_description: description,
+        image_url: imageUrl,
+        status: "pending" as const,
+        source_pdf: job.storage_path,
+        source_page: q.sourcePage ?? null,
+        created_by: job.created_by,
+        extraction_job_id: job.id,
+        source_chunk: currentChunk,
+      };
+    }),
+  );
 
   await setJobStage(job.id, "saving_to_database", `Saving chunk ${currentChunk + 1}/${totalChunks} to the database…`, {
     pct: basePct + 10,
