@@ -122,7 +122,37 @@ function UploadPage() {
       console.error(e);
       setBusy(false);
       toast.error(e?.message ?? "Failed to start extraction");
+  }
+
+  async function handleManualSubmit() {
+    if (!session) {
+      toast.error("Sign in first");
+      return;
     }
+    const text = manualText.trim();
+    if (text.length < 20) {
+      toast.error("Paste at least a full MCQ first");
+      return;
+    }
+    setManualBusy(true);
+    try {
+      const res = await extractMcqsFromText({
+        data: { text, subjectId, paperId, chapterId },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      } as any);
+      toast.success(`${res.inserted} MCQs saved as pending. Head to Review to approve.`);
+      setManualText("");
+      setShowManual(false);
+      // Hide the previous failed-job banner so the success message stands out.
+      setJobStatus(null);
+      setJobError(null);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message ?? "Manual extraction failed");
+    } finally {
+      setManualBusy(false);
+    }
+  }
   }
 
   const isRetrying =
