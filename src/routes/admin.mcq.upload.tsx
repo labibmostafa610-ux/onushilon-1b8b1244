@@ -1,15 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SUBJECTS } from "@/data/mockTestData";
 import { supabase } from "@/integrations/supabase/client";
 import {
   startMcqExtraction,
   getExtractionJob,
-  processMcqExtractionJob,
+  runMcqExtractionJob,
+  cancelMcqExtractionJob,
+  restartMcqExtractionJob,
   extractMcqsFromText,
 } from "@/server/mcq.functions";
 import { toast } from "sonner";
-import { Upload, Loader2, FileCheck2, AlertCircle, ClipboardPaste } from "lucide-react";
+import {
+  Upload,
+  Loader2,
+  FileCheck2,
+  AlertCircle,
+  ClipboardPaste,
+  XCircle,
+  RotateCcw,
+  CheckCircle2,
+} from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -17,7 +28,15 @@ export const Route = createFileRoute("/admin/mcq/upload")({
   component: UploadPage,
 });
 
-type JobStatus = "queued" | "processing" | "completed" | "failed";
+type JobStatus =
+  | "queued"
+  | "processing"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "timed_out";
+
+type LogEntry = { ts: number; message: string; tone: "info" | "success" | "error" };
 
 function UploadPage() {
   const { session } = useAuth();
@@ -32,10 +51,44 @@ function UploadPage() {
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
   const [jobInserted, setJobInserted] = useState(0);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [progressPct, setProgressPct] = useState(0);
+  const [progressStage, setProgressStage] = useState<string | null>(null);
+  const [progressMessage, setProgressMessage] = useState<string | null>(null);
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [cancelling, setCancelling] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const [showManual, setShowManual] = useState(false);
   const [manualText, setManualText] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastStageRef = useRef<string | null>(null);
+
+  const pushLog = useCallback((message: string, tone: LogEntry["tone"] = "info") => {
+    setLog((prev) => {
+      if (prev.length && prev[prev.length - 1].message === message) return prev;
+      const next = [...prev, { ts: Date.now(), message, tone }];
+      return next.length > 60 ? next.slice(-60) : next;
+    });
+  }, []);
+
+  function resetJobState() {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    setBusy(false);
+    setJobId(null);
+    setJobStatus(null);
+    setJobInserted(0);
+    setJobError(null);
+    setProgressPct(0);
+    setProgressStage(null);
+    setProgressMessage(null);
+    setLog([]);
+    lastStageRef.current = null;
+    setCancelling(false);
+    setRestarting(false);
+  }
 
   function onSubjectChange(id: string) {
     const s = SUBJECTS.find((x) => x.id === id)!;
@@ -49,12 +102,24 @@ function UploadPage() {
     setChapterId(p.chapters[0].id);
   }
 
-  // Drive the job: each tick, ask the server to process the next chunk.
-  // The server function returns the latest job state, so a single round-trip
-  // both advances the work AND refreshes the UI. No more passive "queued".
+  // PASSIVE polling. The server runs the extraction in the background
+  // (kicked once via `runMcqExtractionJob`). Browser only reads job status —
+  // it never waits on a long-lived AI call, so the "operation aborted"
+  // browser timeout cannot happen here.
   useEffect(() => {
     if (!jobId || !session) return;
-    if (jobStatus === "completed" || jobStatus === "failed") return;
+    if (
+      jobStatus === "completed" ||
+      jobStatus === "failed" ||
+      jobStatus === "cancelled" ||
+      jobStatus === "timed_out"
+    ) {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      return;
+    }
 
     let cancelled = false;
     let inFlight = false;
@@ -63,56 +128,69 @@ function UploadPage() {
       if (cancelled || inFlight) return;
       inFlight = true;
       try {
-        const isTerminal = (s: string) =>
-          s === "completed" || s === "failed" || s === "timed_out" || s === "cancelled";
-        // Advance one chunk (also returns refreshed job).
-        const res = await processMcqExtractionJob({
+        const controller = new AbortController();
+        const watchdog = setTimeout(() => controller.abort(), 15_000);
+        const res = await getExtractionJob({
           data: { jobId: jobId! },
           headers: { Authorization: `Bearer ${session!.access_token}` },
+          signal: controller.signal,
         } as any);
+        clearTimeout(watchdog);
         const j = res.job;
         if (cancelled) return;
+
         setJobStatus(j.status as JobStatus);
         setJobInserted(j.inserted_count ?? 0);
-        if (j.status !== "failed") setJobError(j.error_message ?? null);
+        setProgressPct(j.progress_pct ?? 0);
+        setProgressStage(j.progress_stage ?? null);
+        setProgressMessage(j.progress_message ?? null);
+        if (j.status !== "failed" && j.status !== "timed_out") {
+          setJobError(j.error_message ?? null);
+        } else {
+          setJobError(j.error_message ?? "Extraction failed");
+        }
+
+        if (j.progress_message && lastStageRef.current !== `${j.progress_stage}|${j.progress_message}`) {
+          lastStageRef.current = `${j.progress_stage}|${j.progress_message}`;
+          pushLog(j.progress_message);
+        }
 
         if (j.status === "completed") {
           setBusy(false);
+          pushLog(`✓ Done — ${j.inserted_count ?? 0} MCQs saved.`, "success");
           toast.success(`${j.inserted_count} MCQs extracted. Head to Review to approve.`);
-        } else if (isTerminal(j.status)) {
+        } else if (
+          j.status === "failed" ||
+          j.status === "cancelled" ||
+          j.status === "timed_out"
+        ) {
           setBusy(false);
-          setJobError(j.error_message ?? "Extraction failed");
-          toast.error(j.error_message ?? "Extraction failed");
+          const msg =
+            j.status === "cancelled"
+              ? "Extraction cancelled."
+              : j.error_message ?? "Extraction failed";
+          pushLog(`✗ ${msg}`, "error");
+          if (j.status !== "cancelled") toast.error(msg);
         }
       } catch (e: any) {
-        console.error("Process tick failed:", e);
-        // Fall back to a passive read so the UI still updates.
-        try {
-          const res = await getExtractionJob({
-            data: { jobId: jobId! },
-            headers: { Authorization: `Bearer ${session!.access_token}` },
-          } as any);
-          const j = res.job;
-          if (!cancelled) {
-            setJobStatus(j.status as JobStatus);
-            setJobInserted(j.inserted_count ?? 0);
-            setJobError(j.error_message ?? null);
-          }
-        } catch (err) {
-          console.error("Status fallback failed:", err);
-        }
+        // A single failed status read is fine — next tick will retry.
+        // Don't surface to user unless it persists.
+        console.warn("[upload] status poll failed, will retry:", e?.message ?? e);
       } finally {
         inFlight = false;
       }
     }
 
     tick();
-    pollRef.current = setInterval(tick, 2500);
+    pollRef.current = setInterval(tick, 4000);
     return () => {
       cancelled = true;
-      if (pollRef.current) clearInterval(pollRef.current);
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
     };
-  }, [jobId, jobStatus, session]);
+  }, [jobId, jobStatus, session, pushLog]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,11 +202,9 @@ function UploadPage() {
       toast.error("Sign in first");
       return;
     }
+    resetJobState();
     setBusy(true);
-    setJobId(null);
-    setJobStatus(null);
-    setJobInserted(0);
-    setJobError(null);
+    pushLog(`Step 1 — Uploading ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB) to storage…`);
     try {
       const path = `${subjectId}/${paperId}/${chapterId}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { error: upErr } = await supabase.storage.from("mcq-sources").upload(path, file, {
@@ -136,6 +212,7 @@ function UploadPage() {
         upsert: false,
       });
       if (upErr) throw new Error("Upload failed: " + upErr.message);
+      pushLog("Step 2 — File uploaded. Creating extraction job…", "success");
 
       const res = await startMcqExtraction({
         data: { storagePath: path, subjectId, paperId, chapterId },
@@ -144,12 +221,79 @@ function UploadPage() {
 
       setJobId(res.jobId);
       setJobStatus("queued");
-      toast.message("Extraction started. This runs in the background — you can wait here or come back later.");
+      pushLog(`Step 3 — Job ${res.jobId.slice(0, 8)} created. Starting background extraction…`);
+
+      // Fire-and-forget kicker. We don't await its completion — the server
+      // loops chunks in the background and updates the DB row, which the
+      // poller above reads every 4s.
+      runMcqExtractionJob({
+        data: { jobId: res.jobId },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      } as any).catch((err) => {
+        // The runner returns quickly after starting; a real failure here just
+        // means we couldn't start the loop — surface to the log.
+        console.error("[upload] runMcqExtractionJob failed to start:", err);
+        pushLog(`⚠ Could not start background runner: ${err?.message ?? err}`, "error");
+      });
+
+      toast.message("Extraction started. Safe to leave this page open.");
     } catch (e: any) {
       console.error(e);
       setBusy(false);
+      pushLog(`✗ ${e?.message ?? "Failed to start extraction"}`, "error");
       toast.error(e?.message ?? "Failed to start extraction");
     }
+  }
+
+  async function handleCancel() {
+    if (!jobId || !session || cancelling) return;
+    setCancelling(true);
+    pushLog("Cancel requested — stopping after current chunk…");
+    try {
+      await cancelMcqExtractionJob({
+        data: { jobId },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      } as any);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message ?? "Failed to cancel");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  async function handleRestart() {
+    if (!jobId || !session || restarting) return;
+    setRestarting(true);
+    pushLog("Force-restarting job from chunk 0…");
+    try {
+      await restartMcqExtractionJob({
+        data: { jobId },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      } as any);
+      // Re-kick the background runner.
+      runMcqExtractionJob({
+        data: { jobId },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      } as any).catch((err) => {
+        console.error("[upload] restart kick failed:", err);
+      });
+      setJobStatus("queued");
+      setBusy(true);
+      setJobError(null);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message ?? "Failed to restart");
+    } finally {
+      setRestarting(false);
+    }
+  }
+
+  function handleReset() {
+    // Kill polling, clear all UI state. Server-side job is left as-is
+    // (admin can find it via Review or restart later if needed).
+    pushLog("Reset — clearing job state from this view.", "info");
+    resetJobState();
   }
 
   async function handleManualSubmit() {
@@ -182,22 +326,13 @@ function UploadPage() {
     }
   }
 
-  const isRetrying =
-    (jobStatus === "processing" || jobStatus === "queued") &&
-    !!jobError &&
-    /retry|busy|503|502|504/i.test(jobError);
-
-  const statusLabel = (() => {
-    if (isRetrying) return `⏳ Retrying… Gemini server is busy. ${jobError}`;
-    if (jobStatus === "queued") return "Queued — preparing to extract…";
-    if (jobStatus === "processing")
-      return jobInserted > 0
-        ? `Inserting MCQs… ${jobInserted} saved so far.`
-        : "Gemini is reading the PDF and extracting MCQs…";
-    if (jobStatus === "completed") return `Done — inserted ${jobInserted} MCQs.`;
-    if (jobStatus === "failed") return jobError ?? "Extraction failed";
-    return null;
-  })();
+  const isActive =
+    jobStatus === "queued" || jobStatus === "processing";
+  const isTerminal =
+    jobStatus === "completed" ||
+    jobStatus === "failed" ||
+    jobStatus === "cancelled" ||
+    jobStatus === "timed_out";
 
   return (
     <div className="max-w-2xl">
@@ -282,8 +417,10 @@ function UploadPage() {
           {busy ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              {jobStatus === "processing" || jobStatus === "queued"
-                ? "Processing with Gemini…"
+              {jobStatus === "processing"
+                ? "Processing in background…"
+                : jobStatus === "queued"
+                ? "Queued…"
                 : "Starting…"}
             </>
           ) : (
@@ -294,34 +431,99 @@ function UploadPage() {
           )}
         </button>
 
-        {statusLabel && jobStatus !== "completed" && jobStatus !== "failed" && (
-          <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3 text-[14px] text-foreground">
-            <div className="flex items-start gap-2">
-              <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-muted-foreground" />
-              <div className="flex-1">
-                <div className="font-medium">{statusLabel}</div>
-                <div className="mt-1 text-[12px] text-muted-foreground">
-                  Job&nbsp;ID: <code className="font-mono">{jobId?.slice(0, 8)}</code> · Safe to leave this page open;
-                  it polls every few seconds.
+        {/* Live status panel — visible whenever a job exists */}
+        {jobId && (
+          <div className="space-y-3 rounded-xl border border-border bg-muted/40 p-3 text-[13px] text-foreground">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                {isActive ? (
+                  <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-muted-foreground" />
+                ) : jobStatus === "completed" ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 text-success" />
+                ) : (
+                  <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
+                )}
+                <div>
+                  <div className="font-medium">
+                    {progressMessage ?? (jobStatus === "queued" ? "Queued — preparing to extract…" : "Working…")}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    Job&nbsp;<code className="font-mono">{jobId.slice(0, 8)}</code> ·
+                    Stage: <span className="font-medium">{progressStage ?? "—"}</span> ·
+                    {jobInserted} MCQs saved
+                  </div>
                 </div>
               </div>
             </div>
-            {/* Progress bar — indeterminate while reading PDF, then fills as rows insert */}
+
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-              {jobInserted > 0 ? (
+              {progressPct > 0 ? (
                 <div
                   className="h-full rounded-full bg-brand transition-all duration-500"
-                  style={{ width: `${Math.min(100, (jobInserted / Math.max(jobInserted + 25, 50)) * 100)}%` }}
+                  style={{ width: `${Math.min(100, progressPct)}%` }}
                 />
               ) : (
                 <div className="h-full w-1/3 animate-pulse rounded-full bg-brand/60" />
               )}
             </div>
-            {jobInserted > 0 && (
-              <div className="text-right text-[12px] font-medium text-foreground">
-                {jobInserted} MCQs saved
-              </div>
-            )}
+
+            {/* Real-time log */}
+            <div className="max-h-44 overflow-y-auto rounded-md border border-border bg-background/60 p-2 font-mono text-[11px] leading-relaxed">
+              {log.length === 0 ? (
+                <div className="text-muted-foreground">Waiting for first update…</div>
+              ) : (
+                log.map((entry) => (
+                  <div
+                    key={entry.ts + entry.message}
+                    className={
+                      entry.tone === "error"
+                        ? "text-destructive"
+                        : entry.tone === "success"
+                        ? "text-success"
+                        : "text-foreground"
+                    }
+                  >
+                    <span className="text-muted-foreground">
+                      {new Date(entry.ts).toLocaleTimeString()}
+                    </span>{" "}
+                    {entry.message}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Cancel + Reset controls */}
+            <div className="flex flex-wrap gap-2">
+              {isActive && (
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={cancelling}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-[12px] font-medium text-destructive hover:bg-destructive/20 disabled:opacity-50"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  {cancelling ? "Cancelling…" : "Cancel job"}
+                </button>
+              )}
+              {(isTerminal || jobStatus === "queued") && (
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  disabled={restarting}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-accent/40 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {restarting ? "Restarting…" : "Force restart"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-accent/40"
+              >
+                Reset view
+              </button>
+            </div>
           </div>
         )}
 
@@ -335,7 +537,7 @@ function UploadPage() {
           </div>
         )}
 
-        {jobStatus === "failed" && (
+        {(jobStatus === "failed" || jobStatus === "timed_out") && (
           <div className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[14px] text-destructive">
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4" />
