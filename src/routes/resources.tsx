@@ -213,10 +213,11 @@ function ResourcesPage() {
         />
       </div>
 
-      {/* SSC Segment */}
+      {/* SSC / HSC selector — exclusive segment behavior */}
       <SegmentHeader
         open={sscOpen}
-        onToggle={() => setSscOpen((v) => !v)}
+        active={sscOpen}
+        onToggle={() => selectLevel("ssc")}
         title="এসএসসি"
         subtitle={`${sscBooks.length.toLocaleString("bn-BD")} টি বই`}
         tone="var(--chart-2)"
@@ -224,7 +225,7 @@ function ResourcesPage() {
       />
       {sscOpen && (
         <section
-          className="mb-5 rounded-2xl border-2 bg-card/50 p-4"
+          className="mb-5 rounded-2xl border-2 bg-card/50 p-4 animate-fade-in"
           style={{ borderColor: "color-mix(in oklab, var(--chart-2) 35%, transparent)" }}
         >
           {filteredSsc.length === 0 ? (
@@ -244,7 +245,8 @@ function ResourcesPage() {
       {/* HSC Segment */}
       <SegmentHeader
         open={hscOpen}
-        onToggle={() => setHscOpen((v) => !v)}
+        active={hscOpen}
+        onToggle={() => selectLevel("hsc")}
         title="এইচএসসি"
         subtitle={`${books.length.toLocaleString("bn-BD")} টি বই + টেস্ট পেপার`}
         tone="var(--chart-4)"
