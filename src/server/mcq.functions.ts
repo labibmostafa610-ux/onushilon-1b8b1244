@@ -702,6 +702,75 @@ export const processMcqExtractionJob = createServerFn({ method: "POST" })
     }
   });
 
+// Fire-and-forget runner. The client kicks this once after creating the job;
+// it loops through all chunks server-side and updates the DB row as it goes.
+// The browser only polls `getExtractionJob` every few seconds — it never waits
+// on a long fetch, so "The operation was aborted" cannot happen client-side.
+export const runMcqExtractionJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const initial = await getJobOrThrow(data.jobId);
+    if (
+      initial.status === "completed" ||
+      initial.status === "failed" ||
+      initial.status === "cancelled"
+    ) {
+      return { started: false, job: initial };
+    }
+
+    // Mark as picked up immediately so the UI flips out of "queued".
+    await updateJob(initial.id, {
+      status: "processing",
+      progress_stage: "downloading",
+      progress_message: "Worker picked up the job. Reading PDF…",
+      progress_pct: Math.max(initial.progress_pct ?? 0, 5),
+      last_heartbeat_at: nowIso(),
+      timeout_at: nextTimeoutIso(),
+    });
+
+    // Loop through every remaining chunk in the background. We deliberately
+    // do NOT await this from the client — server function returns immediately.
+    (async () => {
+      let safety = 0;
+      while (safety++ < 200) {
+        let job: ExtractionJobRow;
+        try {
+          job = await getJobOrThrow(data.jobId);
+        } catch (err) {
+          console.error(`[runMcqExtractionJob ${data.jobId}] cannot reload job:`, err);
+          return;
+        }
+        if (
+          job.status === "completed" ||
+          job.status === "failed" ||
+          job.status === "cancelled" ||
+          job.status === "timed_out"
+        ) {
+          return;
+        }
+        if (job.cancel_requested) {
+          await cancelJob(job.id);
+          return;
+        }
+        try {
+          const { shouldContinue } = await processNextChunk(job);
+          if (!shouldContinue) return;
+        } catch (error) {
+          await failJob(job.id, getMessage(error), "PROCESS_CHUNK_FAILED");
+          return;
+        }
+      }
+    })().catch((err) => {
+      console.error(`[runMcqExtractionJob ${data.jobId}] background loop crashed:`, err);
+    });
+
+    return { started: true, job: await getJobOrThrow(data.jobId) };
+  });
+
 export const cancelMcqExtractionJob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
