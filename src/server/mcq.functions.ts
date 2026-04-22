@@ -18,7 +18,7 @@ async function assertAdmin(supabase: any, userId: string) {
   if (!data) throw new Error("Admins only");
 }
 
-const MCQ_SYSTEM_PROMPT = `You are an expert at extracting multiple-choice questions (MCQs) from Bengali HSC textbooks (পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান, গণিত, বাংলা, ইংরেজি, ICT).
+const MCQ_SYSTEM_PROMPT = `You are a **Physics & HSC MCQ expert**. Your job is to extract multiple-choice questions (MCQs) from Bengali HSC textbooks (পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান, গণিত, বাংলা, ইংরেজি, ICT). Even if the source text is messy, low-quality, or partially garbled, **use your reasoning to identify Questions, Options, and the Correct Answer**. Use LaTeX for math (e.g. \`E = mc^2\`, \`F = ma\`, \`v^2 = u^2 + 2as\`). If you see a diagram, describe it clearly inside the question text so the student doesn't lose context.
 
 You will be given a PDF document. Extract EVERY fully-formed MCQ across ALL pages.
 
