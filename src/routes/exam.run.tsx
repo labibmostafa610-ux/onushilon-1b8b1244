@@ -140,6 +140,9 @@ function RunExamPage() {
   function pickAnswer(qIdx: number, optionIdx: number) {
     setExam((prev) => {
       if (!prev) return prev;
+      // Lock: once an answer exists for this question, ignore further clicks.
+      const existing = prev.answers[qIdx];
+      if (existing !== null && existing !== undefined) return prev;
       const next = {
         ...prev,
         answers: { ...prev.answers, [qIdx]: optionIdx },
@@ -221,16 +224,22 @@ function RunExamPage() {
                 <div className="space-y-2">
                   {q.options.map((opt, oIdx) => {
                     const active = chosen === oIdx;
+                    const locked = chosen !== null && chosen !== undefined;
+                    const dim = locked && !active;
                     return (
                       <button
                         key={oIdx}
                         type="button"
                         onClick={() => pickAnswer(qIdx, oIdx)}
+                        disabled={locked}
+                        aria-disabled={locked}
                         className={
                           "flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition-all " +
                           (active
                             ? "border-brand bg-accent/50"
-                            : "border-border bg-background/40 hover:bg-accent/20")
+                            : "border-border bg-background/40 hover:bg-accent/20") +
+                          (locked ? " cursor-not-allowed" : "") +
+                          (dim ? " opacity-50" : "")
                         }
                       >
                         <span
@@ -250,6 +259,11 @@ function RunExamPage() {
                     );
                   })}
                 </div>
+                {chosen !== null && chosen !== undefined && (
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    🔒 উত্তর লক হয়ে গেছে — পরিবর্তন করা যাবে না।
+                  </p>
+                )}
               </article>
             );
           })}
