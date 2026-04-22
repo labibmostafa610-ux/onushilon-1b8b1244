@@ -225,7 +225,9 @@ function UploadPage() {
           {busy ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              {jobStatus === "processing" ? "Extracting…" : "Starting…"}
+              {jobStatus === "processing" || jobStatus === "queued"
+                ? "Processing with Gemini…"
+                : "Starting…"}
             </>
           ) : (
             <>
