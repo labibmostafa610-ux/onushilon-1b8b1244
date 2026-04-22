@@ -267,6 +267,7 @@ async function runExtractionInBackground(params: {
         imageDescription?: string | null;
         sourcePage?: number;
       }>;
+      rawText?: string;
     } = { questions: [] };
 
     if (!toolCall) {
@@ -274,10 +275,15 @@ async function runExtractionInBackground(params: {
         `[extraction job ${jobId}] No tool_call in response. finish_reason=${finishReason}. Message:`,
         JSON.stringify(choice?.message ?? aiJson).slice(0, 2000),
       );
+      const textFallback = choice?.message?.content;
       const reason =
         finishReason === "length"
           ? "The model hit its output token limit before finishing. Split the PDF into smaller files."
-          : "The AI did not return any structured questions. The PDF may not contain recognisable MCQs.";
+          : `The AI did not return any structured questions. The PDF may not contain recognisable MCQs.${
+              typeof textFallback === "string" && textFallback.trim()
+                ? ` [Debug — AI said: "${textFallback.slice(0, 400)}"]`
+                : ""
+            }`;
       return await fail(reason);
     }
 
