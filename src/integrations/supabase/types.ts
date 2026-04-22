@@ -85,48 +85,78 @@ export type Database = {
       }
       mcq_extraction_jobs: {
         Row: {
+          attempt_count: number
+          cancel_requested: boolean
           chapter_id: string
           created_at: string
           created_by: string | null
           error_message: string | null
+          file_size_bytes: number | null
           finished_at: string | null
           id: string
           inserted_count: number
+          last_error_code: string | null
+          last_heartbeat_at: string | null
           paper_id: string
+          progress_message: string | null
+          progress_pct: number
+          progress_stage: string
+          recovery_note: string | null
           started_at: string | null
           status: string
           storage_path: string
           subject_id: string
+          timeout_at: string | null
           updated_at: string
         }
         Insert: {
+          attempt_count?: number
+          cancel_requested?: boolean
           chapter_id: string
           created_at?: string
           created_by?: string | null
           error_message?: string | null
+          file_size_bytes?: number | null
           finished_at?: string | null
           id?: string
           inserted_count?: number
+          last_error_code?: string | null
+          last_heartbeat_at?: string | null
           paper_id: string
+          progress_message?: string | null
+          progress_pct?: number
+          progress_stage?: string
+          recovery_note?: string | null
           started_at?: string | null
           status?: string
           storage_path: string
           subject_id: string
+          timeout_at?: string | null
           updated_at?: string
         }
         Update: {
+          attempt_count?: number
+          cancel_requested?: boolean
           chapter_id?: string
           created_at?: string
           created_by?: string | null
           error_message?: string | null
+          file_size_bytes?: number | null
           finished_at?: string | null
           id?: string
           inserted_count?: number
+          last_error_code?: string | null
+          last_heartbeat_at?: string | null
           paper_id?: string
+          progress_message?: string | null
+          progress_pct?: number
+          progress_stage?: string
+          recovery_note?: string | null
           started_at?: string | null
           status?: string
           storage_path?: string
           subject_id?: string
+          timeout_at?: string | null
           updated_at?: string
         }
         Relationships: []
