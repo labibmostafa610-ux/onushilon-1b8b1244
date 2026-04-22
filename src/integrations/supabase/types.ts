@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      chapters: {
+        Row: {
+          chapter_name: string
+          created_at: string
+          id: string
+          sort_order: number
+          subject_id: string
+        }
+        Insert: {
+          chapter_name: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          subject_id: string
+        }
+        Update: {
+          chapter_name?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          subject_id?: string
+        }
+        Relationships: []
+      }
       exam_results: {
         Row: {
           auto_submitted: boolean
@@ -218,6 +242,77 @@ export type Database = {
         }
         Relationships: []
       }
+      routines: {
+        Row: {
+          created_at: string
+          day_of_week: number
+          id: string
+          start_time: string
+          subject_name: string
+          topic_name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          day_of_week: number
+          id?: string
+          start_time: string
+          subject_name: string
+          topic_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day_of_week?: number
+          id?: string
+          start_time?: string
+          subject_name?: string
+          topic_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_progress: {
+        Row: {
+          chapter_id: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          is_completed: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          chapter_id: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          is_completed?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          chapter_id?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          is_completed?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_progress_chapter_id_fkey"
+            columns: ["chapter_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -249,6 +344,15 @@ export type Database = {
         Returns: {
           rank: number
           total: number
+        }[]
+      }
+      get_leaderboard: {
+        Args: { _limit?: number }
+        Returns: {
+          name: string
+          rank: number
+          total_points: number
+          user_id: string
         }[]
       }
       get_mcq_chapter_stats: {
@@ -289,6 +393,23 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      get_syllabus_progress: {
+        Args: { _user_id: string }
+        Returns: {
+          completed_chapters: number
+          pct: number
+          subject_id: string
+          total_chapters: number
+        }[]
+      }
+      get_user_rank: {
+        Args: { _user_id: string }
+        Returns: {
+          rank: number
+          total_points: number
+          total_users: number
+        }[]
       }
       has_role: {
         Args: {

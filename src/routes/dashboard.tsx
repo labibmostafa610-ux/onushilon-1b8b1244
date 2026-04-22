@@ -4,6 +4,12 @@ import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useIsAdmin } from "@/components/RequireAdmin";
 import { Trophy, Calendar, BookCheck, Sparkles, Flame, ChevronRight, History as HistoryIcon, Shield } from "lucide-react";
+import {
+  useTodayRoutines,
+  useSyllabusProgress,
+  useLeaderboard,
+} from "@/hooks/useDashboardData";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -19,38 +25,69 @@ export const Route = createFileRoute("/dashboard")({
   ),
 });
 
-const leaderboard = [
-  { name: "তাহমিদ", points: 4820, rank: 1 },
-  { name: "নুসরাত", points: 4710, rank: 2 },
-  { name: "রায়হান", points: 4655, rank: 3 },
-];
+// Bengali subject labels keyed by subject_id stored in chapters table
+const SUBJECT_LABELS: Record<string, string> = {
+  physics: "পদার্থবিজ্ঞান",
+  chemistry: "রসায়ন",
+  math: "গণিত",
+  higher_math: "উচ্চতর গণিত",
+  biology: "জীববিজ্ঞান",
+  ict: "তথ্য ও যোগাযোগ প্রযুক্তি",
+  english: "ইংরেজি",
+  bangla: "বাংলা",
+};
 
-const routine = [
-  { time: "১০:০০", subject: "পদার্থবিজ্ঞান", topic: "তরঙ্গ ও শব্দ" },
-  { time: "১২:৩০", subject: "রসায়ন", topic: "জৈব যৌগ" },
-  { time: "৪:০০", subject: "গণিত", topic: "ক্যালকুলাস" },
-  { time: "৭:০০", subject: "জীববিজ্ঞান", topic: "কোষ বিভাজন" },
-];
+const SUBJECT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
-const syllabus = [
-  { name: "পদার্থবিজ্ঞান", pct: 65, color: "var(--chart-1)" },
-  { name: "রসায়ন", pct: 48, color: "var(--chart-2)" },
-  { name: "গণিত", pct: 72, color: "var(--chart-3)" },
-  { name: "জীববিজ্ঞান", pct: 30, color: "var(--chart-4)" },
-];
+function subjectLabel(id: string) {
+  return SUBJECT_LABELS[id] ?? id;
+}
 
 function Dashboard() {
+  const { user } = useAuth();
   const [userName, setUserName] = useState("শিক্ষার্থী");
   const isAdmin = useIsAdmin();
 
+  const routinesQ = useTodayRoutines();
+  const syllabusQ = useSyllabusProgress();
+  const { top: topQ, me: meQ } = useLeaderboard(3);
+
   useEffect(() => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem("anushilan-user") || "{}");
-      if (stored?.name) setUserName(stored.name);
-    } catch {
-      // ignore
-    }
-  }, []);
+    // Prefer profile name from Supabase, fall back to local cache.
+    let cancelled = false;
+    (async () => {
+      if (!user) return;
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase
+        .from("profiles")
+        .select("full_name,name")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const n = data?.full_name || data?.name;
+      if (n) setUserName(n);
+      else {
+        try {
+          const stored = JSON.parse(window.localStorage.getItem("anushilan-user") || "{}");
+          if (stored?.name) setUserName(stored.name);
+        } catch {
+          // ignore
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const routines = routinesQ.data ?? [];
+  const syllabus = (syllabusQ.data ?? []).map((s, idx) => ({
+    name: subjectLabel(s.subject_id),
+    pct: s.pct,
+    color: SUBJECT_COLORS[idx % SUBJECT_COLORS.length],
+  }));
+  const leaderboard = topQ.data ?? [];
+  const myRank = meQ.data;
 
   return (
     <PageShell title="ড্যাশবোর্ড" greeting={`শুভকামনা, ${userName}!`}>
@@ -84,7 +121,7 @@ function Dashboard() {
           <Sparkles className="h-4 w-4" />
         </span>
         <p className="text-sm text-foreground">
-          গতকাল ২টি কাজ শেষ করেছো। আজ লক্ষ্য রাখো ৩টি। তুমি পারবে! ✨
+          আজ লক্ষ্য রাখো ৩টি কাজ শেষ করার। তুমি পারবে! ✨
         </p>
       </div>
 
@@ -125,17 +162,25 @@ function Dashboard() {
             tone="var(--chart-2)"
           />
           <div className="mt-3 space-y-2.5">
-            {routine.map((r) => (
-              <div key={r.time} className="rounded-lg border border-border/70 bg-background/50 p-2.5">
-                <div className="flex items-center justify-between gap-1">
-                  <p className="text-[18px] font-semibold text-foreground truncate leading-tight">{r.subject}</p>
-                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
-                    {r.time}
-                  </span>
+            {routinesQ.isLoading ? (
+              <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+            ) : routines.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">আজকের জন্য কোনো রুটিন নেই। যোগ করো।</p>
+            ) : (
+              routines.map((r) => (
+                <div key={r.id} className="rounded-lg border border-border/70 bg-background/50 p-2.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[18px] font-semibold text-foreground truncate leading-tight">
+                      {r.subject_name}
+                    </p>
+                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                      {r.start_time}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground truncate">{r.topic_name}</p>
                 </div>
-                <p className="mt-0.5 text-[13px] text-muted-foreground truncate">{r.topic}</p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
 
@@ -150,20 +195,28 @@ function Dashboard() {
             tone="var(--chart-3)"
           />
           <div className="mt-3 space-y-3">
-            {syllabus.map((s) => (
-              <div key={s.name}>
-                <div className="mb-1 flex items-center justify-between">
-                  <p className="text-[15px] font-semibold text-foreground truncate">{s.name}</p>
-                  <p className="text-[12px] font-semibold text-muted-foreground">{s.pct}%</p>
+            {syllabusQ.isLoading ? (
+              <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+            ) : syllabus.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">
+                এখনো কোনো অধ্যায় যোগ করা হয়নি।
+              </p>
+            ) : (
+              syllabus.map((s) => (
+                <div key={s.name}>
+                  <div className="mb-1 flex items-center justify-between">
+                    <p className="text-[15px] font-semibold text-foreground truncate">{s.name}</p>
+                    <p className="text-[12px] font-semibold text-muted-foreground">{s.pct}%</p>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${s.pct}%`, background: s.color }}
+                    />
+                  </div>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${s.pct}%`, background: s.color }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
       </div>
@@ -179,40 +232,48 @@ function Dashboard() {
             title="সেরাদের তালিকা"
             tone="var(--chart-1)"
           />
-          <button className="flex items-center gap-0.5 text-xs font-medium text-brand hover:underline">
-            সব দেখো
-            <ChevronRight className="h-3 w-3" />
-          </button>
         </div>
         <div className="space-y-2.5">
-          {leaderboard.map((u) => (
-            <div
-              key={u.rank}
-              className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/50 p-3"
-            >
+          {topQ.isLoading ? (
+            <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+          ) : leaderboard.length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">
+              এখনো কোনো ফলাফল নেই। প্রথম পরীক্ষাটি দাও!
+            </p>
+          ) : (
+            leaderboard.map((u) => (
               <div
-                className={
-                  "flex h-10 w-10 items-center justify-center rounded-full text-base font-bold " +
-                  (u.rank === 1
-                    ? "bg-warning text-warning-foreground"
-                    : u.rank === 2
-                      ? "bg-muted text-foreground"
-                      : "bg-accent text-accent-foreground")
-                }
+                key={u.user_id}
+                className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/50 p-3"
               >
-                {u.rank}
+                <div
+                  className={
+                    "flex h-10 w-10 items-center justify-center rounded-full text-base font-bold " +
+                    (u.rank === 1
+                      ? "bg-warning text-warning-foreground"
+                      : u.rank === 2
+                        ? "bg-muted text-foreground"
+                        : "bg-accent text-accent-foreground")
+                  }
+                >
+                  {u.rank}
+                </div>
+                <div className="flex-1">
+                  <p className="text-[18px] font-semibold text-foreground leading-tight">{u.name}</p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {Number(u.total_points).toLocaleString("bn-BD")} পয়েন্ট
+                  </p>
+                </div>
               </div>
-              <div className="flex-1">
-                <p className="text-[18px] font-semibold text-foreground leading-tight">{u.name}</p>
-                <p className="text-[13px] text-muted-foreground">
-                  {u.points.toLocaleString("bn-BD")} পয়েন্ট
-                </p>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
           <div className="mt-2 flex items-center justify-between rounded-xl border border-dashed border-brand/40 bg-accent/30 p-3">
             <span className="text-[16px] font-medium text-foreground">তোমার র‍্যাঙ্ক</span>
-            <span className="text-[16px] font-bold text-brand">#১২৪</span>
+            <span className="text-[16px] font-bold text-brand">
+              {myRank && myRank.rank > 0
+                ? `#${Number(myRank.rank).toLocaleString("bn-BD")}`
+                : "—"}
+            </span>
           </div>
         </div>
       </section>
