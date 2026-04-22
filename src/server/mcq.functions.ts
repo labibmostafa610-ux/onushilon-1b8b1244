@@ -354,6 +354,17 @@ async function runExtractionInBackground(params: {
       }
     }
 
+    // If we got zero usable rows, surface the AI's debug rawText (if any) so
+    // the admin can see what part of the PDF the model actually saw.
+    if (rows.length === 0) {
+      const debug = parsed.rawText && String(parsed.rawText).trim()
+        ? ` [Debug — AI saw: "${String(parsed.rawText).slice(0, 600)}"]`
+        : "";
+      return await fail(
+        `No complete MCQs were extracted from this PDF.${debug} Tip: ensure the PDF has clear (ক)(খ)(গ)(ঘ) options and isn't a scanned image.`,
+      );
+    }
+
     await supabaseAdmin
       .from("mcq_extraction_jobs")
       .update({
