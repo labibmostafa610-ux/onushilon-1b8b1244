@@ -149,4 +149,23 @@
   .text-balance {
     text-wrap: balance;
   }
+  /* Global tactile click effect for interactive elements */
+  .click-pop {
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+  .click-pop:active {
+    transform: scale(0.95);
+  }
+}
+
+@layer base {
+  button,
+  [role="button"],
+  a {
+    transition: transform 120ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  }
+  button:active:not(:disabled),
+  [role="button"]:active {
+    transform: scale(0.97);
+  }
 }
