@@ -448,6 +448,60 @@ function parseAiQuestions(rawBody: string) {
   };
 }
 
+// Generate a figure image via Lovable AI (Nano Banana 2 / Gemini Flash Image)
+// from a Bengali description, then upload to public storage. Returns null on
+// any failure so extraction continues without blocking.
+async function generateFigureImage(
+  description: string,
+  jobId: string,
+): Promise<string | null> {
+  try {
+    const { lovableApiKey, supabaseUrl } = await ensureServerEnv();
+    const prompt = `Create a clean, simple textbook-style educational diagram on a plain white background that visually represents the following Bengali physics/chemistry/math figure description. Use clear labels, arrows, and geometric accuracy. Do NOT include any decorative elements. Description: ${description}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60_000);
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${lovableApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-3.1-flash-image-preview",
+        messages: [{ role: "user", content: prompt }],
+        modalities: ["image", "text"],
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!response.ok) {
+      console.warn(`[job ${jobId}] figure image gen failed (HTTP ${response.status})`);
+      return null;
+    }
+    const json = await response.json();
+    const dataUrl: string | undefined = json?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    if (!dataUrl || !dataUrl.startsWith("data:image/")) return null;
+    const [meta, base64] = dataUrl.split(",");
+    const mime = meta.match(/data:(image\/[a-z]+)/)?.[1] ?? "image/png";
+    const ext = mime.split("/")[1] ?? "png";
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const path = `${jobId}/${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from("mcq-images")
+      .upload(path, bytes, { contentType: mime, upsert: false });
+    if (uploadError) {
+      console.warn(`[job ${jobId}] figure image upload failed:`, uploadError.message);
+      return null;
+    }
+    return `${supabaseUrl}/storage/v1/object/public/mcq-images/${path}`;
+  } catch (error) {
+    console.warn(`[job ${jobId}] figure image gen exception:`, getMessage(error));
+    return null;
+  }
+}
+
 async function processNextChunk(job: ExtractionJobRow) {
   await ensureServerEnv();
 
