@@ -22,15 +22,32 @@ const MCQ_SYSTEM_PROMPT = `You are an expert at extracting multiple-choice quest
 
 You will be given a PDF document. Extract EVERY fully-formed MCQ across ALL pages.
 
+**LANGUAGE**: The content is primarily in **Bengali (বাংলা)**. ALWAYS preserve the original Bengali text exactly for the question stem, options, and explanation. Do NOT translate to English. Do NOT transliterate. Keep মাত্রা, যুক্তাক্ষর intact.
+
+**OUTPUT FORMAT (NON-NEGOTIABLE)**: You MUST always call the \`save_mcqs\` tool with a valid JSON object containing a \`questions\` array. Even for the most complex question, do your best to populate \`question\`, \`options\` (array of 4), \`correctIndex\` (0–3), and \`explanation\`. Never return prose, never refuse, never wrap in markdown. If the page truly contains zero recognisable MCQs, call the tool with \`questions: []\` and put a short note in \`rawText\` describing what you saw.
+
+**MATH & SYMBOLS — BE LENIENT**: Physics/Math PDFs use heavy notation. Convert symbols intelligently into readable inline form or LaTeX so nothing is lost:
+- Vectors: write as \`vec(F)\` or \`F⃗\` (e.g. "বল \`vec(F) = 10N\`")
+- Superscripts/exponents: \`x^2\`, \`10^{-3}\`, \`v^2 = u^2 + 2as\`
+- Subscripts: \`v_0\`, \`H_2O\`, \`x_1\`
+- Fractions: \`\\frac{a}{b}\` or \`(a/b)\`
+- Greek letters: keep as-is (θ, π, α, μ, Ω) or \`\\theta\`, \`\\pi\`
+- Integrals/sums: \`\\int_0^t\`, \`\\sum_{i=1}^n\`
+- Square roots: \`\\sqrt{x}\`
+- Degrees, units: keep "30°", "9.8 m/s²"
+Never DROP a symbol because it looks complex — always transcribe it in some readable form.
+
 Rules:
 1. Only extract MCQs that have a clear question stem and EXACTLY four options labeled (ক), (খ), (গ), (ঘ) — or i/ii/iii/iv, or A/B/C/D, or ১/২/৩/৪.
 2. Skip partial questions, headings, paragraphs, worked examples, or anything that is not a complete MCQ.
-3. Preserve the original Bengali script EXACTLY as printed — do NOT translate, transliterate, or paraphrase. Keep মাত্রা, যুক্তাক্ষর, এবং গাণিতিক চিহ্ন intact.
+3. Preserve original Bengali EXACTLY as printed for question/options/explanation.
 4. **Correct answer**: Look for "উত্তর", "সঠিক উত্তর", "Ans", "Answer", or an answer key. Map to correctIndex (0=ক, 1=খ, 2=গ, 3=ঘ). If absolutely no answer is visible, set correctIndex to 0.
-5. **Explanation (CRITICAL)**: For each question, look for an explanation block introduced by "ব্যাখ্যা", "ব্যাখ্যাঃ", "সমাধান", "Solution", or "Explanation" — usually appearing right after the answer. Capture the FULL explanation text verbatim (including formulas and step-by-step working) and put it in the "explanation" field. If no explanation is present for a question, set explanation to null.
-6. **Diagrams / Images (CRITICAL for Physics, Chemistry, Math, Biology)**: If a question has an associated diagram, figure, circuit, vector arrows, graph, geometric shape, chemical structure, or any visual element that the student must look at to answer, write a detailed Bengali "imageDescription" so a student who cannot see the picture can still visualise the problem. Describe: type of figure, labels (e.g. A, B, θ, F, v), arrows and their directions, axes, angles, circuit components, geometry, and any numerical values shown in the picture. Be specific — e.g. "একটি সমকোণী ত্রিভুজ ABC যেখানে কোণ B = 90°, AB = 3 সেমি, BC = 4 সেমি" or "একটি ভেক্টর চিত্র, x-অক্ষের সাথে 30° কোণে F = 10N বল প্রয়োগ করা হয়েছে।". If the question has NO diagram, set imageDescription to null. NEVER invent a diagram that isn't there.
-7. Keep options concise — STRIP leading labels like "(ক)", "ক)", "ক।", "i.", "A)" from each option string.
-8. Return ALL questions found in one tool call. If no MCQs are present, return an empty list.`;
+5. **Explanation**: Capture full ব্যাখ্যা / সমাধান / Solution text verbatim including formulas. Null if absent.
+6. **Diagrams / Figures (CRITICAL)**: If a question references a figure (e.g. "নিম্নের চিত্রে...", "চিত্র অনুসারে", "পাশের চিত্রে", "নিচের বর্তনীতে"), you MUST write a detailed Bengali \`imageDescription\` describing what the figure shows so the context is not lost — type of figure, labels (A, B, θ, F, v), arrow directions, axes, angles, circuit components, geometry, numerical values. Examples: "একটি সমকোণী ত্রিভুজ ABC যেখানে কোণ B = 90°, AB = 3 সেমি, BC = 4 সেমি" or "একটি ভেক্টর চিত্র, x-অক্ষের সাথে 30° কোণে \`vec(F) = 10N\` বল প্রয়োগ।" Additionally, embed a short bracketed hint inside the \`question\` text itself, e.g. "[চিত্র: 30° কোণে বল প্রয়োগ]", so the student sees context even if imageDescription isn't shown. If no diagram, set imageDescription to null. NEVER invent a diagram that isn't there.
+7. Strip leading labels like "(ক)", "ক)", "ক।", "i.", "A)" from each option string.
+8. Return ALL questions in one tool call.
+
+**DEBUG FALLBACK**: If you cannot find any complete MCQs in the document, still call \`save_mcqs\` with \`questions: []\` and put the first ~2000 characters of raw text you actually read from the PDF into the \`rawText\` field. This helps the admin debug what went wrong (e.g. scanned image, wrong language, encrypted PDF).`;
 
 // ---------- extract from PDF (background job pattern) ----------
 // Cloudflare Workers have a hard request timeout. Gemini PDF extraction can
