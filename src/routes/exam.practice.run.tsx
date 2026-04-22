@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { AlertCircle, CheckCircle2, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, XCircle, Flag } from "lucide-react";
 import {
   loadPractice,
   savePractice,
@@ -56,6 +56,23 @@ function RunPracticePage() {
   const total = practice.questions.length;
   const q = practice.questions[idx];
 
+  function finishWith(answers: Record<number, number | null>) {
+    if (!practice) return;
+    if (advanceRef.current) window.clearTimeout(advanceRef.current);
+    const timeTakenSec = Math.floor((Date.now() - practice.startedAt) / 1000);
+    savePracticeResult({
+      subjectName: practice.subjectName,
+      paperName: practice.paperName,
+      chapterNames: practice.chapterNames,
+      questions: practice.questions,
+      answers,
+      submittedAt: Date.now(),
+      timeTakenSec,
+    });
+    clearPractice();
+    navigate({ to: "/exam/practice/result", replace: true });
+  }
+
   function pick(optIdx: number) {
     if (chosen !== null || !practice) return;
     setChosen(optIdx);
@@ -67,24 +84,22 @@ function RunPracticePage() {
     advanceRef.current = window.setTimeout(() => {
       const nextIdx = idx + 1;
       if (nextIdx >= total) {
-        // Finish
-        const timeTakenSec = Math.floor((Date.now() - practice.startedAt) / 1000);
-        savePracticeResult({
-          subjectName: practice.subjectName,
-          paperName: practice.paperName,
-          chapterNames: practice.chapterNames,
-          questions: practice.questions,
-          answers: nextAnswers,
-          submittedAt: Date.now(),
-          timeTakenSec,
-        });
-        clearPractice();
-        navigate({ to: "/exam/practice/result", replace: true });
+        finishWith(nextAnswers);
       } else {
         setIdx(nextIdx);
         setChosen(null);
       }
     }, ADVANCE_MS);
+  }
+
+  function handleFinish() {
+    if (!practice) return;
+    const answered = Object.keys(practice.answers).length;
+    const ok = window.confirm(
+      `এখনই Exam শেষ করতে চাও?\n\nউত্তর দেয়া হয়েছে: ${answered} / ${total}\nবাকি প্রশ্নগুলো skipped হিসেবে গণ্য হবে।`,
+    );
+    if (!ok) return;
+    finishWith(practice.answers);
   }
 
   const isCorrect = chosen !== null && chosen === q.correctIndex;

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { savePractice } from "@/lib/practiceSession";
 import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
+import { getRandomMcqs } from "@/server/mcq.functions";
 import { toast } from "sonner";
 
 interface SearchParams { subject: string; paper: string }
@@ -68,18 +69,44 @@ function PracticeChapterPage() {
     setStarting(true);
     try {
       let questions: MCQ[] = [];
+
+      // 1) Primary source: Supabase DB (approved MCQs) via server fn.
       try {
-        const rows = getRandomQuestionsFromFile(picked, PRACTICE_QUOTA);
-        questions = rows.map((r) => ({
+        const res = await getRandomMcqs({ data: { chapterIds: picked, count: PRACTICE_QUOTA } });
+        questions = (res?.questions ?? []).map((r: any) => ({
           id: r.id,
           question: r.question,
           options: [r.option_a, r.option_b, r.option_c, r.option_d],
-          correctIndex: Math.max(0, Math.min(3, r.correct_index)) as 0 | 1 | 2 | 3,
+          correctIndex: Math.max(0, Math.min(3, Number(r.correct_index))) as 0 | 1 | 2 | 3,
           explanation: r.explanation ?? "",
         }));
       } catch (e) {
-        console.warn("Local question bank read failed", e);
+        console.warn("DB MCQ fetch failed, falling back", e);
       }
+
+      // 2) Fallback: local exported JSON bank.
+      if (questions.length < PRACTICE_QUOTA) {
+        try {
+          const seen = new Set(questions.map((q) => q.question));
+          const rows = getRandomQuestionsFromFile(picked, PRACTICE_QUOTA - questions.length);
+          for (const r of rows) {
+            if (questions.length >= PRACTICE_QUOTA) break;
+            if (seen.has(r.question)) continue;
+            questions.push({
+              id: r.id,
+              question: r.question,
+              options: [r.option_a, r.option_b, r.option_c, r.option_d],
+              correctIndex: Math.max(0, Math.min(3, r.correct_index)) as 0 | 1 | 2 | 3,
+              explanation: r.explanation ?? "",
+            });
+            seen.add(r.question);
+          }
+        } catch (e) {
+          console.warn("Local question bank read failed", e);
+        }
+      }
+
+      // 3) Last-resort: in-code mock pool.
       if (questions.length < PRACTICE_QUOTA) {
         const local = buildExamQuestions(subject.id, paper.id, picked);
         const seen = new Set(questions.map((q) => q.question));
