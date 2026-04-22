@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 
 // ---------- helpers ----------
@@ -49,333 +50,509 @@ Rules:
 
 **DEBUG FALLBACK**: If you cannot find any complete MCQs in the document, still call \`save_mcqs\` with \`questions: []\` and put the first ~2000 characters of raw text you actually read from the PDF into the \`rawText\` field. This helps the admin debug what went wrong (e.g. scanned image, wrong language, encrypted PDF).`;
 
-// ---------- extract from PDF (background job pattern) ----------
-// Cloudflare Workers have a hard request timeout. Gemini PDF extraction can
-// easily exceed it, so we:
-//   1. startMcqExtraction() -> creates a job row, kicks off processing via
-//      waitUntil(), returns the jobId immediately.
-//   2. The background task downloads the PDF, calls Gemini, inserts MCQs,
-//      and updates the job row with progress / final state.
-//   3. Client polls getExtractionJob(jobId) every few seconds to render
-//      progress and show the final result.
-const MAX_PDF_BYTES = 20 * 1024 * 1024; // 20 MB hard cap
+// ---------- extract from PDF (chunked + resumable job pipeline) ----------
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const STORAGE_BUCKET = "mcq-sources";
+const JOB_TIMEOUT_MS = 3 * 60 * 1000;
+const PDF_PAGES_PER_CHUNK = 2;
+const MAX_STORAGE_ATTEMPTS = 3;
+const MAX_AI_ATTEMPTS = 3;
+const RETRY_BACKOFFS_MS = [1500, 4000, 9000];
 
-async function runExtractionInBackground(params: {
-  jobId: string;
-  storagePath: string;
-  subjectId: string;
-  paperId: string;
-  chapterId: string;
-  userId: string;
-}) {
-  const { jobId, storagePath, subjectId, paperId, chapterId, userId } = params;
-  const apiKey = process.env.LOVABLE_API_KEY;
+type ExtractionStage =
+  | "queued"
+  | "uploaded"
+  | "downloading"
+  | "processing_with_gemini"
+  | "saving_to_database"
+  | "completed"
+  | "failed"
+  | "timed_out"
+  | "cancelled";
 
-  async function fail(message: string) {
-    console.error(`[extraction job ${jobId}]`, message);
-    await supabaseAdmin
-      .from("mcq_extraction_jobs")
-      .update({ status: "failed", error_message: message, finished_at: new Date().toISOString() })
-      .eq("id", jobId);
+type ExtractionJobRow = {
+  id: string;
+  status: string;
+  storage_path: string;
+  subject_id: string;
+  paper_id: string;
+  chapter_id: string;
+  created_by: string | null;
+  inserted_count: number | null;
+  error_message: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  progress_stage: string | null;
+  progress_pct: number | null;
+  progress_message: string | null;
+  attempt_count: number | null;
+  last_heartbeat_at: string | null;
+  timeout_at: string | null;
+  cancel_requested: boolean | null;
+  file_size_bytes: number | null;
+  last_error_code: string | null;
+  recovery_note: string | null;
+  total_pages: number | null;
+  total_chunks: number | null;
+  current_chunk: number | null;
+  file_name: string | null;
+};
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function nextTimeoutIso() {
+  return new Date(Date.now() + JOB_TIMEOUT_MS).toISOString();
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function progressValue(value: number) {
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function getMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function isRetryableError(error: unknown) {
+  const message = getMessage(error).toLowerCase();
+  return (
+    message.includes("fetch") ||
+    message.includes("network") ||
+    message.includes("timeout") ||
+    message.includes("temporar") ||
+    message.includes("closed")
+  );
+}
+
+async function ensureServerEnv() {
+  const env = {
+    supabaseUrl: process.env.SUPABASE_URL,
+    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    lovableApiKey: process.env.LOVABLE_API_KEY,
+  };
+
+  for (const [key, value] of Object.entries(env)) {
+    if (!value) throw new Error(`${key} is not configured`);
   }
 
-  try {
-    if (!apiKey) return await fail("LOVABLE_API_KEY not configured");
+  return env as {
+    supabaseUrl: string;
+    publishableKey: string;
+    serviceRoleKey: string;
+    lovableApiKey: string;
+  };
+}
 
-    await supabaseAdmin
-      .from("mcq_extraction_jobs")
-      .update({ status: "processing", started_at: new Date().toISOString() })
-      .eq("id", jobId);
+async function updateJob(jobId: string, patch: Record<string, unknown>) {
+  const { error } = await supabaseAdmin.from("mcq_extraction_jobs").update(patch).eq("id", jobId);
+  if (error) throw new Error(`Failed to update job state: ${error.message}`);
+}
 
-    const { data: file, error: dlErr } = await supabaseAdmin.storage
-      .from("mcq-sources")
-      .download(storagePath);
-    if (dlErr || !file) return await fail("Failed to download PDF: " + (dlErr?.message ?? "no file"));
+async function setJobStage(
+  jobId: string,
+  stage: ExtractionStage,
+  message: string,
+  options?: {
+    pct?: number;
+    errorCode?: string | null;
+    recoveryNote?: string | null;
+    status?: string;
+    extra?: Record<string, unknown>;
+  },
+) {
+  await updateJob(jobId, {
+    progress_stage: stage,
+    progress_message: message,
+    progress_pct: progressValue(options?.pct ?? 0),
+    last_heartbeat_at: nowIso(),
+    timeout_at: nextTimeoutIso(),
+    error_message: stage === "failed" || stage === "timed_out" ? message : null,
+    last_error_code: options?.errorCode ?? null,
+    recovery_note: options?.recoveryNote ?? null,
+    status: options?.status ?? (stage === "timed_out" ? "timed_out" : stage === "cancelled" ? "cancelled" : stage === "failed" ? "failed" : stage === "completed" ? "completed" : "processing"),
+    ...(options?.extra ?? {}),
+  });
+}
 
-    const pdfBuf = new Uint8Array(await file.arrayBuffer());
-    if (pdfBuf.byteLength > MAX_PDF_BYTES) {
-      return await fail(
-        `PDF too large (${(pdfBuf.byteLength / 1024 / 1024).toFixed(1)} MB). Max 20 MB.`,
-      );
+async function failJob(jobId: string, message: string, errorCode?: string, recoveryNote?: string) {
+  console.error(`[extraction job ${jobId}] ${message}`);
+  await setJobStage(jobId, "failed", message, {
+    pct: 100,
+    errorCode: errorCode ?? "EXTRACTION_FAILED",
+    recoveryNote: recoveryNote ?? "Use Retry to restart the job from the saved PDF.",
+    status: "failed",
+    extra: { finished_at: nowIso() },
+  });
+}
+
+async function cancelJob(jobId: string, note = "Extraction stopped by user.") {
+  await setJobStage(jobId, "cancelled", note, {
+    pct: 100,
+    errorCode: "CANCELLED",
+    recoveryNote: "You can restart this job at any time.",
+    status: "cancelled",
+    extra: { finished_at: nowIso(), cancel_requested: false },
+  });
+}
+
+async function markTimedOutIfNeeded(job: ExtractionJobRow) {
+  const active = job.status === "queued" || job.status === "processing";
+  if (!active) return job;
+
+  const staleAt = job.timeout_at ?? job.last_heartbeat_at ?? job.started_at ?? job.created_at;
+  if (!staleAt) return job;
+  if (Date.now() - new Date(staleAt).getTime() < JOB_TIMEOUT_MS) return job;
+
+  await setJobStage(job.id, "timed_out", "This job stopped reporting progress for over 3 minutes and was reset.", {
+    pct: job.progress_pct ?? 0,
+    errorCode: "JOB_TIMEOUT",
+    recoveryNote: "Press Retry to continue from the saved PDF without uploading again.",
+    status: "timed_out",
+  });
+  return await getJobOrThrow(job.id);
+}
+
+async function getJobOrThrow(jobId: string) {
+  const { data: job, error } = await supabaseAdmin
+    .from("mcq_extraction_jobs")
+    .select("*")
+    .eq("id", jobId)
+    .single();
+  if (error || !job) throw new Error("Job not found");
+  return job as ExtractionJobRow;
+}
+
+async function withRetry<T>(
+  label: string,
+  attempts: number,
+  callback: (attempt: number) => Promise<T>,
+  onRetry?: (attempt: number, error: unknown, waitMs: number) => Promise<void>,
+) {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await callback(attempt);
+    } catch (error) {
+      lastError = error;
+      if (attempt >= attempts || !isRetryableError(error)) break;
+      const waitMs = RETRY_BACKOFFS_MS[Math.min(attempt - 1, RETRY_BACKOFFS_MS.length - 1)];
+      if (onRetry) await onRetry(attempt, error, waitMs);
+      await sleep(waitMs);
     }
+  }
+  throw new Error(`${label}: ${getMessage(lastError)}`);
+}
 
-    let binary = "";
-    const chunkSize = 0x8000;
-    for (let i = 0; i < pdfBuf.length; i += chunkSize) {
-      binary += String.fromCharCode.apply(
-        null,
-        Array.from(pdfBuf.subarray(i, i + chunkSize)) as any,
-      );
-    }
-    const base64 = btoa(binary);
-    const dataUrl = `data:application/pdf;base64,${base64}`;
+function toBase64(bytes: Uint8Array) {
+  let binary = "";
+  const block = 0x8000;
+  for (let i = 0; i < bytes.length; i += block) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + block));
+  }
+  return btoa(binary);
+}
 
-    const aiBody = JSON.stringify({
-      model: "google/gemini-2.5-pro",
-      messages: [
-        { role: "system", content: MCQ_SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: "Extract every MCQ from this PDF. For each question, also capture the ব্যাখ্যা (explanation) text if printed.",
-            },
-            { type: "file", file: { filename: "source.pdf", file_data: dataUrl } },
-          ],
-        },
-      ],
-      tools: [
-        {
-          type: "function",
-          function: {
-            name: "save_mcqs",
-            description: "Save the list of extracted MCQs.",
-            parameters: {
-              type: "object",
-              properties: {
-                questions: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      question: { type: "string" },
-                      options: {
-                        type: "array",
-                        items: { type: "string" },
-                        minItems: 4,
-                        maxItems: 4,
-                      },
-                      correctIndex: { type: "integer", minimum: 0, maximum: 3 },
-                      explanation: { type: "string" },
-                      imageDescription: {
-                        type: "string",
-                        description:
-                          "Detailed Bengali description of any diagram/figure attached to this question, so a student can visualise it. Null if no diagram.",
-                      },
-                      sourcePage: { type: "integer", minimum: 1 },
-                    },
-                    required: ["question", "options", "correctIndex"],
-                    additionalProperties: false,
+async function downloadPdf(job: ExtractionJobRow) {
+  const file = await withRetry(
+    "Failed to download PDF from storage",
+    MAX_STORAGE_ATTEMPTS,
+    async () => {
+      const { data, error } = await supabaseAdmin.storage.from(STORAGE_BUCKET).download(job.storage_path);
+      if (error || !data) throw new Error(error?.message ?? "No file returned");
+      return data;
+    },
+    async (attempt, error, waitMs) => {
+      await setJobStage(job.id, "downloading", `Storage connection hiccup. Retrying download in ${Math.round(waitMs / 1000)}s…`, {
+        pct: job.progress_pct ?? 5,
+        errorCode: "STORAGE_RETRY",
+        extra: { attempt_count: attempt },
+      });
+      console.warn(`[extraction job ${job.id}] download retry ${attempt}:`, error);
+    },
+  );
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.byteLength > MAX_PDF_BYTES) {
+    throw new Error(`PDF too large (${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB). Max 20 MB.`);
+  }
+  return bytes;
+}
+
+async function ensureJobInitialized(job: ExtractionJobRow) {
+  const pdfBytes = await downloadPdf(job);
+  const pdf = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const totalPages = pdf.getPageCount();
+  const totalChunks = Math.max(1, Math.ceil(totalPages / PDF_PAGES_PER_CHUNK));
+
+  if (!job.total_pages || !job.total_chunks || !job.file_size_bytes) {
+    await updateJob(job.id, {
+      started_at: job.started_at ?? nowIso(),
+      total_pages: totalPages,
+      total_chunks: totalChunks,
+      file_size_bytes: pdfBytes.byteLength,
+      current_chunk: job.current_chunk ?? 0,
+      status: "processing",
+      progress_stage: "downloading",
+      progress_message: `File uploaded. ${totalPages} pages detected and split into ${totalChunks} chunk(s).`,
+      progress_pct: Math.max(job.progress_pct ?? 0, 8),
+      timeout_at: nextTimeoutIso(),
+      last_heartbeat_at: nowIso(),
+    });
+  }
+
+  return { pdfBytes, pdf, totalPages, totalChunks };
+}
+
+async function buildChunkPdf(pdfBytes: Uint8Array, startPage: number, endPageExclusive: number) {
+  const source = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const out = await PDFDocument.create();
+  const pages = await out.copyPages(
+    source,
+    Array.from({ length: endPageExclusive - startPage }, (_, index) => startPage + index),
+  );
+  pages.forEach((page) => out.addPage(page));
+  return new Uint8Array(await out.save());
+}
+
+function buildAiBody(dataUrl: string, chunkLabel: string) {
+  return JSON.stringify({
+    model: "google/gemini-2.5-flash",
+    messages: [
+      { role: "system", content: MCQ_SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `Extract every MCQ from this PDF chunk (${chunkLabel}). For each question, also capture the ব্যাখ্যা (explanation) text if printed.`,
+          },
+          { type: "file", file: { filename: "source.pdf", file_data: dataUrl } },
+        ],
+      },
+    ],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "save_mcqs",
+          description: "Save the list of extracted MCQs.",
+          parameters: {
+            type: "object",
+            properties: {
+              questions: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    question: { type: "string" },
+                    options: { type: "array", items: { type: "string" }, minItems: 4, maxItems: 4 },
+                    correctIndex: { type: "integer", minimum: 0, maximum: 3 },
+                    explanation: { type: "string" },
+                    imageDescription: { type: "string" },
+                    sourcePage: { type: "integer", minimum: 1 },
                   },
-                },
-                rawText: {
-                  type: "string",
-                  description:
-                    "Debug fallback. If you cannot extract any MCQs, put up to 2000 chars of the raw text you saw in the PDF here so the admin can diagnose the issue.",
+                  required: ["question", "options", "correctIndex"],
+                  additionalProperties: false,
                 },
               },
-              required: ["questions"],
-              additionalProperties: false,
+              rawText: { type: "string" },
             },
+            required: ["questions"],
+            additionalProperties: false,
           },
         },
-      ],
-      tool_choice: { type: "function", function: { name: "save_mcqs" } },
-    });
+      },
+    ],
+    tool_choice: { type: "function", function: { name: "save_mcqs" } },
+  });
+}
 
-    // Retry on transient upstream errors (502/503/504/overloaded). Gemini frequently
-    // returns 503 when the model is temporarily overloaded — a short backoff usually
-    // succeeds. We surface the "retrying" state into the job row so the UI can show
-    // it instead of a raw HTML error blob.
-    const MAX_ATTEMPTS = 4;
-    const BACKOFFS_MS = [4000, 10000, 20000, 30000];
-    let aiResp: Response | null = null;
-    let lastErrText = "";
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: aiBody,
+async function callAi(jobId: string, body: string) {
+  const { lovableApiKey } = await ensureServerEnv();
+
+  return await withRetry(
+    "AI extraction failed",
+    MAX_AI_ATTEMPTS,
+    async (attempt) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 120_000);
+      try {
+        const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${lovableApiKey}`,
+            "Content-Type": "application/json",
+          },
+          body,
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const text = await response.text().catch(() => "");
+          if (response.status === 402) throw new Error("Lovable AI credits exhausted. Add credits in Settings → Workspace → Usage.");
+          if (response.status === 429) throw new Error("AI rate limit hit. Please wait a minute and try again.");
+          if (response.status >= 500 || response.status === 408) {
+            throw new Error(`AI server busy (HTTP ${response.status}) ${text.slice(0, 200)}`);
+          }
+          throw new Error(`AI extraction failed (HTTP ${response.status}) ${text.slice(0, 200)}`);
+        }
+
+        return response;
+      } finally {
+        clearTimeout(timeout);
+        await updateJob(jobId, { attempt_count: attempt, last_heartbeat_at: nowIso(), timeout_at: nextTimeoutIso() });
+      }
+    },
+    async (attempt, error, waitMs) => {
+      await setJobStage(jobId, "processing_with_gemini", `Gemini connection retry ${attempt + 1}/${MAX_AI_ATTEMPTS} in ${Math.round(waitMs / 1000)}s…`, {
+        pct: 35,
+        errorCode: "AI_RETRY",
       });
+      console.warn(`[extraction job ${jobId}] AI retry ${attempt}:`, error);
+    },
+  );
+}
 
-      if (aiResp.ok) break;
+function parseAiQuestions(rawBody: string) {
+  if (!rawBody.trim()) throw new Error("AI returned an empty response.");
+  const aiJson = JSON.parse(rawBody);
+  const toolCall = aiJson?.choices?.[0]?.message?.tool_calls?.[0];
+  if (!toolCall) throw new Error("AI did not return structured questions.");
+  const cleaned = String(toolCall.function?.arguments ?? "")
+    .replace(/^\s*```(?:json)?\s*/i, "")
+    .replace(/\s*```\s*$/i, "")
+    .trim();
+  const parsed = JSON.parse(cleaned);
+  if (!Array.isArray(parsed?.questions)) throw new Error("AI output did not include a questions array.");
+  return parsed as {
+    questions: Array<{
+      question: string;
+      options: string[];
+      correctIndex: number;
+      explanation?: string;
+      imageDescription?: string | null;
+      sourcePage?: number;
+    }>;
+    rawText?: string;
+  };
+}
 
-      lastErrText = await aiResp.text().catch(() => "");
-      console.error(
-        `[extraction job ${jobId}] AI HTTP ${aiResp.status} (attempt ${attempt}/${MAX_ATTEMPTS}):`,
-        lastErrText.slice(0, 500),
-      );
+async function processNextChunk(job: ExtractionJobRow) {
+  await ensureServerEnv();
 
-      // Non-retryable
-      if (aiResp.status === 429)
-        return await fail("AI rate limit hit. Please wait a minute and try again.");
-      if (aiResp.status === 402)
-        return await fail("Lovable AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-      if (aiResp.status < 500 && aiResp.status !== 408)
-        return await fail(`AI extraction failed (${aiResp.status}). Try a smaller PDF.`);
-
-      // Retryable (5xx / 408). Surface status in the job row so the UI shows
-      // "Retrying… server is busy" instead of the user thinking it crashed.
-      if (attempt < MAX_ATTEMPTS) {
-        const wait = BACKOFFS_MS[attempt - 1];
-        await supabaseAdmin
-          .from("mcq_extraction_jobs")
-          .update({
-            error_message: `Gemini server busy (HTTP ${aiResp.status}). Retrying in ${Math.round(wait / 1000)}s… (attempt ${attempt + 1}/${MAX_ATTEMPTS})`,
-          })
-          .eq("id", jobId);
-        await new Promise((r) => setTimeout(r, wait));
-      }
-    }
-
-    if (!aiResp || !aiResp.ok) {
-      return await fail(
-        `Gemini is overloaded right now (HTTP ${aiResp?.status ?? "?"}) after ${MAX_ATTEMPTS} retries. Please wait a few minutes and try again, or upload a smaller PDF.`,
-      );
-    }
-
-    // Clear the transient "retrying" message now that we have a successful response.
-    await supabaseAdmin
-      .from("mcq_extraction_jobs")
-      .update({ error_message: null })
-      .eq("id", jobId);
-
-    // Read body as text first so we can log it on parse failure.
-    const rawBody = await aiResp.text();
-    if (!rawBody || rawBody.trim().length === 0) {
-      console.error(`[extraction job ${jobId}] AI returned empty body`);
-      return await fail("AI returned an empty response. The PDF may be too large or unreadable. Try a smaller file.");
-    }
-
-    let aiJson: any;
-    try {
-      aiJson = JSON.parse(rawBody);
-    } catch (e: any) {
-      console.error(
-        `[extraction job ${jobId}] Failed to parse AI envelope JSON. Raw (first 2KB):`,
-        rawBody.slice(0, 2000),
-      );
-      return await fail(
-        "AI response was not valid JSON. This usually means the upstream model timed out or returned a partial stream. Try again.",
-      );
-    }
-
-    const choice = aiJson?.choices?.[0];
-    const toolCall = choice?.message?.tool_calls?.[0];
-    const finishReason = choice?.finish_reason;
-
-    let parsed: {
-      questions: Array<{
-        question: string;
-        options: string[];
-        correctIndex: number;
-        explanation?: string;
-        imageDescription?: string | null;
-        sourcePage?: number;
-      }>;
-      rawText?: string;
-    } = { questions: [] };
-
-    if (!toolCall) {
-      console.error(
-        `[extraction job ${jobId}] No tool_call in response. finish_reason=${finishReason}. Message:`,
-        JSON.stringify(choice?.message ?? aiJson).slice(0, 2000),
-      );
-      const textFallback = choice?.message?.content;
-      const reason =
-        finishReason === "length"
-          ? "The model hit its output token limit before finishing. Split the PDF into smaller files."
-          : `The AI did not return any structured questions. The PDF may not contain recognisable MCQs.${
-              typeof textFallback === "string" && textFallback.trim()
-                ? ` [Debug — AI said: "${textFallback.slice(0, 400)}"]`
-                : ""
-            }`;
-      return await fail(reason);
-    }
-
-    const rawArgs: string = toolCall?.function?.arguments ?? "";
-    try {
-      // Strip accidental markdown fences (```json ... ```) just in case.
-      const cleaned = rawArgs
-        .replace(/^\s*```(?:json)?\s*/i, "")
-        .replace(/\s*```\s*$/i, "")
-        .trim();
-      parsed = JSON.parse(cleaned);
-    } catch (e: any) {
-      console.error(
-        `[extraction job ${jobId}] Failed to parse tool_call arguments. Raw (first 4KB):`,
-        rawArgs.slice(0, 4000),
-      );
-      return await fail(
-        "AI returned malformed structured output (likely truncated). Try a smaller PDF or upload again.",
-      );
-    }
-
-    if (!parsed || !Array.isArray(parsed.questions)) {
-      console.error(
-        `[extraction job ${jobId}] Parsed tool args missing 'questions' array. Got:`,
-        JSON.stringify(parsed).slice(0, 1000),
-      );
-      return await fail("AI output did not include a questions array. Try again.");
-    }
-
-    const qs = parsed.questions ?? [];
-    const rows = qs
-      .filter((q) => q.question && Array.isArray(q.options) && q.options.length === 4)
-      .map((q) => ({
-        subject_id: subjectId,
-        paper_id: paperId,
-        chapter_id: chapterId,
-        question: q.question.trim(),
-        option_a: String(q.options[0]).trim(),
-        option_b: String(q.options[1]).trim(),
-        option_c: String(q.options[2]).trim(),
-        option_d: String(q.options[3]).trim(),
-        correct_index: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
-        explanation: q.explanation && q.explanation.trim() ? q.explanation.trim() : null,
-        image_description:
-          q.imageDescription && String(q.imageDescription).trim()
-            ? String(q.imageDescription).trim()
-            : null,
-        status: "pending" as const,
-        source_pdf: storagePath,
-        source_page: q.sourcePage ?? null,
-        created_by: userId,
-      }));
-
-    let totalInserted = 0;
-    if (rows.length > 0) {
-      // Insert in small batches and update progress after each batch so the
-      // upload UI's progress bar advances in real time while polling.
-      const BATCH = 25;
-      for (let i = 0; i < rows.length; i += BATCH) {
-        const slice = rows.slice(i, i + BATCH);
-        const { error: insErr } = await supabaseAdmin.from("mcq_questions").insert(slice);
-        if (insErr) return await fail("Database insert failed: " + insErr.message);
-        totalInserted += slice.length;
-        await supabaseAdmin
-          .from("mcq_extraction_jobs")
-          .update({ inserted_count: totalInserted })
-          .eq("id", jobId);
-      }
-    }
-
-    // If we got zero usable rows, surface the AI's debug rawText (if any) so
-    // the admin can see what part of the PDF the model actually saw.
-    if (rows.length === 0) {
-      const debug = parsed.rawText && String(parsed.rawText).trim()
-        ? ` [Debug — AI saw: "${String(parsed.rawText).slice(0, 600)}"]`
-        : "";
-      return await fail(
-        `No complete MCQs were extracted from this PDF.${debug} Tip: ensure the PDF has clear (ক)(খ)(গ)(ঘ) options and isn't a scanned image.`,
-      );
-    }
-
-    await supabaseAdmin
-      .from("mcq_extraction_jobs")
-      .update({
-        status: "completed",
-        inserted_count: totalInserted,
-        finished_at: new Date().toISOString(),
-      })
-      .eq("id", jobId);
-  } catch (e: any) {
-    await fail(e?.message ?? "Unknown error during extraction");
+  if (job.cancel_requested) {
+    await cancelJob(job.id);
+    return { shouldContinue: false, job: await getJobOrThrow(job.id) };
   }
+
+  const { pdfBytes, totalPages, totalChunks } = await ensureJobInitialized(job);
+  const currentChunk = job.current_chunk ?? 0;
+
+  if (currentChunk >= totalChunks) {
+    const refreshed = await getJobOrThrow(job.id);
+    if ((refreshed.inserted_count ?? 0) === 0) {
+      await failJob(job.id, "No complete MCQs were extracted from this PDF. Try Retry or use the manual text fallback.", "NO_MCQS", "You can retry or paste text manually from the PDF.");
+    } else {
+      await setJobStage(job.id, "completed", `Done — saved ${refreshed.inserted_count ?? 0} MCQs.`, {
+        pct: 100,
+        status: "completed",
+        extra: { finished_at: nowIso(), cancel_requested: false },
+      });
+    }
+    return { shouldContinue: false, job: await getJobOrThrow(job.id) };
+  }
+
+  const startPage = currentChunk * PDF_PAGES_PER_CHUNK;
+  const endPageExclusive = Math.min(totalPages, startPage + PDF_PAGES_PER_CHUNK);
+  const chunkPdf = await buildChunkPdf(pdfBytes, startPage, endPageExclusive);
+  const chunkDataUrl = `data:application/pdf;base64,${toBase64(chunkPdf)}`;
+  const basePct = 10 + (currentChunk / totalChunks) * 70;
+  const chunkLabel = `chunk ${currentChunk + 1}/${totalChunks}, pages ${startPage + 1}-${endPageExclusive}`;
+
+  await setJobStage(job.id, "processing_with_gemini", `Processing with Gemini — ${chunkLabel}.`, {
+    pct: basePct,
+    extra: { current_chunk: currentChunk, total_chunks: totalChunks, total_pages: totalPages },
+  });
+
+  const response = await callAi(job.id, buildAiBody(chunkDataUrl, chunkLabel));
+  const parsed = parseAiQuestions(await response.text());
+  const rows = (parsed.questions ?? [])
+    .filter((q) => q.question && Array.isArray(q.options) && q.options.length === 4)
+    .map((q) => ({
+      subject_id: job.subject_id,
+      paper_id: job.paper_id,
+      chapter_id: job.chapter_id,
+      question: String(q.question).trim(),
+      option_a: String(q.options[0]).trim(),
+      option_b: String(q.options[1]).trim(),
+      option_c: String(q.options[2]).trim(),
+      option_d: String(q.options[3]).trim(),
+      correct_index: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
+      explanation: q.explanation && String(q.explanation).trim() ? String(q.explanation).trim() : null,
+      image_description: q.imageDescription && String(q.imageDescription).trim() ? String(q.imageDescription).trim() : null,
+      status: "pending" as const,
+      source_pdf: job.storage_path,
+      source_page: q.sourcePage ?? null,
+      created_by: job.created_by,
+      extraction_job_id: job.id,
+      source_chunk: currentChunk,
+    }));
+
+  await setJobStage(job.id, "saving_to_database", `Saving chunk ${currentChunk + 1}/${totalChunks} to the database…`, {
+    pct: basePct + 10,
+  });
+
+  await supabaseAdmin.from("mcq_questions").delete().eq("extraction_job_id", job.id).eq("source_chunk", currentChunk);
+
+  if (rows.length > 0) {
+    const { error: insertError } = await supabaseAdmin.from("mcq_questions").insert(rows);
+    if (insertError) throw new Error(`Database insert failed: ${insertError.message}`);
+  }
+
+  const nextInserted = (job.inserted_count ?? 0) + rows.length;
+  const finished = currentChunk + 1 >= totalChunks;
+
+  await updateJob(job.id, {
+    inserted_count: nextInserted,
+    current_chunk: currentChunk + 1,
+    progress_pct: finished ? 100 : progressValue(15 + ((currentChunk + 1) / totalChunks) * 75),
+    progress_message: finished
+      ? `Finished processing ${totalChunks} chunk(s). Finalizing results…`
+      : `Chunk ${currentChunk + 1}/${totalChunks} completed. Continuing automatically…`,
+    progress_stage: finished ? "saving_to_database" : "processing_with_gemini",
+    last_heartbeat_at: nowIso(),
+    timeout_at: nextTimeoutIso(),
+    error_message: null,
+    last_error_code: null,
+    recovery_note: rows.length === 0 && parsed.rawText
+      ? `No MCQs found in ${chunkLabel}. Debug preview: ${String(parsed.rawText).slice(0, 240)}`
+      : null,
+  });
+
+  if (finished) {
+    const finalMessage = nextInserted > 0
+      ? `Done — saved ${nextInserted} MCQs across ${totalChunks} chunk(s).`
+      : "No complete MCQs were extracted from this PDF. Try Retry or the manual text fallback.";
+    if (nextInserted > 0) {
+      await setJobStage(job.id, "completed", finalMessage, {
+        pct: 100,
+        status: "completed",
+        extra: { finished_at: nowIso(), cancel_requested: false },
+      });
+    } else {
+      await failJob(job.id, finalMessage, "NO_MCQS", "Retry the job or use the manual text fallback.");
+    }
+  }
+
+  return { shouldContinue: !finished, job: await getJobOrThrow(job.id) };
 }
 
 export const startMcqExtraction = createServerFn({ method: "POST" })
@@ -394,6 +571,7 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     try {
       await assertAdmin(supabase, userId);
+      await ensureServerEnv();
 
       const { data: job, error } = await supabaseAdmin
         .from("mcq_extraction_jobs")
@@ -404,6 +582,12 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
           chapter_id: data.chapterId,
           status: "queued",
           created_by: userId,
+          progress_stage: "uploaded",
+          progress_pct: 2,
+          progress_message: "File uploaded. Waiting to start extraction…",
+          timeout_at: nextTimeoutIso(),
+          last_heartbeat_at: nowIso(),
+          file_name: data.storagePath.split("/").pop() ?? null,
         })
         .select("id")
         .single();
@@ -411,45 +595,7 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
         throw new Error("Failed to create job: " + (error?.message ?? ""));
       }
 
-      const jobId: string = job.id;
-
-      // Kick off the background task in a separate scope so the Promise is
-      // NOT reachable from this handler's return value. TanStack Start's
-      // response serializer (Seroval) walks values reachable from the
-      // returned object; an in-flight Promise in scope triggers
-      // "Seroval Error (step: 3)" which surfaces to the client as
-      // "Failed to fetch". Returning a fresh plain literal avoids this.
-      const fireBackground = () => {
-        const p = runExtractionInBackground({
-          jobId,
-          storagePath: data.storagePath,
-          subjectId: data.subjectId,
-          paperId: data.paperId,
-          chapterId: data.chapterId,
-          userId,
-        }).catch((e) => {
-          console.error(`[startMcqExtraction] background task crashed for job ${jobId}:`, e);
-        });
-
-        const ctx =
-          (globalThis as any).__cloudflare?.ctx ??
-          (globalThis as any).ctx ??
-          (globalThis as any).executionCtx;
-        if (ctx && typeof ctx.waitUntil === "function") {
-          try {
-            ctx.waitUntil(p);
-          } catch (e) {
-            console.warn(
-              "[startMcqExtraction] waitUntil failed, falling back to fire-and-forget",
-              e,
-            );
-          }
-        }
-      };
-
-      fireBackground();
-
-      return { jobId };
+      return { jobId: job.id };
     } catch (e: any) {
       console.error("[startMcqExtraction] handler error:", e?.message ?? e);
       throw new Error(e?.message ?? "Failed to start extraction");
@@ -464,13 +610,78 @@ export const getExtractionJob = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const { data: job, error } = await supabaseAdmin
-      .from("mcq_extraction_jobs")
-      .select("id, status, inserted_count, error_message, started_at, finished_at, created_at")
-      .eq("id", data.jobId)
-      .single();
-    if (error || !job) throw new Error("Job not found");
+    const job = await markTimedOutIfNeeded(await getJobOrThrow(data.jobId));
     return { job };
+  });
+
+export const processMcqExtractionJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const job = await markTimedOutIfNeeded(await getJobOrThrow(data.jobId));
+    if (job.status === "completed" || job.status === "failed" || job.status === "timed_out" || job.status === "cancelled") {
+      return { shouldContinue: false, job };
+    }
+
+    try {
+      return await processNextChunk(job);
+    } catch (error) {
+      await failJob(job.id, getMessage(error), "PROCESS_CHUNK_FAILED");
+      return { shouldContinue: false, job: await getJobOrThrow(job.id) };
+    }
+  });
+
+export const cancelMcqExtractionJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const job = await getJobOrThrow(data.jobId);
+    if (job.status === "completed") return { job };
+    await updateJob(job.id, {
+      cancel_requested: true,
+      recovery_note: "Cancellation requested. The current chunk will stop as soon as it finishes.",
+      progress_message: "Stopping extraction…",
+      last_heartbeat_at: nowIso(),
+      timeout_at: nextTimeoutIso(),
+    });
+    return { job: await getJobOrThrow(job.id) };
+  });
+
+export const restartMcqExtractionJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const job = await getJobOrThrow(data.jobId);
+
+    await supabaseAdmin.from("mcq_questions").delete().eq("extraction_job_id", job.id);
+    await updateJob(job.id, {
+      status: "queued",
+      progress_stage: "uploaded",
+      progress_pct: 2,
+      progress_message: "Retry started. Rechecking file and reprocessing chunks…",
+      inserted_count: 0,
+      error_message: null,
+      last_error_code: null,
+      recovery_note: null,
+      started_at: null,
+      finished_at: null,
+      current_chunk: 0,
+      total_chunks: null,
+      total_pages: null,
+      attempt_count: 0,
+      cancel_requested: false,
+      last_heartbeat_at: nowIso(),
+      timeout_at: nextTimeoutIso(),
+    });
+
+    return { job: await getJobOrThrow(job.id) };
   });
 
 // ---------- extractMcqsFromText (manual paste fallback) ----------
