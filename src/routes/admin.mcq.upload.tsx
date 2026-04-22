@@ -122,6 +122,7 @@ function UploadPage() {
       console.error(e);
       setBusy(false);
       toast.error(e?.message ?? "Failed to start extraction");
+    }
   }
 
   async function handleManualSubmit() {
@@ -152,7 +153,6 @@ function UploadPage() {
     } finally {
       setManualBusy(false);
     }
-  }
   }
 
   const isRetrying =
