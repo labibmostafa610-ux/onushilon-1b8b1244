@@ -392,56 +392,68 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    try {
+      await assertAdmin(supabase, userId);
 
-    const { data: job, error } = await supabaseAdmin
-      .from("mcq_extraction_jobs")
-      .insert({
-        storage_path: data.storagePath,
-        subject_id: data.subjectId,
-        paper_id: data.paperId,
-        chapter_id: data.chapterId,
-        status: "queued",
-        created_by: userId,
-      })
-      .select("id")
-      .single();
-    if (error || !job) throw new Error("Failed to create job: " + (error?.message ?? ""));
-
-    // Kick off extraction in the background and return the jobId immediately.
-    // Gemini PDF extraction can take 60–180s, which exceeds the Cloudflare
-    // Worker request timeout — awaiting it here causes "Failed to fetch" on
-    // the client. We use waitUntil() so the worker keeps the task alive
-    // after the response is sent. The UI polls getExtractionJob() for
-    // progress + final state.
-    const bgPromise = runExtractionInBackground({
-      jobId: job.id,
-      storagePath: data.storagePath,
-      subjectId: data.subjectId,
-      paperId: data.paperId,
-      chapterId: data.chapterId,
-      userId,
-    }).catch((e) => {
-      console.error(`[startMcqExtraction] background task crashed for job ${job.id}:`, e);
-    });
-
-    // Cloudflare Workers expose waitUntil on the request's execution context.
-    // In other runtimes (local dev / node), it may not exist — fall back to
-    // letting the promise run unawaited; Node keeps the event loop alive
-    // until it settles.
-    const ctx =
-      (globalThis as any).__cloudflare?.ctx ??
-      (globalThis as any).ctx ??
-      (globalThis as any).executionCtx;
-    if (ctx && typeof ctx.waitUntil === "function") {
-      try {
-        ctx.waitUntil(bgPromise);
-      } catch (e) {
-        console.warn("[startMcqExtraction] waitUntil failed, falling back to fire-and-forget", e);
+      const { data: job, error } = await supabaseAdmin
+        .from("mcq_extraction_jobs")
+        .insert({
+          storage_path: data.storagePath,
+          subject_id: data.subjectId,
+          paper_id: data.paperId,
+          chapter_id: data.chapterId,
+          status: "queued",
+          created_by: userId,
+        })
+        .select("id")
+        .single();
+      if (error || !job) {
+        throw new Error("Failed to create job: " + (error?.message ?? ""));
       }
-    }
 
-    return { jobId: job.id };
+      const jobId: string = job.id;
+
+      // Kick off the background task in a separate scope so the Promise is
+      // NOT reachable from this handler's return value. TanStack Start's
+      // response serializer (Seroval) walks values reachable from the
+      // returned object; an in-flight Promise in scope triggers
+      // "Seroval Error (step: 3)" which surfaces to the client as
+      // "Failed to fetch". Returning a fresh plain literal avoids this.
+      const fireBackground = () => {
+        const p = runExtractionInBackground({
+          jobId,
+          storagePath: data.storagePath,
+          subjectId: data.subjectId,
+          paperId: data.paperId,
+          chapterId: data.chapterId,
+          userId,
+        }).catch((e) => {
+          console.error(`[startMcqExtraction] background task crashed for job ${jobId}:`, e);
+        });
+
+        const ctx =
+          (globalThis as any).__cloudflare?.ctx ??
+          (globalThis as any).ctx ??
+          (globalThis as any).executionCtx;
+        if (ctx && typeof ctx.waitUntil === "function") {
+          try {
+            ctx.waitUntil(p);
+          } catch (e) {
+            console.warn(
+              "[startMcqExtraction] waitUntil failed, falling back to fire-and-forget",
+              e,
+            );
+          }
+        }
+      };
+
+      fireBackground();
+
+      return { jobId };
+    } catch (e: any) {
+      console.error("[startMcqExtraction] handler error:", e?.message ?? e);
+      throw new Error(e?.message ?? "Failed to start extraction");
+    }
   });
 
 export const getExtractionJob = createServerFn({ method: "POST" })
