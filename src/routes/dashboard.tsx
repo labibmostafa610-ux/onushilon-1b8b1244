@@ -152,8 +152,9 @@ function Dashboard() {
       {/* Grid: Routine (left) + Syllabus (right) */}
       <div className="mb-5 grid grid-cols-2 gap-4">
         {/* Routine — left middle */}
-        <section
-          className="rounded-2xl border-2 bg-card p-4"
+        <Link
+          to="/routine"
+          className="block rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
           style={{ borderColor: "color-mix(in oklab, var(--chart-2) 45%, transparent)" }}
         >
           <SectionHeader
@@ -165,9 +166,9 @@ function Dashboard() {
             {routinesQ.isLoading ? (
               <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
             ) : routines.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">আজকের জন্য কোনো রুটিন নেই। যোগ করো।</p>
+              <p className="text-[13px] text-muted-foreground">আজকের জন্য কোনো রুটিন নেই। ট্যাপ করো।</p>
             ) : (
-              routines.map((r) => (
+              routines.slice(0, 3).map((r) => (
                 <div key={r.id} className="rounded-lg border border-border/70 bg-background/50 p-2.5">
                   <div className="flex items-center justify-between gap-1">
                     <p className="text-[18px] font-semibold text-foreground truncate leading-tight">
@@ -182,11 +183,12 @@ function Dashboard() {
               ))
             )}
           </div>
-        </section>
+        </Link>
 
         {/* Syllabus — right middle */}
-        <section
-          className="rounded-2xl border-2 bg-card p-4"
+        <Link
+          to="/syllabus"
+          className="block rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
           style={{ borderColor: "color-mix(in oklab, var(--chart-3) 45%, transparent)" }}
         >
           <SectionHeader
@@ -202,7 +204,7 @@ function Dashboard() {
                 এখনো কোনো অধ্যায় যোগ করা হয়নি।
               </p>
             ) : (
-              syllabus.map((s) => (
+              syllabus.slice(0, 3).map((s) => (
                 <div key={s.name}>
                   <div className="mb-1 flex items-center justify-between">
                     <p className="text-[15px] font-semibold text-foreground truncate">{s.name}</p>
@@ -218,7 +220,7 @@ function Dashboard() {
               ))
             )}
           </div>
-        </section>
+        </Link>
       </div>
 
       {/* Leaderboard — bottom middle */}

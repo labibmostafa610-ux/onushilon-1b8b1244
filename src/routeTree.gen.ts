@@ -9,7 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SyllabusRouteImport } from './routes/syllabus'
 import { Route as SetupProfileRouteImport } from './routes/setup-profile'
+import { Route as RoutineRouteImport } from './routes/routine'
 import { Route as ResourcesRouteImport } from './routes/resources'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PersonalInfoRouteImport } from './routes/personal-info'
@@ -28,9 +30,19 @@ import { Route as ExamChaptersRouteImport } from './routes/exam.chapters'
 import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
 import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
 
+const SyllabusRoute = SyllabusRouteImport.update({
+  id: '/syllabus',
+  path: '/syllabus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupProfileRoute = SetupProfileRouteImport.update({
   id: '/setup-profile',
   path: '/setup-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoutineRoute = RoutineRouteImport.update({
+  id: '/routine',
+  path: '/routine',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResourcesRoute = ResourcesRouteImport.update({
@@ -128,7 +140,9 @@ export interface FileRoutesByFullPath {
   '/personal-info': typeof PersonalInfoRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRouteWithChildren
+  '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/result': typeof ExamResultRoute
   '/exam/run': typeof ExamRunRoute
@@ -147,7 +161,9 @@ export interface FileRoutesByTo {
   '/personal-info': typeof PersonalInfoRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRouteWithChildren
+  '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/result': typeof ExamResultRoute
   '/exam/run': typeof ExamRunRoute
@@ -168,7 +184,9 @@ export interface FileRoutesById {
   '/personal-info': typeof PersonalInfoRoute
   '/profile': typeof ProfileRoute
   '/resources': typeof ResourcesRouteWithChildren
+  '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/result': typeof ExamResultRoute
   '/exam/run': typeof ExamRunRoute
@@ -190,7 +208,9 @@ export interface FileRouteTypes {
     | '/personal-info'
     | '/profile'
     | '/resources'
+    | '/routine'
     | '/setup-profile'
+    | '/syllabus'
     | '/exam/chapters'
     | '/exam/result'
     | '/exam/run'
@@ -209,7 +229,9 @@ export interface FileRouteTypes {
     | '/personal-info'
     | '/profile'
     | '/resources'
+    | '/routine'
     | '/setup-profile'
+    | '/syllabus'
     | '/exam/chapters'
     | '/exam/result'
     | '/exam/run'
@@ -229,7 +251,9 @@ export interface FileRouteTypes {
     | '/personal-info'
     | '/profile'
     | '/resources'
+    | '/routine'
     | '/setup-profile'
+    | '/syllabus'
     | '/exam/chapters'
     | '/exam/result'
     | '/exam/run'
@@ -250,16 +274,32 @@ export interface RootRouteChildren {
   PersonalInfoRoute: typeof PersonalInfoRoute
   ProfileRoute: typeof ProfileRoute
   ResourcesRoute: typeof ResourcesRouteWithChildren
+  RoutineRoute: typeof RoutineRoute
   SetupProfileRoute: typeof SetupProfileRoute
+  SyllabusRoute: typeof SyllabusRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/syllabus': {
+      id: '/syllabus'
+      path: '/syllabus'
+      fullPath: '/syllabus'
+      preLoaderRoute: typeof SyllabusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup-profile': {
       id: '/setup-profile'
       path: '/setup-profile'
       fullPath: '/setup-profile'
       preLoaderRoute: typeof SetupProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/routine': {
+      id: '/routine'
+      path: '/routine'
+      fullPath: '/routine'
+      preLoaderRoute: typeof RoutineRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/resources': {
@@ -437,7 +477,9 @@ const rootRouteChildren: RootRouteChildren = {
   PersonalInfoRoute: PersonalInfoRoute,
   ProfileRoute: ProfileRoute,
   ResourcesRoute: ResourcesRouteWithChildren,
+  RoutineRoute: RoutineRoute,
   SetupProfileRoute: SetupProfileRoute,
+  SyllabusRoute: SyllabusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

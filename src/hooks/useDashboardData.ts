@@ -193,3 +193,156 @@ export function useApplyRoutineTemplate() {
     },
   });
 }
+
+// ---------- Delete a routine entry ----------
+export function useDeleteRoutine() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase.from("routines").delete().eq("id", id).eq("user_id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["routines", user?.id] });
+    },
+  });
+}
+
+// ---------- All routines (any day), grouped by day in the page ----------
+export function useAllRoutines() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ["routines-all", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Routine[]> => {
+      const { data, error } = await supabase
+        .from("routines")
+        .select("*")
+        .eq("user_id", user!.id)
+        .order("day_of_week", { ascending: true })
+        .order("start_time", { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase
+      .channel(`routines-all-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "routines", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["routines-all", user.id] })
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user, qc]);
+
+  return query;
+}
+
+// ---------- Chapters with completion state for syllabus page ----------
+export type ChapterRow = {
+  id: string;
+  subject_id: string;
+  chapter_name: string;
+  sort_order: number;
+  is_completed: boolean;
+};
+
+export function useChaptersWithProgress() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ["chapters-progress", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<ChapterRow[]> => {
+      const [chaptersRes, progressRes] = await Promise.all([
+        supabase.from("chapters").select("id,subject_id,chapter_name,sort_order").order("subject_id").order("sort_order"),
+        supabase.from("user_progress").select("chapter_id,is_completed").eq("user_id", user!.id),
+      ]);
+      if (chaptersRes.error) throw chaptersRes.error;
+      if (progressRes.error) throw progressRes.error;
+      const doneMap = new Map<string, boolean>();
+      (progressRes.data ?? []).forEach((p: { chapter_id: string; is_completed: boolean }) => {
+        doneMap.set(p.chapter_id, p.is_completed);
+      });
+      return (chaptersRes.data ?? []).map((c: { id: string; subject_id: string; chapter_name: string; sort_order: number }) => ({
+        ...c,
+        is_completed: doneMap.get(c.id) ?? false,
+      }));
+    },
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase
+      .channel(`chapters-progress-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_progress", filter: `user_id=eq.${user.id}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["chapters-progress", user.id] });
+          qc.invalidateQueries({ queryKey: ["syllabus-progress", user.id] });
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user, qc]);
+
+  return query;
+}
+
+// ---------- Predefined routine templates ----------
+export const ROUTINE_TEMPLATES: Record<
+  "admission" | "hsc",
+  { label: string; items: Array<{ subject_name: string; topic_name: string; start_time: string; day_of_week: number }> }
+> = {
+  admission: {
+    label: "Admission Prep",
+    items: [
+      // Sun..Thu: focused subject blocks
+      { day_of_week: 0, start_time: "07:00", subject_name: "পদার্থবিজ্ঞান", topic_name: "ভেক্টর / গতিবিদ্যা" },
+      { day_of_week: 0, start_time: "10:00", subject_name: "রসায়ন", topic_name: "গুণগত রসায়ন" },
+      { day_of_week: 0, start_time: "16:00", subject_name: "গণিত", topic_name: "সরলরেখা ও বৃত্ত" },
+      { day_of_week: 1, start_time: "07:00", subject_name: "জীববিজ্ঞান", topic_name: "কোষ বিভাজন" },
+      { day_of_week: 1, start_time: "10:00", subject_name: "পদার্থবিজ্ঞান", topic_name: "নিউটনীয় বলবিদ্যা" },
+      { day_of_week: 1, start_time: "16:00", subject_name: "ইংরেজি", topic_name: "Vocabulary" },
+      { day_of_week: 2, start_time: "07:00", subject_name: "রসায়ন", topic_name: "রাসায়নিক বন্ধন" },
+      { day_of_week: 2, start_time: "16:00", subject_name: "উচ্চতর গণিত", topic_name: "অন্তরীকরণ" },
+      { day_of_week: 3, start_time: "07:00", subject_name: "পদার্থবিজ্ঞান", topic_name: "কাজ, শক্তি ও ক্ষমতা" },
+      { day_of_week: 3, start_time: "16:00", subject_name: "জীববিজ্ঞান", topic_name: "মানব শারীরতত্ত্ব" },
+      { day_of_week: 4, start_time: "07:00", subject_name: "গণিত", topic_name: "বিন্যাস ও সমাবেশ" },
+      { day_of_week: 4, start_time: "16:00", subject_name: "রসায়ন", topic_name: "পরিমাণগত রসায়ন" },
+      { day_of_week: 5, start_time: "09:00", subject_name: "মডেল টেস্ট", topic_name: "Full Mock Exam" },
+      { day_of_week: 6, start_time: "10:00", subject_name: "রিভিশন", topic_name: "সপ্তাহের সব বিষয়" },
+    ],
+  },
+  hsc: {
+    label: "HSC Routine",
+    items: [
+      { day_of_week: 0, start_time: "08:00", subject_name: "বাংলা", topic_name: "গদ্য / পদ্য" },
+      { day_of_week: 0, start_time: "11:00", subject_name: "পদার্থবিজ্ঞান", topic_name: "অধ্যায় অনুশীলন" },
+      { day_of_week: 1, start_time: "08:00", subject_name: "ইংরেজি", topic_name: "Reading + Writing" },
+      { day_of_week: 1, start_time: "11:00", subject_name: "রসায়ন", topic_name: "অধ্যায় অনুশীলন" },
+      { day_of_week: 2, start_time: "08:00", subject_name: "গণিত", topic_name: "অনুশীলনী সমাধান" },
+      { day_of_week: 2, start_time: "11:00", subject_name: "ICT", topic_name: "সংখ্যা পদ্ধতি" },
+      { day_of_week: 3, start_time: "08:00", subject_name: "জীববিজ্ঞান", topic_name: "অধ্যায় অনুশীলন" },
+      { day_of_week: 3, start_time: "11:00", subject_name: "উচ্চতর গণিত", topic_name: "জটিল সংখ্যা" },
+      { day_of_week: 4, start_time: "08:00", subject_name: "পদার্থবিজ্ঞান", topic_name: "MCQ অনুশীলন" },
+      { day_of_week: 4, start_time: "11:00", subject_name: "রসায়ন", topic_name: "MCQ অনুশীলন" },
+      { day_of_week: 5, start_time: "10:00", subject_name: "সাপ্তাহিক টেস্ট", topic_name: "নির্বাচিত অধ্যায়" },
+      { day_of_week: 6, start_time: "10:00", subject_name: "রিভিশন", topic_name: "দুর্বল অধ্যায় পুনরালোচনা" },
+    ],
+  },
+};
