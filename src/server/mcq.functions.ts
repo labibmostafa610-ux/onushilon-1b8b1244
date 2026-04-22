@@ -159,6 +159,11 @@ async function runExtractionInBackground(params: {
                     additionalProperties: false,
                   },
                 },
+                rawText: {
+                  type: "string",
+                  description:
+                    "Debug fallback. If you cannot extract any MCQs, put up to 2000 chars of the raw text you saw in the PDF here so the admin can diagnose the issue.",
+                },
               },
               required: ["questions"],
               additionalProperties: false,
