@@ -31,6 +31,9 @@ function UploadPage() {
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
   const [jobInserted, setJobInserted] = useState(0);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [showManual, setShowManual] = useState(false);
+  const [manualText, setManualText] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function onSubjectChange(id: string) {
