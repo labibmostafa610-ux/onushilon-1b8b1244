@@ -2,10 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SUBJECTS } from "@/data/mockTestData";
 import { supabase } from "@/integrations/supabase/client";
-import { startMcqExtraction, getExtractionJob } from "@/server/mcq.functions";
+import {
+  startMcqExtraction,
+  getExtractionJob,
+  extractMcqsFromText,
+} from "@/server/mcq.functions";
 import { toast } from "sonner";
-import { Upload, Loader2, FileCheck2, AlertCircle } from "lucide-react";
+import { Upload, Loader2, FileCheck2, AlertCircle, ClipboardPaste } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/admin/mcq/upload")({
   component: UploadPage,
