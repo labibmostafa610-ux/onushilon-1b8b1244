@@ -443,6 +443,150 @@ export const getExtractionJob = createServerFn({ method: "POST" })
     return { job };
   });
 
+// ---------- extractMcqsFromText (manual paste fallback) ----------
+// When PDF extraction fails (scanned images, weird encoding, oversized file),
+// the admin can copy the MCQ text by hand and submit it here. We send only
+// the text to Gemini Flash (cheap + fast), parse with the same tool schema,
+// and insert as 'pending'. No storage, no polling — synchronous.
+export const extractMcqsFromText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        text: z.string().min(20).max(50_000),
+        subjectId: z.string().min(1),
+        paperId: z.string().min(1),
+        chapterId: z.string().min(1),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
+
+    const aiBody = JSON.stringify({
+      model: "google/gemini-2.5-flash",
+      messages: [
+        { role: "system", content: MCQ_SYSTEM_PROMPT },
+        {
+          role: "user",
+          content:
+            "The following text was pasted by an admin from a PDF the auto-extractor couldn't read. Extract every MCQ you can find. Be lenient with formatting.\n\n----- BEGIN PASTED TEXT -----\n" +
+            data.text +
+            "\n----- END PASTED TEXT -----",
+        },
+      ],
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "save_mcqs",
+            description: "Save the list of extracted MCQs.",
+            parameters: {
+              type: "object",
+              properties: {
+                questions: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      question: { type: "string" },
+                      options: {
+                        type: "array",
+                        items: { type: "string" },
+                        minItems: 4,
+                        maxItems: 4,
+                      },
+                      correctIndex: { type: "integer", minimum: 0, maximum: 3 },
+                      explanation: { type: "string" },
+                      imageDescription: { type: "string" },
+                    },
+                    required: ["question", "options", "correctIndex"],
+                    additionalProperties: false,
+                  },
+                },
+                rawText: { type: "string" },
+              },
+              required: ["questions"],
+              additionalProperties: false,
+            },
+          },
+        },
+      ],
+      tool_choice: { type: "function", function: { name: "save_mcqs" } },
+    });
+
+    const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: aiBody,
+    });
+
+    if (!aiResp.ok) {
+      const t = await aiResp.text().catch(() => "");
+      console.error("extractMcqsFromText AI error:", aiResp.status, t.slice(0, 500));
+      if (aiResp.status === 429) throw new Error("AI rate limit. Please wait a minute and retry.");
+      if (aiResp.status === 402) throw new Error("Lovable AI credits exhausted. Add credits in Settings → Workspace → Usage.");
+      throw new Error(`AI extraction failed (HTTP ${aiResp.status}). Try a smaller chunk of text.`);
+    }
+
+    const aiJson = await aiResp.json().catch(() => null);
+    const toolCall = aiJson?.choices?.[0]?.message?.tool_calls?.[0];
+    if (!toolCall) {
+      const txt = aiJson?.choices?.[0]?.message?.content;
+      throw new Error(
+        "AI didn't return structured questions." +
+          (typeof txt === "string" && txt.trim() ? ` AI said: "${txt.slice(0, 300)}"` : ""),
+      );
+    }
+
+    let parsed: any = { questions: [] };
+    try {
+      const cleaned = String(toolCall.function?.arguments ?? "")
+        .replace(/^\s*```(?:json)?\s*/i, "")
+        .replace(/\s*```\s*$/i, "")
+        .trim();
+      parsed = JSON.parse(cleaned);
+    } catch {
+      throw new Error("AI returned malformed JSON. Try a smaller chunk of text.");
+    }
+
+    const qs: any[] = Array.isArray(parsed?.questions) ? parsed.questions : [];
+    const rows = qs
+      .filter((q) => q.question && Array.isArray(q.options) && q.options.length === 4)
+      .map((q) => ({
+        subject_id: data.subjectId,
+        paper_id: data.paperId,
+        chapter_id: data.chapterId,
+        question: String(q.question).trim(),
+        option_a: String(q.options[0]).trim(),
+        option_b: String(q.options[1]).trim(),
+        option_c: String(q.options[2]).trim(),
+        option_d: String(q.options[3]).trim(),
+        correct_index: Math.max(0, Math.min(3, Number(q.correctIndex) || 0)),
+        explanation: q.explanation && String(q.explanation).trim() ? String(q.explanation).trim() : null,
+        image_description:
+          q.imageDescription && String(q.imageDescription).trim() ? String(q.imageDescription).trim() : null,
+        status: "pending" as const,
+        source_pdf: "manual-paste",
+        created_by: userId,
+      }));
+
+    if (rows.length === 0) {
+      throw new Error(
+        "No complete MCQs found in the pasted text. Make sure each question has 4 options labeled (ক)(খ)(গ)(ঘ) and an answer line.",
+      );
+    }
+
+    const { error: insErr } = await supabaseAdmin.from("mcq_questions").insert(rows);
+    if (insErr) throw new Error("Database insert failed: " + insErr.message);
+
+    return { inserted: rows.length };
+  });
+
 // ---------- getRandomMcqs ----------
 export const getRandomMcqs = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
