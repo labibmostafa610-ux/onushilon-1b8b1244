@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   startMcqExtraction,
   getExtractionJob,
+  processMcqExtractionJob,
   extractMcqsFromText,
 } from "@/server/mcq.functions";
 import { toast } from "sonner";
