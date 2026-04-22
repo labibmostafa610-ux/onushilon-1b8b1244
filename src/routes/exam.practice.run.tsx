@@ -106,7 +106,7 @@ function RunPracticePage() {
   const isWrong = chosen !== null && chosen !== q.correctIndex;
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-28">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-md items-center justify-between gap-3 px-5 py-3">
           <Logo size="sm" />
@@ -194,6 +194,19 @@ function RunPracticePage() {
           )}
         </article>
       </main>
+
+      {/* Finish Exam — fixed bottom action */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-md items-center gap-3 px-5 py-3">
+          <button
+            type="button"
+            onClick={handleFinish}
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-destructive px-5 py-3 text-[15px] font-bold text-destructive-foreground shadow-md transition-all hover:opacity-95"
+          >
+            <Flag className="h-4 w-4" /> Finish Exam
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
