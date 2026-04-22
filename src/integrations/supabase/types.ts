@@ -180,6 +180,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           explanation: string | null
+          extraction_job_id: string | null
           id: string
           image_description: string | null
           option_a: string
@@ -188,6 +189,7 @@ export type Database = {
           option_d: string
           paper_id: string
           question: string
+          source_chunk: number | null
           source_page: number | null
           source_pdf: string | null
           status: string
@@ -200,6 +202,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           explanation?: string | null
+          extraction_job_id?: string | null
           id?: string
           image_description?: string | null
           option_a: string
@@ -208,6 +211,7 @@ export type Database = {
           option_d: string
           paper_id: string
           question: string
+          source_chunk?: number | null
           source_page?: number | null
           source_pdf?: string | null
           status?: string
@@ -220,6 +224,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           explanation?: string | null
+          extraction_job_id?: string | null
           id?: string
           image_description?: string | null
           option_a?: string
@@ -228,6 +233,7 @@ export type Database = {
           option_d?: string
           paper_id?: string
           question?: string
+          source_chunk?: number | null
           source_page?: number | null
           source_pdf?: string | null
           status?: string
@@ -415,6 +421,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           explanation: string | null
+          extraction_job_id: string | null
           id: string
           image_description: string | null
           option_a: string
@@ -423,6 +430,7 @@ export type Database = {
           option_d: string
           paper_id: string
           question: string
+          source_chunk: number | null
           source_page: number | null
           source_pdf: string | null
           status: string
