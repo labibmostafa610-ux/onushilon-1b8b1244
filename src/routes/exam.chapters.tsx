@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { saveExam } from "@/lib/examSession";
-import { getRandomMcqs } from "@/server/mcq.functions";
+import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
 import { toast } from "sonner";
 
 interface SearchParams {
@@ -79,20 +79,10 @@ function ChaptersPage() {
     setStarting(true);
     try {
       const quota = subject.quota;
-      // 1) Try the live question bank first.
+      // 1) Pull from the local question bank file (src/data/questions.json).
       let questions: MCQ[] = [];
       try {
-        const res = await getRandomMcqs({ data: { chapterIds: picked, count: quota } } as any);
-        const dbRows = (res?.questions ?? []) as Array<{
-          id: string;
-          question: string;
-          option_a: string;
-          option_b: string;
-          option_c: string;
-          option_d: string;
-          correct_index: number;
-          explanation: string | null;
-        }>;
+        const dbRows = getRandomQuestionsFromFile(picked, quota);
         questions = dbRows.map((r) => ({
           id: r.id,
           question: r.question,
@@ -101,7 +91,7 @@ function ChaptersPage() {
           explanation: r.explanation ?? "",
         }));
       } catch (e) {
-        console.warn("Live MCQ fetch failed, falling back to local pool", e);
+        console.warn("Local question bank read failed, falling back to hardcoded pool", e);
       }
 
       // 2) Top up from local hardcoded pool if the bank is short.
