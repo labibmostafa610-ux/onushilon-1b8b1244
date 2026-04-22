@@ -2,10 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SUBJECTS } from "@/data/mockTestData";
 import { supabase } from "@/integrations/supabase/client";
-import { startMcqExtraction, getExtractionJob } from "@/server/mcq.functions";
+import {
+  startMcqExtraction,
+  getExtractionJob,
+  extractMcqsFromText,
+} from "@/server/mcq.functions";
 import { toast } from "sonner";
-import { Upload, Loader2, FileCheck2, AlertCircle } from "lucide-react";
+import { Upload, Loader2, FileCheck2, AlertCircle, ClipboardPaste } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/admin/mcq/upload")({
   component: UploadPage,
@@ -26,6 +31,9 @@ function UploadPage() {
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
   const [jobInserted, setJobInserted] = useState(0);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [showManual, setShowManual] = useState(false);
+  const [manualText, setManualText] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function onSubjectChange(id: string) {
@@ -114,6 +122,36 @@ function UploadPage() {
       console.error(e);
       setBusy(false);
       toast.error(e?.message ?? "Failed to start extraction");
+    }
+  }
+
+  async function handleManualSubmit() {
+    if (!session) {
+      toast.error("Sign in first");
+      return;
+    }
+    const text = manualText.trim();
+    if (text.length < 20) {
+      toast.error("Paste at least a full MCQ first");
+      return;
+    }
+    setManualBusy(true);
+    try {
+      const res = await extractMcqsFromText({
+        data: { text, subjectId, paperId, chapterId },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      } as any);
+      toast.success(`${res.inserted} MCQs saved as pending. Head to Review to approve.`);
+      setManualText("");
+      setShowManual(false);
+      // Hide the previous failed-job banner so the success message stands out.
+      setJobStatus(null);
+      setJobError(null);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message ?? "Manual extraction failed");
+    } finally {
+      setManualBusy(false);
     }
   }
 
@@ -217,7 +255,9 @@ function UploadPage() {
           {busy ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              {jobStatus === "processing" ? "Extracting…" : "Starting…"}
+              {jobStatus === "processing" || jobStatus === "queued"
+                ? "Processing with Gemini…"
+                : "Starting…"}
             </>
           ) : (
             <>
@@ -269,12 +309,82 @@ function UploadPage() {
         )}
 
         {jobStatus === "failed" && (
-          <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[14px] text-destructive">
-            <AlertCircle className="mt-0.5 h-4 w-4" />
-            <div>{jobError ?? "Extraction failed"}</div>
+          <div className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[14px] text-destructive">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4" />
+              <div className="flex-1">{jobError ?? "Extraction failed"}</div>
+            </div>
+            {!showManual && (
+              <button
+                type="button"
+                onClick={() => setShowManual(true)}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground hover:bg-accent/40"
+              >
+                <ClipboardPaste className="h-3.5 w-3.5" />
+                Paste MCQ text manually instead
+              </button>
+            )}
           </div>
         )}
       </form>
+
+      {/* Manual paste fallback — saves credits when the PDF flow fails */}
+      {showManual && (
+        <div className="mt-6 space-y-3 rounded-2xl border border-border bg-card p-5">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Manual paste fallback</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Copy the MCQs from the PDF and paste below. Gemini will format only this text into
+              structured questions and save them as <em>pending</em> for your review. Goes to the
+              same chapter selected above.
+            </p>
+          </div>
+          <Textarea
+            value={manualText}
+            onChange={(e) => setManualText(e.target.value)}
+            placeholder={"১. সরণ ভেক্টর কোনটি?\n(ক) ভর\n(খ) সময়\n(গ) দূরত্ব\n(ঘ) বেগ\nউত্তর: ঘ\nব্যাখ্যা: …"}
+            rows={10}
+            disabled={manualBusy}
+            className="font-mono text-[13px]"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] text-muted-foreground">
+              {manualText.length.toLocaleString()} chars · max 50,000
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowManual(false);
+                  setManualText("");
+                }}
+                disabled={manualBusy}
+                className="rounded-full border border-border px-4 py-2 text-[13px] font-medium text-foreground hover:bg-accent/40 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleManualSubmit}
+                disabled={manualBusy || manualText.trim().length < 20}
+                className="flex items-center gap-2 rounded-full bg-brand px-5 py-2 text-[14px] font-semibold text-brand-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {manualBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing with Gemini…
+                  </>
+                ) : (
+                  <>
+                    <ClipboardPaste className="h-4 w-4" />
+                    Extract from text
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
