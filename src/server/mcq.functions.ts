@@ -152,7 +152,10 @@ async function ensureServerEnv() {
 }
 
 async function updateJob(jobId: string, patch: Record<string, unknown>) {
-  const { error } = await supabaseAdmin.from("mcq_extraction_jobs").update(patch).eq("id", jobId);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabaseAdmin.from("mcq_extraction_jobs") as any)
+    .update(patch)
+    .eq("id", jobId);
   if (error) throw new Error(`Failed to update job state: ${error.message}`);
 }
 
