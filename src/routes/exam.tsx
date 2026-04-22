@@ -21,6 +21,7 @@ function ExamLayout() {
 function ExamPage() {
   const navigate = useNavigate();
   const openMockTest = () => navigate({ to: "/exam/select" });
+  const openPractice = () => navigate({ to: "/exam/practice/subject" });
 
   return (
     <PageShell title="পরীক্ষা কেন্দ্র">
@@ -47,6 +48,7 @@ function ExamPage() {
             title="প্র্যাকটিস"
             subtitle="অধ্যায়ভিত্তিক প্রশ্ন"
             tone="maroon"
+            onClick={openPractice}
           />
         </div>
       </section>
