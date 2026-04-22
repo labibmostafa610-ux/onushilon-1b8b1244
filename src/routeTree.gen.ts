@@ -27,6 +27,10 @@ import { Route as ExamSelectRouteImport } from './routes/exam.select'
 import { Route as ExamRunRouteImport } from './routes/exam.run'
 import { Route as ExamResultRouteImport } from './routes/exam.result'
 import { Route as ExamChaptersRouteImport } from './routes/exam.chapters'
+import { Route as ExamPracticeSubjectRouteImport } from './routes/exam.practice.subject'
+import { Route as ExamPracticeRunRouteImport } from './routes/exam.practice.run'
+import { Route as ExamPracticeResultRouteImport } from './routes/exam.practice.result'
+import { Route as ExamPracticeChapterRouteImport } from './routes/exam.practice.chapter'
 import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
 import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
 
@@ -120,6 +124,26 @@ const ExamChaptersRoute = ExamChaptersRouteImport.update({
   path: '/chapters',
   getParentRoute: () => ExamRoute,
 } as any)
+const ExamPracticeSubjectRoute = ExamPracticeSubjectRouteImport.update({
+  id: '/practice/subject',
+  path: '/practice/subject',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamPracticeRunRoute = ExamPracticeRunRouteImport.update({
+  id: '/practice/run',
+  path: '/practice/run',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamPracticeResultRoute = ExamPracticeResultRouteImport.update({
+  id: '/practice/result',
+  path: '/practice/result',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamPracticeChapterRoute = ExamPracticeChapterRouteImport.update({
+  id: '/practice/chapter',
+  path: '/practice/chapter',
+  getParentRoute: () => ExamRoute,
+} as any)
 const AdminMcqUploadRoute = AdminMcqUploadRouteImport.update({
   id: '/mcq/upload',
   path: '/mcq/upload',
@@ -152,6 +176,10 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
+  '/exam/practice/chapter': typeof ExamPracticeChapterRoute
+  '/exam/practice/result': typeof ExamPracticeResultRoute
+  '/exam/practice/run': typeof ExamPracticeRunRoute
+  '/exam/practice/subject': typeof ExamPracticeSubjectRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -173,6 +201,10 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
+  '/exam/practice/chapter': typeof ExamPracticeChapterRoute
+  '/exam/practice/result': typeof ExamPracticeResultRoute
+  '/exam/practice/run': typeof ExamPracticeRunRoute
+  '/exam/practice/subject': typeof ExamPracticeSubjectRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -196,6 +228,10 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
+  '/exam/practice/chapter': typeof ExamPracticeChapterRoute
+  '/exam/practice/result': typeof ExamPracticeResultRoute
+  '/exam/practice/run': typeof ExamPracticeRunRoute
+  '/exam/practice/subject': typeof ExamPracticeSubjectRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -220,6 +256,10 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
+    | '/exam/practice/chapter'
+    | '/exam/practice/result'
+    | '/exam/practice/run'
+    | '/exam/practice/subject'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -241,6 +281,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
+    | '/exam/practice/chapter'
+    | '/exam/practice/result'
+    | '/exam/practice/run'
+    | '/exam/practice/subject'
   id:
     | '__root__'
     | '/'
@@ -263,6 +307,10 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
+    | '/exam/practice/chapter'
+    | '/exam/practice/result'
+    | '/exam/practice/run'
+    | '/exam/practice/subject'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -407,6 +455,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamChaptersRouteImport
       parentRoute: typeof ExamRoute
     }
+    '/exam/practice/subject': {
+      id: '/exam/practice/subject'
+      path: '/practice/subject'
+      fullPath: '/exam/practice/subject'
+      preLoaderRoute: typeof ExamPracticeSubjectRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/practice/run': {
+      id: '/exam/practice/run'
+      path: '/practice/run'
+      fullPath: '/exam/practice/run'
+      preLoaderRoute: typeof ExamPracticeRunRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/practice/result': {
+      id: '/exam/practice/result'
+      path: '/practice/result'
+      fullPath: '/exam/practice/result'
+      preLoaderRoute: typeof ExamPracticeResultRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/practice/chapter': {
+      id: '/exam/practice/chapter'
+      path: '/practice/chapter'
+      fullPath: '/exam/practice/chapter'
+      preLoaderRoute: typeof ExamPracticeChapterRouteImport
+      parentRoute: typeof ExamRoute
+    }
     '/admin/mcq/upload': {
       id: '/admin/mcq/upload'
       path: '/mcq/upload'
@@ -443,6 +519,10 @@ interface ExamRouteChildren {
   ExamResultRoute: typeof ExamResultRoute
   ExamRunRoute: typeof ExamRunRoute
   ExamSelectRoute: typeof ExamSelectRoute
+  ExamPracticeChapterRoute: typeof ExamPracticeChapterRoute
+  ExamPracticeResultRoute: typeof ExamPracticeResultRoute
+  ExamPracticeRunRoute: typeof ExamPracticeRunRoute
+  ExamPracticeSubjectRoute: typeof ExamPracticeSubjectRoute
 }
 
 const ExamRouteChildren: ExamRouteChildren = {
@@ -450,6 +530,10 @@ const ExamRouteChildren: ExamRouteChildren = {
   ExamResultRoute: ExamResultRoute,
   ExamRunRoute: ExamRunRoute,
   ExamSelectRoute: ExamSelectRoute,
+  ExamPracticeChapterRoute: ExamPracticeChapterRoute,
+  ExamPracticeResultRoute: ExamPracticeResultRoute,
+  ExamPracticeRunRoute: ExamPracticeRunRoute,
+  ExamPracticeSubjectRoute: ExamPracticeSubjectRoute,
 }
 
 const ExamRouteWithChildren = ExamRoute._addFileChildren(ExamRouteChildren)
