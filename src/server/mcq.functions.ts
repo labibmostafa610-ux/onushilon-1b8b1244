@@ -408,20 +408,38 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
       .single();
     if (error || !job) throw new Error("Failed to create job: " + (error?.message ?? ""));
 
-    // Run extraction synchronously inside this request. Cloudflare Workers
-    // allow long fetch subrequests (Gemini PDF extraction usually takes
-    // 30–120 s), and the request stays open as long as we are awaiting work.
-    // The job row still tracks intermediate status, so if the client
-    // disconnects mid-flight the polling UI will catch the final state on
-    // the next poll.
-    await runExtractionInBackground({
+    // Kick off extraction in the background and return the jobId immediately.
+    // Gemini PDF extraction can take 60–180s, which exceeds the Cloudflare
+    // Worker request timeout — awaiting it here causes "Failed to fetch" on
+    // the client. We use waitUntil() so the worker keeps the task alive
+    // after the response is sent. The UI polls getExtractionJob() for
+    // progress + final state.
+    const bgPromise = runExtractionInBackground({
       jobId: job.id,
       storagePath: data.storagePath,
       subjectId: data.subjectId,
       paperId: data.paperId,
       chapterId: data.chapterId,
       userId,
+    }).catch((e) => {
+      console.error(`[startMcqExtraction] background task crashed for job ${job.id}:`, e);
     });
+
+    // Cloudflare Workers expose waitUntil on the request's execution context.
+    // In other runtimes (local dev / node), it may not exist — fall back to
+    // letting the promise run unawaited; Node keeps the event loop alive
+    // until it settles.
+    const ctx =
+      (globalThis as any).__cloudflare?.ctx ??
+      (globalThis as any).ctx ??
+      (globalThis as any).executionCtx;
+    if (ctx && typeof ctx.waitUntil === "function") {
+      try {
+        ctx.waitUntil(bgPromise);
+      } catch (e) {
+        console.warn("[startMcqExtraction] waitUntil failed, falling back to fire-and-forget", e);
+      }
+    }
 
     return { jobId: job.id };
   });
