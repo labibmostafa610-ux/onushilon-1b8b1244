@@ -213,7 +213,17 @@ function RunExamPage() {
                     {q.question}
                   </p>
                 </div>
-                {(q as any).image_description && (
+                {(q as any).image_url && (
+                  <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
+                    <img
+                      src={(q as any).image_url}
+                      alt={(q as any).image_description ?? "Question figure"}
+                      loading="lazy"
+                      className="mx-auto block max-h-72 w-auto object-contain"
+                    />
+                  </div>
+                )}
+                {(q as any).image_description && !(q as any).image_url && (
                   <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[13.5px] leading-relaxed text-amber-900 dark:text-amber-200">
                     <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
                       📐 চিত্রের বিবরণ (Diagram Note)
