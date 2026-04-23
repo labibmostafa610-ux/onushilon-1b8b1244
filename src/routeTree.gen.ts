@@ -33,6 +33,7 @@ import { Route as ExamPracticeResultRouteImport } from './routes/exam.practice.r
 import { Route as ExamPracticeChapterRouteImport } from './routes/exam.practice.chapter'
 import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
 import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
+import { Route as AdminMcqJsonRouteImport } from './routes/admin.mcq.json'
 
 const SyllabusRoute = SyllabusRouteImport.update({
   id: '/syllabus',
@@ -154,6 +155,11 @@ const AdminMcqReviewRoute = AdminMcqReviewRouteImport.update({
   path: '/mcq/review',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMcqJsonRoute = AdminMcqJsonRouteImport.update({
+  id: '/mcq/json',
+  path: '/mcq/json',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/resources/engineering': typeof ResourcesEngineeringRoute
   '/resources/medical': typeof ResourcesMedicalRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/mcq/json': typeof AdminMcqJsonRoute
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/resources/engineering': typeof ResourcesEngineeringRoute
   '/resources/medical': typeof ResourcesMedicalRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/mcq/json': typeof AdminMcqJsonRoute
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/resources/engineering': typeof ResourcesEngineeringRoute
   '/resources/medical': typeof ResourcesMedicalRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/mcq/json': typeof AdminMcqJsonRoute
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/resources/engineering'
     | '/resources/medical'
     | '/admin/'
+    | '/admin/mcq/json'
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
     | '/exam/practice/chapter'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/resources/engineering'
     | '/resources/medical'
     | '/admin'
+    | '/admin/mcq/json'
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
     | '/exam/practice/chapter'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/resources/engineering'
     | '/resources/medical'
     | '/admin/'
+    | '/admin/mcq/json'
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
     | '/exam/practice/chapter'
@@ -497,17 +509,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMcqReviewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/mcq/json': {
+      id: '/admin/mcq/json'
+      path: '/mcq/json'
+      fullPath: '/admin/mcq/json'
+      preLoaderRoute: typeof AdminMcqJsonRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminMcqJsonRoute: typeof AdminMcqJsonRoute
   AdminMcqReviewRoute: typeof AdminMcqReviewRoute
   AdminMcqUploadRoute: typeof AdminMcqUploadRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
+  AdminMcqJsonRoute: AdminMcqJsonRoute,
   AdminMcqReviewRoute: AdminMcqReviewRoute,
   AdminMcqUploadRoute: AdminMcqUploadRoute,
 }

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getChapterStats } from "@/server/mcq.functions";
 import { SUBJECTS } from "@/data/mockTestData";
-import { Upload, ClipboardCheck, BookOpen } from "lucide-react";
+import { Upload, ClipboardCheck, BookOpen, Code2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
@@ -51,7 +51,7 @@ function AdminDashboard() {
         <StatCard label="Total chapters" value={SUBJECTS.flatMap((s) => s.papers.flatMap((p) => p.chapters)).length} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Link
           to="/admin/mcq/upload"
           className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:bg-accent/30"
@@ -62,6 +62,18 @@ function AdminDashboard() {
           <div>
             <p className="text-[15px] font-bold text-foreground">Upload PDF & Extract</p>
             <p className="text-[13px] text-muted-foreground">Drop a textbook PDF, AI extracts MCQs</p>
+          </div>
+        </Link>
+        <Link
+          to="/admin/mcq/json"
+          className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:bg-accent/30"
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/15 text-brand">
+            <Code2 className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-[15px] font-bold text-foreground">JSON Bulk Upload</p>
+            <p className="text-[13px] text-muted-foreground">Paste JSON array — no AI credits used</p>
           </div>
         </Link>
         <Link
