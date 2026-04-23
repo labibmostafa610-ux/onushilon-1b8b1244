@@ -575,8 +575,8 @@ function UploadPage() {
         )}
 
         {jobStatus === "completed" && (
-          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-[14px] text-emerald-800 dark:text-emerald-300">
-            <FileCheck2 className="mt-0.5 h-4 w-4" />
+          <div className="flex items-start gap-2 rounded-xl border border-success/40 bg-success/10 p-3 text-[14px] text-foreground">
+            <FileCheck2 className="mt-0.5 h-4 w-4 text-success" />
             <div>
               Inserted <strong>{jobInserted}</strong> MCQs. Head over to{" "}
               <a className="underline" href="/admin/mcq/review">Review</a> to approve them.
