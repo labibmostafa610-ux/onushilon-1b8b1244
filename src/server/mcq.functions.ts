@@ -984,7 +984,9 @@ export const extractMcqsFromText = createServerFn({ method: "POST" })
 const McqJsonItem = z.object({
   question: z.string().min(1),
   options: z.array(z.string()).length(4),
-  correctIndex: z.number().int().min(0).max(3),
+  // correctIndex is optional at schema level — handler coalesces from aliases
+  // (correct_index, answer, correctAnswer, correct) and validates presence.
+  correctIndex: z.number().int().min(0).max(3).optional(),
   explanation: z.string().nullish(),
   imageDescription: z.string().nullish(),
   subjectId: z.string().optional(),
@@ -995,6 +997,9 @@ const McqJsonItem = z.object({
   paper_id: z.string().optional(),
   chapter_id: z.string().optional(),
   correct_index: z.number().int().min(0).max(3).optional(),
+  answer: z.union([z.number().int(), z.string()]).optional(),
+  correctAnswer: z.union([z.number().int(), z.string()]).optional(),
+  correct: z.union([z.number().int(), z.string()]).optional(),
   image_description: z.string().nullish(),
   status: z.enum(["pending", "approved"]).optional(),
 }).passthrough();
@@ -1020,13 +1025,43 @@ export const bulkInsertMcqsJson = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
 
     const errors: { index: number; reason: string }[] = [];
+    // Map letters to indices: A/a/ক → 0, B/b/খ → 1, etc.
+    const LETTER_MAP: Record<string, number> = {
+      a: 0, b: 1, c: 2, d: 3,
+      A: 0, B: 1, C: 2, D: 3,
+      "ক": 0, "খ": 1, "গ": 2, "ঘ": 3,
+      "১": 0, "২": 1, "৩": 2, "৪": 3,
+      "1": 0, "2": 1, "3": 2, "4": 3, // 1-based numeric answers
+      "0": 0,
+    };
+    function resolveCorrectIndex(q: any): number | null {
+      const raw =
+        q.correctIndex ?? q.correct_index ?? q.answer ?? q.correctAnswer ?? q.correct;
+      if (raw === undefined || raw === null || raw === "") return null;
+      if (typeof raw === "number") {
+        // Treat 1-4 as 1-based when caller used "answer: 3" meaning 3rd option
+        if (raw >= 1 && raw <= 4 && Number.isInteger(raw) && (q.correctIndex === undefined && q.correct_index === undefined)) {
+          return raw - 1;
+        }
+        return Math.max(0, Math.min(3, Math.trunc(raw)));
+      }
+      const s = String(raw).trim();
+      if (s in LETTER_MAP) return LETTER_MAP[s];
+      const n = Number(s);
+      if (!Number.isNaN(n)) return Math.max(0, Math.min(3, Math.trunc(n)));
+      return null;
+    }
     const rows = data.items
       .map((q, idx) => {
         const subject_id = q.subjectId ?? q.subject_id ?? data.subjectId;
         const paper_id = q.paperId ?? q.paper_id ?? data.paperId;
         const chapter_id = q.chapterId ?? q.chapter_id ?? data.chapterId;
-        const correctRaw = q.correctIndex ?? q.correct_index ?? 0;
-        const correct_index = Math.max(0, Math.min(3, Number(correctRaw) || 0));
+        const ci = resolveCorrectIndex(q);
+        if (ci === null) {
+          errors.push({ index: idx, reason: "Missing or invalid correctIndex/answer (need 0-3, A-D, or ক-ঘ)" });
+          return null;
+        }
+        const correct_index = ci;
         const opts = (q.options ?? []).map((o) => String(o ?? "").trim());
         if (!q.question || opts.length !== 4 || opts.some((o) => !o)) {
           errors.push({ index: idx, reason: "Missing question or 4 non-empty options" });
