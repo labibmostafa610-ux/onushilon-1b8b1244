@@ -218,8 +218,10 @@ function UploadPage() {
       return;
     }
 
+    const accessToken = session.access_token;
     let cancelled = false;
     let inFlight = false;
+    const nextJobId = jobId;
 
     async function tick() {
       if (cancelled || inFlight) return;
@@ -228,8 +230,8 @@ function UploadPage() {
         const controller = new AbortController();
         const watchdog = setTimeout(() => controller.abort(), 15_000);
         const res = await getExtractionJob({
-          data: { jobId },
-          headers: { Authorization: `Bearer ${session.access_token}` },
+          data: { jobId: nextJobId },
+          headers: { Authorization: `Bearer ${accessToken}` },
           signal: controller.signal,
         } as any);
         clearTimeout(watchdog);
@@ -238,7 +240,7 @@ function UploadPage() {
         const latestJob = res.job as ExtractionJobSnapshot;
         applyJobState(latestJob);
         if ((latestJob.status === "queued" || latestJob.status === "processing") && !workerRef.current) {
-          void resumeProcessing(jobId);
+          void resumeProcessing(nextJobId);
         }
       } catch (e: any) {
         console.warn("[upload] status poll failed, will retry:", e?.message ?? e);
