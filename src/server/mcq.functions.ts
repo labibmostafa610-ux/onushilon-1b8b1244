@@ -53,11 +53,16 @@ Rules:
 // ---------- extract from PDF (chunked + resumable job pipeline) ----------
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const STORAGE_BUCKET = "mcq-sources";
-const JOB_TIMEOUT_MS = 3 * 60 * 1000;
+const AI_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+const JOB_TIMEOUT_MS = 15 * 60 * 1000;
 const PDF_PAGES_PER_CHUNK = 2;
 const MAX_STORAGE_ATTEMPTS = 3;
 const MAX_AI_ATTEMPTS = 3;
 const RETRY_BACKOFFS_MS = [1500, 4000, 9000];
+
+function formatMinutes(ms: number) {
+  return `${Math.round(ms / 60_000)} minutes`;
+}
 
 type ExtractionStage =
   | "queued"
@@ -126,6 +131,8 @@ function isRetryableError(error: unknown) {
     message.includes("fetch") ||
     message.includes("network") ||
     message.includes("timeout") ||
+    message.includes("timed out") ||
+    message.includes("abort") ||
     message.includes("temporar") ||
     message.includes("closed")
   );
@@ -190,7 +197,7 @@ async function failJob(jobId: string, message: string, errorCode?: string, recov
   await setJobStage(jobId, "failed", message, {
     pct: 100,
     errorCode: errorCode ?? "EXTRACTION_FAILED",
-    recoveryNote: recoveryNote ?? "Use Retry to restart the job from the saved PDF.",
+    recoveryNote: recoveryNote ?? "Use Force restart to rerun the job from the saved PDF.",
     status: "failed",
     extra: { finished_at: nowIso() },
   });
@@ -214,10 +221,10 @@ async function markTimedOutIfNeeded(job: ExtractionJobRow) {
   if (!staleAt) return job;
   if (Date.now() - new Date(staleAt).getTime() < JOB_TIMEOUT_MS) return job;
 
-  await setJobStage(job.id, "timed_out", "This job stopped reporting progress for over 3 minutes and was reset.", {
+  await setJobStage(job.id, "timed_out", `This job stopped reporting progress for over ${formatMinutes(JOB_TIMEOUT_MS)} and was reset.`, {
     pct: job.progress_pct ?? 0,
     errorCode: "JOB_TIMEOUT",
-    recoveryNote: "Press Retry to continue from the saved PDF without uploading again.",
+    recoveryNote: "Press Force restart to continue from the saved PDF without uploading again.",
     status: "timed_out",
   });
   return await getJobOrThrow(job.id);
@@ -386,7 +393,7 @@ async function callAi(jobId: string, body: string) {
     MAX_AI_ATTEMPTS,
     async (attempt) => {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 120_000);
+      const timeout = setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS);
       try {
         const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
@@ -409,6 +416,11 @@ async function callAi(jobId: string, body: string) {
         }
 
         return response;
+      } catch (error) {
+        if ((error instanceof DOMException && error.name === "AbortError") || controller.signal.aborted) {
+          throw new Error(`AI request timed out after ${formatMinutes(AI_REQUEST_TIMEOUT_MS)}.`);
+        }
+        throw error;
       } finally {
         clearTimeout(timeout);
         await updateJob(jobId, { attempt_count: attempt, last_heartbeat_at: nowIso(), timeout_at: nextTimeoutIso() });
