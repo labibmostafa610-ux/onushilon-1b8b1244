@@ -977,6 +977,110 @@ export const extractMcqsFromText = createServerFn({ method: "POST" })
     return { inserted: rows.length };
   });
 
+// ---------- bulkInsertMcqsJson (no AI, direct paste) ----------
+// Admin pastes a JSON array of MCQs and we insert them straight into the DB
+// as 'pending'. Bypasses Lovable AI entirely — no credits used. Each item
+// can carry its own subjectId/paperId/chapterId, OR inherit the form defaults.
+const McqJsonItem = z.object({
+  question: z.string().min(1),
+  options: z.array(z.string()).length(4),
+  correctIndex: z.number().int().min(0).max(3),
+  explanation: z.string().nullish(),
+  imageDescription: z.string().nullish(),
+  subjectId: z.string().optional(),
+  paperId: z.string().optional(),
+  chapterId: z.string().optional(),
+  // tolerated aliases — many AI tools emit these names
+  subject_id: z.string().optional(),
+  paper_id: z.string().optional(),
+  chapter_id: z.string().optional(),
+  correct_index: z.number().int().min(0).max(3).optional(),
+  image_description: z.string().nullish(),
+  status: z.enum(["pending", "approved"]).optional(),
+}).passthrough();
+
+export const bulkInsertMcqsJson = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        // Default scope for items that don't carry their own ids.
+        subjectId: z.string().min(1),
+        paperId: z.string().min(1),
+        chapterId: z.string().min(1),
+        // Pre-parsed JSON array of MCQs.
+        items: z.array(McqJsonItem).min(1).max(500),
+        // If true, insert as 'approved' instead of 'pending'.
+        autoApprove: z.boolean().optional().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const errors: { index: number; reason: string }[] = [];
+    const rows = data.items
+      .map((q, idx) => {
+        const subject_id = q.subjectId ?? q.subject_id ?? data.subjectId;
+        const paper_id = q.paperId ?? q.paper_id ?? data.paperId;
+        const chapter_id = q.chapterId ?? q.chapter_id ?? data.chapterId;
+        const correctRaw = q.correctIndex ?? q.correct_index ?? 0;
+        const correct_index = Math.max(0, Math.min(3, Number(correctRaw) || 0));
+        const opts = (q.options ?? []).map((o) => String(o ?? "").trim());
+        if (!q.question || opts.length !== 4 || opts.some((o) => !o)) {
+          errors.push({ index: idx, reason: "Missing question or 4 non-empty options" });
+          return null;
+        }
+        const explanation =
+          q.explanation && String(q.explanation).trim() ? String(q.explanation).trim() : null;
+        const image_description =
+          (q.imageDescription ?? q.image_description) &&
+          String(q.imageDescription ?? q.image_description).trim()
+            ? String(q.imageDescription ?? q.image_description).trim()
+            : null;
+        return {
+          subject_id,
+          paper_id,
+          chapter_id,
+          question: String(q.question).trim(),
+          option_a: opts[0],
+          option_b: opts[1],
+          option_c: opts[2],
+          option_d: opts[3],
+          correct_index,
+          explanation,
+          image_description,
+          status: data.autoApprove ? "approved" : (q.status ?? "pending"),
+          source_pdf: "json-paste",
+          created_by: userId,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null);
+
+    if (rows.length === 0) {
+      throw new Error(
+        "No valid MCQs in the JSON. Each item needs `question`, exactly 4 `options`, and a `correctIndex` (0-3).",
+      );
+    }
+
+    // Insert in chunks of 100 so a single DB request doesn't get too big.
+    const CHUNK = 100;
+    let inserted = 0;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const slice = rows.slice(i, i + CHUNK);
+      const { error: insErr } = await supabaseAdmin.from("mcq_questions").insert(slice);
+      if (insErr) {
+        throw new Error(
+          `Database insert failed at row ${i + 1}/${rows.length}: ${insErr.message}. ${inserted} rows already saved.`,
+        );
+      }
+      inserted += slice.length;
+    }
+
+    return { inserted, skipped: errors.length, errors };
+  });
+
 // ---------- getRandomMcqs ----------
 export const getRandomMcqs = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
