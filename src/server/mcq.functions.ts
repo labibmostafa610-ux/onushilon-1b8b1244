@@ -984,7 +984,9 @@ export const extractMcqsFromText = createServerFn({ method: "POST" })
 const McqJsonItem = z.object({
   question: z.string().min(1),
   options: z.array(z.string()).length(4),
-  correctIndex: z.number().int().min(0).max(3),
+  // correctIndex is optional at schema level — handler coalesces from aliases
+  // (correct_index, answer, correctAnswer, correct) and validates presence.
+  correctIndex: z.number().int().min(0).max(3).optional(),
   explanation: z.string().nullish(),
   imageDescription: z.string().nullish(),
   subjectId: z.string().optional(),
@@ -995,6 +997,9 @@ const McqJsonItem = z.object({
   paper_id: z.string().optional(),
   chapter_id: z.string().optional(),
   correct_index: z.number().int().min(0).max(3).optional(),
+  answer: z.union([z.number().int(), z.string()]).optional(),
+  correctAnswer: z.union([z.number().int(), z.string()]).optional(),
+  correct: z.union([z.number().int(), z.string()]).optional(),
   image_description: z.string().nullish(),
   status: z.enum(["pending", "approved"]).optional(),
 }).passthrough();
