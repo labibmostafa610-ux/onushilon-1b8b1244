@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   startMcqExtraction,
   getExtractionJob,
-  runMcqExtractionJob,
+  processMcqExtractionJob,
   cancelMcqExtractionJob,
   restartMcqExtractionJob,
   extractMcqsFromText,
@@ -38,6 +38,18 @@ type JobStatus =
 
 type LogEntry = { ts: number; message: string; tone: "info" | "success" | "error" };
 
+type ExtractionJobSnapshot = {
+  id: string;
+  status: JobStatus;
+  inserted_count: number | null;
+  progress_pct: number | null;
+  progress_stage: string | null;
+  progress_message: string | null;
+  error_message: string | null;
+};
+
+const CHUNK_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+
 function UploadPage() {
   const { session } = useAuth();
   const [subjectId, setSubjectId] = useState(SUBJECTS[0].id);
@@ -61,7 +73,9 @@ function UploadPage() {
   const [manualText, setManualText] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const workerRef = useRef(false);
   const lastStageRef = useRef<string | null>(null);
+  const terminalNoticeRef = useRef<JobStatus | null>(null);
 
   const pushLog = useCallback((message: string, tone: LogEntry["tone"] = "info") => {
     setLog((prev) => {
@@ -71,11 +85,96 @@ function UploadPage() {
     });
   }, []);
 
+  const applyJobState = useCallback(
+    (job: ExtractionJobSnapshot) => {
+      setJobStatus(job.status);
+      setJobInserted(job.inserted_count ?? 0);
+      setProgressPct(job.progress_pct ?? 0);
+      setProgressStage(job.progress_stage ?? null);
+      setProgressMessage(job.progress_message ?? null);
+      setBusy(job.status === "queued" || job.status === "processing");
+
+      if (job.status !== "failed" && job.status !== "timed_out") {
+        setJobError(job.error_message ?? null);
+      } else {
+        setJobError(job.error_message ?? "Extraction failed");
+      }
+
+      if (job.progress_message && lastStageRef.current !== `${job.progress_stage}|${job.progress_message}`) {
+        lastStageRef.current = `${job.progress_stage}|${job.progress_message}`;
+        pushLog(job.progress_message);
+      }
+
+      if (job.status === "queued" || job.status === "processing") {
+        terminalNoticeRef.current = null;
+        return;
+      }
+
+      if (terminalNoticeRef.current === job.status) return;
+      terminalNoticeRef.current = job.status;
+
+      if (job.status === "completed") {
+        pushLog(`✓ Done — ${job.inserted_count ?? 0} MCQs saved.`, "success");
+        toast.success(`${job.inserted_count ?? 0} MCQs extracted. Head to Review to approve.`);
+        return;
+      }
+
+      const message =
+        job.status === "cancelled"
+          ? "Extraction cancelled."
+          : job.error_message ?? "Extraction failed";
+      pushLog(`✗ ${message}`, "error");
+      if (job.status !== "cancelled") {
+        toast.error(message);
+      }
+    },
+    [pushLog],
+  );
+
+  const resumeProcessing = useCallback(
+    async (nextJobId: string) => {
+      if (!session || workerRef.current) return;
+      workerRef.current = true;
+
+      let shouldContinue = false;
+      try {
+        const controller = new AbortController();
+        const watchdog = setTimeout(() => controller.abort(), CHUNK_REQUEST_TIMEOUT_MS);
+        const res = await processMcqExtractionJob({
+          data: { jobId: nextJobId },
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          signal: controller.signal,
+        } as any);
+        clearTimeout(watchdog);
+        applyJobState(res.job as ExtractionJobSnapshot);
+        shouldContinue = Boolean(res.shouldContinue);
+      } catch (e: any) {
+        console.error("[upload] processMcqExtractionJob failed:", e);
+        const message =
+          e?.name === "AbortError" || String(e?.message ?? e).toLowerCase().includes("abort")
+            ? "Chunk processing hit the 10-minute safety limit. Polling will keep checking the job."
+            : e?.message ?? "Failed to continue extraction";
+        pushLog(`⚠ ${message}`, "error");
+      } finally {
+        workerRef.current = false;
+      }
+
+      if (shouldContinue) {
+        window.setTimeout(() => {
+          void resumeProcessing(nextJobId);
+        }, 250);
+      }
+    },
+    [applyJobState, pushLog, session],
+  );
+
   function resetJobState() {
     if (pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
     }
+    workerRef.current = false;
+    terminalNoticeRef.current = null;
     setBusy(false);
     setJobId(null);
     setJobStatus(null);
@@ -102,10 +201,8 @@ function UploadPage() {
     setChapterId(p.chapters[0].id);
   }
 
-  // PASSIVE polling. The server runs the extraction in the background
-  // (kicked once via `runMcqExtractionJob`). Browser only reads job status —
-  // it never waits on a long-lived AI call, so the "operation aborted"
-  // browser timeout cannot happen here.
+  // Upload returns a job id immediately. After that the UI only polls job
+  // status every 5s and nudges the next chunk when needed.
   useEffect(() => {
     if (!jobId || !session) return;
     if (
@@ -121,8 +218,10 @@ function UploadPage() {
       return;
     }
 
+    const accessToken = session.access_token;
     let cancelled = false;
     let inFlight = false;
+    const nextJobId = jobId;
 
     async function tick() {
       if (cancelled || inFlight) return;
@@ -131,58 +230,27 @@ function UploadPage() {
         const controller = new AbortController();
         const watchdog = setTimeout(() => controller.abort(), 15_000);
         const res = await getExtractionJob({
-          data: { jobId: jobId! },
-          headers: { Authorization: `Bearer ${session!.access_token}` },
+          data: { jobId: nextJobId },
+          headers: { Authorization: `Bearer ${accessToken}` },
           signal: controller.signal,
         } as any);
         clearTimeout(watchdog);
-        const j = res.job;
         if (cancelled) return;
 
-        setJobStatus(j.status as JobStatus);
-        setJobInserted(j.inserted_count ?? 0);
-        setProgressPct(j.progress_pct ?? 0);
-        setProgressStage(j.progress_stage ?? null);
-        setProgressMessage(j.progress_message ?? null);
-        if (j.status !== "failed" && j.status !== "timed_out") {
-          setJobError(j.error_message ?? null);
-        } else {
-          setJobError(j.error_message ?? "Extraction failed");
-        }
-
-        if (j.progress_message && lastStageRef.current !== `${j.progress_stage}|${j.progress_message}`) {
-          lastStageRef.current = `${j.progress_stage}|${j.progress_message}`;
-          pushLog(j.progress_message);
-        }
-
-        if (j.status === "completed") {
-          setBusy(false);
-          pushLog(`✓ Done — ${j.inserted_count ?? 0} MCQs saved.`, "success");
-          toast.success(`${j.inserted_count} MCQs extracted. Head to Review to approve.`);
-        } else if (
-          j.status === "failed" ||
-          j.status === "cancelled" ||
-          j.status === "timed_out"
-        ) {
-          setBusy(false);
-          const msg =
-            j.status === "cancelled"
-              ? "Extraction cancelled."
-              : j.error_message ?? "Extraction failed";
-          pushLog(`✗ ${msg}`, "error");
-          if (j.status !== "cancelled") toast.error(msg);
+        const latestJob = res.job as ExtractionJobSnapshot;
+        applyJobState(latestJob);
+        if ((latestJob.status === "queued" || latestJob.status === "processing") && !workerRef.current) {
+          void resumeProcessing(nextJobId);
         }
       } catch (e: any) {
-        // A single failed status read is fine — next tick will retry.
-        // Don't surface to user unless it persists.
         console.warn("[upload] status poll failed, will retry:", e?.message ?? e);
       } finally {
         inFlight = false;
       }
     }
 
-    tick();
-    pollRef.current = setInterval(tick, 4000);
+    void tick();
+    pollRef.current = setInterval(tick, 5000);
     return () => {
       cancelled = true;
       if (pollRef.current) {
@@ -190,7 +258,7 @@ function UploadPage() {
         pollRef.current = null;
       }
     };
-  }, [jobId, jobStatus, session, pushLog]);
+  }, [applyJobState, jobId, jobStatus, resumeProcessing, session]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -221,22 +289,9 @@ function UploadPage() {
 
       setJobId(res.jobId);
       setJobStatus("queued");
-      pushLog(`Step 3 — Job ${res.jobId.slice(0, 8)} created. Starting background extraction…`);
-
-      // Fire-and-forget kicker. We don't await its completion — the server
-      // loops chunks in the background and updates the DB row, which the
-      // poller above reads every 4s.
-      runMcqExtractionJob({
-        data: { jobId: res.jobId },
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      } as any).catch((err) => {
-        // The runner returns quickly after starting; a real failure here just
-        // means we couldn't start the loop — surface to the log.
-        console.error("[upload] runMcqExtractionJob failed to start:", err);
-        pushLog(`⚠ Could not start background runner: ${err?.message ?? err}`, "error");
-      });
-
-      toast.message("Extraction started. Safe to leave this page open.");
+      pushLog(`Step 3 — Job ${res.jobId.slice(0, 8)} created. Polling every 5s and processing in chunks…`);
+      void resumeProcessing(res.jobId);
+      toast.message("Extraction started. Live progress will appear below.");
     } catch (e: any) {
       console.error(e);
       setBusy(false);
@@ -265,22 +320,17 @@ function UploadPage() {
   async function handleRestart() {
     if (!jobId || !session || restarting) return;
     setRestarting(true);
-    pushLog("Force-restarting job from chunk 0…");
+    pushLog("Retry requested — resetting job and starting from chunk 0…");
     try {
       await restartMcqExtractionJob({
         data: { jobId },
         headers: { Authorization: `Bearer ${session.access_token}` },
       } as any);
-      // Re-kick the background runner.
-      runMcqExtractionJob({
-        data: { jobId },
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      } as any).catch((err) => {
-        console.error("[upload] restart kick failed:", err);
-      });
+      terminalNoticeRef.current = null;
       setJobStatus("queued");
       setBusy(true);
       setJobError(null);
+      void resumeProcessing(jobId);
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message ?? "Failed to restart");
@@ -290,8 +340,6 @@ function UploadPage() {
   }
 
   function handleReset() {
-    // Kill polling, clear all UI state. Server-side job is left as-is
-    // (admin can find it via Review or restart later if needed).
     pushLog("Reset — clearing job state from this view.", "info");
     resetJobState();
   }
@@ -315,7 +363,6 @@ function UploadPage() {
       toast.success(`${res.inserted} MCQs saved as pending. Head to Review to approve.`);
       setManualText("");
       setShowManual(false);
-      // Hide the previous failed-job banner so the success message stands out.
       setJobStatus(null);
       setJobError(null);
     } catch (e: any) {
@@ -528,8 +575,8 @@ function UploadPage() {
         )}
 
         {jobStatus === "completed" && (
-          <div className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-[14px] text-emerald-800 dark:text-emerald-300">
-            <FileCheck2 className="mt-0.5 h-4 w-4" />
+          <div className="flex items-start gap-2 rounded-xl border border-success/40 bg-success/10 p-3 text-[14px] text-foreground">
+            <FileCheck2 className="mt-0.5 h-4 w-4 text-success" />
             <div>
               Inserted <strong>{jobInserted}</strong> MCQs. Head over to{" "}
               <a className="underline" href="/admin/mcq/review">Review</a> to approve them.
