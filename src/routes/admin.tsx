@@ -34,6 +34,13 @@ function AdminLayout() {
                 Upload PDF
               </Link>
               <Link
+                to="/admin/mcq/json"
+                className="rounded-full px-3 py-1.5 text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+                activeProps={{ className: "bg-accent text-foreground" }}
+              >
+                JSON
+              </Link>
+              <Link
                 to="/admin/mcq/review"
                 className="rounded-full px-3 py-1.5 text-muted-foreground hover:bg-accent/40 hover:text-foreground"
                 activeProps={{ className: "bg-accent text-foreground" }}
