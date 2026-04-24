@@ -1,0 +1,1 @@
+DELETE FROM public.mcq_questions WHERE subject_id='biology' AND paper_id='bio-1' AND chapter_id='bio1-c4' AND created_at >= '2026-04-24 14:34:46'::timestamptz;
