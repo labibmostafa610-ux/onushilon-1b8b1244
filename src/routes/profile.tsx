@@ -1,17 +1,16 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
   LogOut,
   Settings,
-  Bell,
   HelpCircle,
   Trophy,
   ChevronRight,
   User,
   Camera,
-  Award,
+  UserCog,
   Loader2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -32,24 +31,15 @@ export const Route = createFileRoute("/profile")({
   ),
 });
 
-type Achievement = {
-  id: string;
-  examName: string;
-  position: number;
-  date: string;
-};
-
 function ProfilePage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [fullName, setFullName] = useState<string>("শিক্ষার্থী");
-  const [klass, setKlass] = useState<string>("—");
+  const [category, setCategory] = useState<string>("—");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [loadingAchievements, setLoadingAchievements] = useState(true);
 
   // Load profile from Supabase
   useEffect(() => {
@@ -58,7 +48,7 @@ function ProfilePage() {
     (async () => {
       const { data } = await supabase
         .from("profiles")
-        .select("full_name, name, klass, avatar_url")
+        .select("full_name, name, klass, standard, study_group, avatar_url")
         .eq("id", user.id)
         .maybeSingle();
       if (cancelled) return;
@@ -69,7 +59,13 @@ function ProfilePage() {
           user.email?.split("@")[0] ||
           "শিক্ষার্থী";
         setFullName(display);
-        setKlass(data.klass || "—");
+        // Prefer "standard" (HSC/SSC) > study_group > klass
+        const cat =
+          (data.standard && data.standard.trim()) ||
+          (data.study_group && data.study_group.trim()) ||
+          (data.klass && data.klass.trim()) ||
+          "—";
+        setCategory(cat);
         setAvatarUrl(data.avatar_url || null);
       } else {
         setFullName(user.email?.split("@")[0] || "শিক্ষার্থী");
@@ -79,57 +75,6 @@ function ProfilePage() {
       cancelled = true;
     };
   }, [user?.id, user?.email]);
-
-  // Load achievements: 1st-place finishes from exam_results across all users
-  useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-    (async () => {
-      setLoadingAchievements(true);
-      try {
-        // Get this user's exam results
-        const { data: myResults } = await supabase
-          .from("exam_results")
-          .select("id, exam_key, exam_metadata, score, time_taken_sec, created_at")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false });
-
-        if (!myResults || cancelled) {
-          setAchievements([]);
-          return;
-        }
-
-        const wins: Achievement[] = [];
-        for (const r of myResults) {
-          const { data: rankData } = await supabase.rpc("get_exam_rank", {
-            _exam_key: r.exam_key,
-            _score: r.score,
-            _time_taken_sec: r.time_taken_sec,
-          });
-          const rank = rankData?.[0]?.rank ?? null;
-          if (rank === 1) {
-            const meta = (r.exam_metadata ?? {}) as Record<string, unknown>;
-            const examName =
-              (typeof meta.title === "string" && meta.title) ||
-              (typeof meta.name === "string" && meta.name) ||
-              r.exam_key;
-            wins.push({
-              id: r.id,
-              examName: String(examName),
-              position: 1,
-              date: r.created_at,
-            });
-          }
-        }
-        if (!cancelled) setAchievements(wins);
-      } finally {
-        if (!cancelled) setLoadingAchievements(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
 
   const handlePickPhoto = () => fileInputRef.current?.click();
 
@@ -200,7 +145,6 @@ function ProfilePage() {
           <div className="relative">
             <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-brand text-3xl font-bold text-brand-foreground ring-2 ring-[color:color-mix(in_oklab,var(--brand)_45%,transparent)]">
               {avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarUrl}
                   alt={fullName}
@@ -235,8 +179,8 @@ function ProfilePage() {
           <h2 className="mt-4 text-[22px] font-bold text-foreground leading-tight">
             {fullName}
           </h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            শ্রেণী {klass}
+          <p className="mt-1 text-[13px] font-semibold text-muted-foreground">
+            {category}
           </p>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-4">
@@ -246,45 +190,7 @@ function ProfilePage() {
         </div>
       </section>
 
-      {/* Achievements */}
-      <section
-        className="mb-5 rounded-2xl border-2 bg-card p-4"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-2) 45%, transparent)" }}
-      >
-        <h3 className="mb-3 flex items-center gap-2 text-[20px] font-bold text-foreground leading-tight">
-          <span
-            className="flex h-7 w-7 items-center justify-center rounded-md"
-            style={{
-              background: "color-mix(in oklab, var(--chart-2) 18%, transparent)",
-              color: "var(--chart-2)",
-            }}
-          >
-            <Award className="h-4 w-4" />
-          </span>
-          অর্জনসমূহ
-        </h3>
-
-        {loadingAchievements ? (
-          <div className="flex items-center justify-center py-6 text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-          </div>
-        ) : achievements.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-background/40 p-5 text-center">
-            <Trophy className="mx-auto h-8 w-8 text-muted-foreground/50" />
-            <p className="mt-2 text-[14px] text-muted-foreground">
-              এখনো কোনো অর্জন নেই — পরীক্ষায় ১ম হও আর এখানে দেখো!
-            </p>
-          </div>
-        ) : (
-          <ul className="space-y-2.5">
-            {achievements.map((a) => (
-              <AchievementCard key={a.id} achievement={a} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* Account */}
+      {/* Account (FIRST) */}
       <section
         className="mb-5 rounded-2xl border-2 bg-card p-4"
         style={{ borderColor: "color-mix(in oklab, var(--chart-3) 45%, transparent)" }}
@@ -302,11 +208,22 @@ function ProfilePage() {
           অ্যাকাউন্ট
         </h3>
         <div className="space-y-2.5">
-          <Row icon={<Bell className="h-4 w-4" />} label="নোটিফিকেশন" />
+          <NavRow
+            to="/personal-info"
+            icon={<UserCog className="h-4 w-4" />}
+            label="ব্যক্তিগত তথ্য"
+            iconBg="#3b82f6"
+          />
+          <NavRow
+            to="/achievements"
+            icon={<Trophy className="h-4 w-4" />}
+            label="অর্জিত সাফল্যসমূহ"
+            iconBg="#f59e0b"
+          />
         </div>
       </section>
 
-      {/* Preferences */}
+      {/* Settings (SECOND) */}
       <section
         className="mb-5 rounded-2xl border-2 bg-card p-4"
         style={{ borderColor: "color-mix(in oklab, var(--chart-4) 45%, transparent)" }}
@@ -324,8 +241,16 @@ function ProfilePage() {
           সেটিংস ও সহায়তা
         </h3>
         <div className="space-y-2.5">
-          <Row icon={<Settings className="h-4 w-4" />} label="সেটিংস" />
-          <Row icon={<HelpCircle className="h-4 w-4" />} label="সাহায্য ও সাপোর্ট" />
+          <Row
+            icon={<Settings className="h-4 w-4" />}
+            label="সেটিংস"
+            iconBg="#8b5cf6"
+          />
+          <Row
+            icon={<HelpCircle className="h-4 w-4" />}
+            label="সাহায্য ও সাপোর্ট"
+            iconBg="#22c55e"
+          />
         </div>
       </section>
 
@@ -341,30 +266,6 @@ function ProfilePage() {
   );
 }
 
-function AchievementCard({ achievement }: { achievement: Achievement }) {
-  return (
-    <li
-      className="flex items-center gap-3 rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-50 to-yellow-50 p-3.5 shadow-sm transition-shadow hover:shadow-md dark:from-amber-950/30 dark:to-yellow-950/20 dark:border-amber-500/30"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-2xl shadow-inner">
-        🏆
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-semibold leading-tight text-foreground">
-          1st position at {achievement.examName}
-        </p>
-        <p className="mt-0.5 text-[12px] text-muted-foreground">
-          {new Date(achievement.date).toLocaleDateString("bn-BD", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </p>
-      </div>
-    </li>
-  );
-}
-
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-center">
@@ -374,13 +275,56 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Row({ icon, label }: { icon: React.ReactNode; label: string }) {
+function NavRow({
+  to,
+  icon,
+  label,
+  iconBg,
+}: {
+  to: "/personal-info" | "/achievements";
+  icon: React.ReactNode;
+  label: string;
+  iconBg: string;
+}) {
   return (
-    <button className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-3.5 text-left hover:bg-accent/40">
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+    <Link
+      to={to}
+      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-3.5 text-left transition-colors hover:bg-accent/40"
+    >
+      <span
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-white shadow-sm"
+        style={{ background: iconBg }}
+      >
         {icon}
       </span>
-      <span className="flex-1 text-[18px] font-semibold text-foreground leading-tight">{label}</span>
+      <span className="flex-1 text-[18px] font-semibold text-foreground leading-tight">
+        {label}
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+    </Link>
+  );
+}
+
+function Row({
+  icon,
+  label,
+  iconBg,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  iconBg: string;
+}) {
+  return (
+    <button className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-3.5 text-left hover:bg-accent/40">
+      <span
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-white shadow-sm"
+        style={{ background: iconBg }}
+      >
+        {icon}
+      </span>
+      <span className="flex-1 text-[18px] font-semibold text-foreground leading-tight">
+        {label}
+      </span>
       <ChevronRight className="h-4 w-4 text-muted-foreground" />
     </button>
   );
