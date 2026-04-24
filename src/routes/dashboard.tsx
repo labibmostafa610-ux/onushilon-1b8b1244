@@ -90,7 +90,12 @@ function Dashboard() {
   const myRank = meQ.data;
 
   return (
-    <PageShell title="ড্যাশবোর্ড" greeting={`শুভকামনা, ${userName}!`}>
+    <PageShell title="ড্যাশবোর্ড">
+      {/* Dynamic prominent welcome */}
+      <h2 className="mb-5 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 bg-clip-text text-3xl font-extrabold leading-tight text-transparent sm:text-4xl">
+        শুভকামনা, {userName}!
+      </h2>
+
       {isAdmin && (
         <Link
           to="/admin"
@@ -124,30 +129,6 @@ function Dashboard() {
           আজ লক্ষ্য রাখো ৩টি কাজ শেষ করার। তুমি পারবে! ✨
         </p>
       </div>
-
-      {/* History segment */}
-      <Link
-        to="/history"
-        className="mb-6 flex items-center gap-3 rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-4) 45%, transparent)" }}
-      >
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            background: "color-mix(in oklab, var(--chart-4) 18%, transparent)",
-            color: "var(--chart-4)",
-          }}
-        >
-          <HistoryIcon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold text-foreground leading-tight">ইতিহাস</p>
-          <p className="text-[12px] text-muted-foreground leading-snug">
-            পরীক্ষার ফলাফল ও মেধাক্রম দেখো
-          </p>
-        </div>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-      </Link>
 
       {/* Grid: Routine (left) + Syllabus (right) */}
       <div className="mb-5 grid grid-cols-2 gap-4">
@@ -222,6 +203,30 @@ function Dashboard() {
           </div>
         </Link>
       </div>
+
+      {/* History segment — between Routine/Syllabus and Leaderboard */}
+      <Link
+        to="/history"
+        className="mb-6 flex items-center gap-3 rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
+        style={{ borderColor: "color-mix(in oklab, var(--chart-4) 45%, transparent)" }}
+      >
+        <span
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+          style={{
+            background: "color-mix(in oklab, var(--chart-4) 18%, transparent)",
+            color: "var(--chart-4)",
+          }}
+        >
+          <HistoryIcon className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-bold text-foreground leading-tight">ইতিহাস</p>
+          <p className="text-[12px] text-muted-foreground leading-snug">
+            পরীক্ষার ফলাফল ও মেধাক্রম দেখো
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      </Link>
 
       {/* Leaderboard — bottom middle */}
       <section
