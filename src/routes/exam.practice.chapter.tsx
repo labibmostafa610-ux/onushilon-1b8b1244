@@ -10,6 +10,8 @@ import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { savePractice } from "@/lib/practiceSession";
 import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
 import { getRandomMcqs } from "@/server/mcq.functions";
+import { addSeenIds, clearSeenIds, getSeenIds, pickUnseenShuffled } from "@/lib/seenQuestions";
+import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 
 interface SearchParams { subject: string; paper: string }
@@ -37,6 +39,7 @@ const PRACTICE_QUOTA = 50;
 function PracticeChapterPage() {
   const { subject: subjectId, paper: paperId } = Route.useSearch();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const subject = useMemo(() => findSubject(subjectId), [subjectId]);
   const paper = useMemo(() => findPaper(subjectId, paperId), [subjectId, paperId]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -68,13 +71,34 @@ function PracticeChapterPage() {
     if (picked.length === 0 || !subject || !paper || starting) return;
     setStarting(true);
     try {
+      const userKey = user?.id ?? "guest";
+      let seenIds = getSeenIds(userKey, subject.id);
+      let didReset = false;
       let questions: MCQ[] = [];
 
       // 1) Primary source: Supabase DB (approved MCQs) via server fn.
+      // We over-fetch then filter locally so server-side randomization stays simple.
       try {
-        const res = await getRandomMcqs({ data: { chapterIds: picked, count: PRACTICE_QUOTA } });
-        questions = (res?.questions ?? []).map((r: any) => ({
-          id: r.id,
+        const res = await getRandomMcqs({ data: { chapterIds: picked, count: PRACTICE_QUOTA * 3 } });
+        const rows = res?.questions ?? [];
+        let unseen = pickUnseenShuffled(
+          rows.map((r: any) => ({ id: String(r.id), raw: r })),
+          seenIds,
+          PRACTICE_QUOTA,
+        );
+        // If DB had results but they were all seen, reset and retry once.
+        if (unseen.length === 0 && rows.length > 0 && seenIds.length > 0) {
+          clearSeenIds(userKey, subject.id);
+          seenIds = [];
+          didReset = true;
+          unseen = pickUnseenShuffled(
+            rows.map((r: any) => ({ id: String(r.id), raw: r })),
+            seenIds,
+            PRACTICE_QUOTA,
+          );
+        }
+        questions = unseen.map(({ raw: r }) => ({
+          id: String(r.id),
           question: r.question,
           options: [r.option_a, r.option_b, r.option_c, r.option_d],
           correctIndex: Math.max(0, Math.min(3, Number(r.correct_index))) as 0 | 1 | 2 | 3,
@@ -84,14 +108,20 @@ function PracticeChapterPage() {
         console.warn("DB MCQ fetch failed, falling back", e);
       }
 
-      // 2) Fallback: local exported JSON bank.
+      // 2) Fallback: local exported JSON bank (also excludes seen IDs).
       if (questions.length < PRACTICE_QUOTA) {
         try {
-          const seen = new Set(questions.map((q) => q.question));
-          const rows = getRandomQuestionsFromFile(picked, PRACTICE_QUOTA - questions.length);
+          const seenText = new Set(questions.map((q) => q.question));
+          let rows = getRandomQuestionsFromFile(picked, PRACTICE_QUOTA - questions.length, seenIds);
+          if (rows.length === 0 && seenIds.length > 0 && !didReset) {
+            clearSeenIds(userKey, subject.id);
+            seenIds = [];
+            didReset = true;
+            rows = getRandomQuestionsFromFile(picked, PRACTICE_QUOTA - questions.length, seenIds);
+          }
           for (const r of rows) {
             if (questions.length >= PRACTICE_QUOTA) break;
-            if (seen.has(r.question)) continue;
+            if (seenText.has(r.question)) continue;
             questions.push({
               id: r.id,
               question: r.question,
@@ -99,26 +129,36 @@ function PracticeChapterPage() {
               correctIndex: Math.max(0, Math.min(3, r.correct_index)) as 0 | 1 | 2 | 3,
               explanation: r.explanation ?? "",
             });
-            seen.add(r.question);
+            seenText.add(r.question);
           }
         } catch (e) {
           console.warn("Local question bank read failed", e);
         }
       }
 
-      // 3) Last-resort: in-code mock pool.
+      // 3) Last-resort: in-code mock pool (no stable IDs — text-dedupe only).
       if (questions.length < PRACTICE_QUOTA) {
         const local = buildExamQuestions(subject.id, paper.id, picked);
-        const seen = new Set(questions.map((q) => q.question));
+        const seenText = new Set(questions.map((q) => q.question));
         for (const q of local) {
           if (questions.length >= PRACTICE_QUOTA) break;
-          if (!seen.has(q.question)) questions.push(q);
+          if (!seenText.has(q.question)) questions.push(q);
         }
       }
       if (questions.length === 0) {
         toast.error("কোনো প্রশ্ন পাওয়া যায়নি — অ্যাডমিনের সাথে যোগাযোগ করো।");
         return;
       }
+      if (didReset) {
+        toast.info("সব প্রশ্ন একবার দেখা হয়ে গেছে — নতুন রাউন্ড শুরু হলো।");
+      }
+
+      // Persist seen IDs (only items with real string IDs).
+      const idsToRemember = questions
+        .map((q) => q.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0);
+      if (idsToRemember.length > 0) addSeenIds(userKey, subject.id, idsToRemember);
+
       const chapterNames = paper.chapters.filter((c) => picked.includes(c.id)).map((c) => c.name);
       savePractice({
         subjectId: subject.id,
