@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SyllabusRouteImport } from './routes/syllabus'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as SetupProfileRouteImport } from './routes/setup-profile'
 import { Route as RoutineRouteImport } from './routes/routine'
 import { Route as ResourcesRouteImport } from './routes/resources'
@@ -39,6 +40,11 @@ import { Route as AdminMcqJsonRouteImport } from './routes/admin.mcq.json'
 const SyllabusRoute = SyllabusRouteImport.update({
   id: '/syllabus',
   path: '/syllabus',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupProfileRoute = SetupProfileRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/resources': typeof ResourcesRouteWithChildren
   '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/result': typeof ExamResultRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByTo {
   '/resources': typeof ResourcesRouteWithChildren
   '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/result': typeof ExamResultRoute
@@ -235,6 +243,7 @@ export interface FileRoutesById {
   '/resources': typeof ResourcesRouteWithChildren
   '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/result': typeof ExamResultRoute
@@ -265,6 +274,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/routine'
     | '/setup-profile'
+    | '/support'
     | '/syllabus'
     | '/exam/chapters'
     | '/exam/result'
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/routine'
     | '/setup-profile'
+    | '/support'
     | '/syllabus'
     | '/exam/chapters'
     | '/exam/result'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/routine'
     | '/setup-profile'
+    | '/support'
     | '/syllabus'
     | '/exam/chapters'
     | '/exam/result'
@@ -349,6 +361,7 @@ export interface RootRouteChildren {
   ResourcesRoute: typeof ResourcesRouteWithChildren
   RoutineRoute: typeof RoutineRoute
   SetupProfileRoute: typeof SetupProfileRoute
+  SupportRoute: typeof SupportRoute
   SyllabusRoute: typeof SyllabusRoute
 }
 
@@ -359,6 +372,13 @@ declare module '@tanstack/react-router' {
       path: '/syllabus'
       fullPath: '/syllabus'
       preLoaderRoute: typeof SyllabusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup-profile': {
@@ -605,6 +625,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResourcesRoute: ResourcesRouteWithChildren,
   RoutineRoute: RoutineRoute,
   SetupProfileRoute: SetupProfileRoute,
+  SupportRoute: SupportRoute,
   SyllabusRoute: SyllabusRoute,
 }
 export const routeTree = rootRouteImport
