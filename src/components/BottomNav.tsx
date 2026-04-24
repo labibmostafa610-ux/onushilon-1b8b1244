@@ -2,35 +2,85 @@ import { Link } from "@tanstack/react-router";
 import { Home, BookOpen, ClipboardList, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const items = [
-  { to: "/dashboard" as const, icon: Home, label: "হোম" },
-  { to: "/resources" as const, icon: BookOpen, label: "রিসোর্স" },
-  { to: "/exam" as const, icon: ClipboardList, label: "পরীক্ষা" },
-  { to: "/profile" as const, icon: User, label: "প্রোফাইল" },
+type NavItem = {
+  to: "/dashboard" | "/resources" | "/exam" | "/profile";
+  icon: typeof Home;
+  label: string;
+  // Solid color (active) and tinted bg (active pill)
+  color: string;
+  bg: string;
+};
+
+const items: NavItem[] = [
+  {
+    to: "/dashboard",
+    icon: Home,
+    label: "হোম",
+    color: "#3b82f6", // blue-500
+    bg: "rgba(59,130,246,0.15)",
+  },
+  {
+    to: "/resources",
+    icon: BookOpen,
+    label: "রিসোর্স",
+    color: "#22c55e", // green-500
+    bg: "rgba(34,197,94,0.15)",
+  },
+  {
+    to: "/exam",
+    icon: ClipboardList,
+    label: "পরীক্ষা",
+    color: "#f97316", // orange-500
+    bg: "rgba(249,115,22,0.15)",
+  },
+  {
+    to: "/profile",
+    icon: User,
+    label: "প্রোফাইল",
+    color: "#a855f7", // purple-500
+    bg: "rgba(168,85,247,0.15)",
+  },
 ];
 
 export function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-md items-center justify-around px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {items.map(({ to, icon: Icon, label }) => (
+        {items.map(({ to, icon: Icon, label, color, bg }) => (
           <Link
             key={to}
             to={to}
-            className="group flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 text-muted-foreground transition-colors hover:text-foreground"
-            activeProps={{ className: "!text-brand" }}
+            className="group flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 transition-colors"
           >
             {({ isActive }) => (
               <>
                 <span
                   className={cn(
-                    "flex h-9 w-9 items-center justify-center rounded-full transition-all",
-                    isActive && "bg-accent",
+                    "flex h-12 w-12 items-center justify-center rounded-2xl transition-all",
                   )}
+                  style={{
+                    background: isActive ? bg : "transparent",
+                  }}
                 >
-                  <Icon className={cn("h-[18px] w-[18px]", isActive && "stroke-[2.25]")} />
+                  <Icon
+                    className={cn(
+                      "transition-all",
+                      isActive ? "h-7 w-7" : "h-6 w-6",
+                    )}
+                    style={{
+                      color,
+                      strokeWidth: isActive ? 2.5 : 2.25,
+                    }}
+                  />
                 </span>
-                <span className={cn("text-[11px] font-medium", isActive && "text-brand")}>
+                <span
+                  className={cn(
+                    "text-[12px] font-semibold transition-colors",
+                  )}
+                  style={{
+                    color: isActive ? color : "hsl(var(--muted-foreground))",
+                  }}
+                >
                   {label}
                 </span>
               </>
