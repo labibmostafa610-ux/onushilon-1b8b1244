@@ -23,14 +23,19 @@ export interface BankQuestion {
 
 const ALL_QUESTIONS: BankQuestion[] = (questionsData as BankQuestion[] | null) ?? [];
 
-/** Return up to `count` random questions whose chapter_id is in chapterIds. */
+/**
+ * Return up to `count` random questions whose chapter_id is in chapterIds.
+ * Optionally exclude any IDs the caller has already shown the user.
+ */
 export function getRandomQuestionsFromFile(
   chapterIds: string[],
   count: number,
+  excludeIds: string[] = [],
 ): BankQuestion[] {
   if (!Array.isArray(chapterIds) || chapterIds.length === 0 || count <= 0) return [];
-  const set = new Set(chapterIds);
-  const pool = ALL_QUESTIONS.filter((q) => set.has(q.chapter_id));
+  const chapSet = new Set(chapterIds);
+  const skipSet = new Set(excludeIds);
+  const pool = ALL_QUESTIONS.filter((q) => chapSet.has(q.chapter_id) && !skipSet.has(q.id));
   // Fisher–Yates shuffle (copy first so we don't mutate the import).
   const arr = pool.slice();
   for (let i = arr.length - 1; i > 0; i--) {
@@ -38,4 +43,11 @@ export function getRandomQuestionsFromFile(
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr.slice(0, count);
+}
+
+/** Total count of bank questions across the given chapters (no filtering). */
+export function getBankPoolSize(chapterIds: string[]): number {
+  if (!Array.isArray(chapterIds) || chapterIds.length === 0) return 0;
+  const set = new Set(chapterIds);
+  return ALL_QUESTIONS.filter((q) => set.has(q.chapter_id)).length;
 }
