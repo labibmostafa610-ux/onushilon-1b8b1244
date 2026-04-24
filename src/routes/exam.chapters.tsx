@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { saveExam } from "@/lib/examSession";
 import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
+import { addSeenIds, clearSeenIds, getSeenIds } from "@/lib/seenQuestions";
+import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 
 interface SearchParams {
@@ -79,10 +81,24 @@ function ChaptersPage() {
     setStarting(true);
     try {
       const quota = subject.quota;
-      // 1) Pull from the local question bank file (src/data/questions.json).
+      const userKey = user?.id ?? "guest";
+
+      // Look up which IDs this user has already seen for this subject.
+      let seenIds = getSeenIds(userKey, subject.id);
+
+      // 1) Pull from the local question bank file, excluding seen IDs.
       let questions: MCQ[] = [];
       try {
-        const dbRows = getRandomQuestionsFromFile(picked, quota);
+        let dbRows = getRandomQuestionsFromFile(picked, quota, seenIds);
+        // Pool exhausted? Reset and retry once so the student can keep going.
+        if (dbRows.length === 0 && seenIds.length > 0) {
+          clearSeenIds(userKey, subject.id);
+          seenIds = [];
+          dbRows = getRandomQuestionsFromFile(picked, quota, seenIds);
+          if (dbRows.length > 0) {
+            toast.info("সব প্রশ্ন একবার দেখা হয়ে গেছে — নতুন রাউন্ড শুরু হলো।");
+          }
+        }
         questions = dbRows.map((r) => ({
           id: r.id,
           question: r.question,
@@ -95,12 +111,13 @@ function ChaptersPage() {
       }
 
       // 2) Top up from local hardcoded pool if the bank is short.
+      // Hardcoded pool has no stable IDs, so we de-dupe by question text.
       if (questions.length < quota) {
         const local = buildExamQuestions(subject.id, paper.id, picked);
-        const seen = new Set(questions.map((q) => q.question));
+        const seenText = new Set(questions.map((q) => q.question));
         for (const q of local) {
           if (questions.length >= quota) break;
-          if (!seen.has(q.question)) questions.push(q);
+          if (!seenText.has(q.question)) questions.push(q);
         }
       }
 
@@ -108,6 +125,10 @@ function ChaptersPage() {
         toast.error("কোনো প্রশ্ন পাওয়া যায়নি — অ্যাডমিনের সাথে যোগাযোগ করো।");
         return;
       }
+
+      // Persist the IDs we just served so they won't appear again.
+      const idsToRemember = questions.map((q) => q.id).filter((id): id is string => typeof id === "string" && id.length > 0);
+      if (idsToRemember.length > 0) addSeenIds(userKey, subject.id, idsToRemember);
 
       const chapterNames = paper.chapters
         .filter((c) => picked.includes(c.id))
