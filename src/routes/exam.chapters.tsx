@@ -39,6 +39,7 @@ export const Route = createFileRoute("/exam/chapters")({
 function ChaptersPage() {
   const { subject: subjectId, paper: paperId } = Route.useSearch();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const subject = useMemo(() => findSubject(subjectId), [subjectId]);
   const paper = useMemo(() => findPaper(subjectId, paperId), [subjectId, paperId]);
   const [picked, setPicked] = useState<string[]>([]);
