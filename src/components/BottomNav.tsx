@@ -78,7 +78,7 @@ export function BottomNav() {
                     "text-[12px] font-semibold transition-colors",
                   )}
                   style={{
-                    color: isActive ? color : "hsl(var(--muted-foreground))",
+                    color: isActive ? color : "var(--muted-foreground)",
                   }}
                 >
                   {label}
