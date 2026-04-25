@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { PageTransition } from "@/components/PageTransition";
 import { RequireAuth } from "@/components/RequireAuth";
-import { findSubject, findPaper, buildExamQuestions, type MCQ } from "@/data/mockTestData";
+import { findSubject, findPaper, type MCQ } from "@/data/mockTestData";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
@@ -111,16 +111,9 @@ function ChaptersPage() {
         console.warn("Local question bank read failed, falling back to hardcoded pool", e);
       }
 
-      // 2) Top up from local hardcoded pool if the bank is short.
-      // Hardcoded pool has no stable IDs, so we de-dupe by question text.
-      if (questions.length < quota) {
-        const local = buildExamQuestions(subject.id, paper.id, picked);
-        const seenText = new Set(questions.map((q) => q.question));
-        for (const q of local) {
-          if (questions.length >= quota) break;
-          if (!seenText.has(q.question)) questions.push(q);
-        }
-      }
+      // Note: we intentionally do NOT top up from a hardcoded mock pool. If the
+      // local bank can't fill the quota the user gets fewer questions rather
+      // than placeholder/fake ones — this matches the "real data only" rule.
 
       if (questions.length === 0) {
         toast.error("কোনো প্রশ্ন পাওয়া যায়নি — অ্যাডমিনের সাথে যোগাযোগ করো।");
