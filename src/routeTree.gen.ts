@@ -28,6 +28,7 @@ import { Route as ResourcesEngineeringRouteImport } from './routes/resources.eng
 import { Route as ExamSelectRouteImport } from './routes/exam.select'
 import { Route as ExamRunRouteImport } from './routes/exam.run'
 import { Route as ExamResultRouteImport } from './routes/exam.result'
+import { Route as ExamEvaluatingRouteImport } from './routes/exam.evaluating'
 import { Route as ExamChaptersRouteImport } from './routes/exam.chapters'
 import { Route as ExamPracticeSubjectRouteImport } from './routes/exam.practice.subject'
 import { Route as ExamPracticeRunRouteImport } from './routes/exam.practice.run'
@@ -132,6 +133,11 @@ const ExamResultRoute = ExamResultRouteImport.update({
   path: '/result',
   getParentRoute: () => ExamRoute,
 } as any)
+const ExamEvaluatingRoute = ExamEvaluatingRouteImport.update({
+  id: '/evaluating',
+  path: '/evaluating',
+  getParentRoute: () => ExamRoute,
+} as any)
 const ExamChaptersRoute = ExamChaptersRouteImport.update({
   id: '/chapters',
   path: '/chapters',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
+  '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
   '/exam/run': typeof ExamRunRoute
   '/exam/select': typeof ExamSelectRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
+  '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
   '/exam/run': typeof ExamRunRoute
   '/exam/select': typeof ExamSelectRoute
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/exam/chapters': typeof ExamChaptersRoute
+  '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
   '/exam/run': typeof ExamRunRoute
   '/exam/select': typeof ExamSelectRoute
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/syllabus'
     | '/exam/chapters'
+    | '/exam/evaluating'
     | '/exam/result'
     | '/exam/run'
     | '/exam/select'
@@ -305,6 +315,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/syllabus'
     | '/exam/chapters'
+    | '/exam/evaluating'
     | '/exam/result'
     | '/exam/run'
     | '/exam/select'
@@ -334,6 +345,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/syllabus'
     | '/exam/chapters'
+    | '/exam/evaluating'
     | '/exam/result'
     | '/exam/run'
     | '/exam/select'
@@ -500,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamResultRouteImport
       parentRoute: typeof ExamRoute
     }
+    '/exam/evaluating': {
+      id: '/exam/evaluating'
+      path: '/evaluating'
+      fullPath: '/exam/evaluating'
+      preLoaderRoute: typeof ExamEvaluatingRouteImport
+      parentRoute: typeof ExamRoute
+    }
     '/exam/chapters': {
       id: '/exam/chapters'
       path: '/chapters'
@@ -577,6 +596,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface ExamRouteChildren {
   ExamChaptersRoute: typeof ExamChaptersRoute
+  ExamEvaluatingRoute: typeof ExamEvaluatingRoute
   ExamResultRoute: typeof ExamResultRoute
   ExamRunRoute: typeof ExamRunRoute
   ExamSelectRoute: typeof ExamSelectRoute
@@ -588,6 +608,7 @@ interface ExamRouteChildren {
 
 const ExamRouteChildren: ExamRouteChildren = {
   ExamChaptersRoute: ExamChaptersRoute,
+  ExamEvaluatingRoute: ExamEvaluatingRoute,
   ExamResultRoute: ExamResultRoute,
   ExamRunRoute: ExamRunRoute,
   ExamSelectRoute: ExamSelectRoute,
