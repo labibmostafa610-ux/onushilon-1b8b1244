@@ -4,71 +4,49 @@ import { useEffect, useRef, useState } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
 /**
- * Shows the LoadingScreen for a brief flash on every route navigation,
- * giving the app a smooth "premium" hand-off between pages.
+ * Shows the LoadingScreen for a brief flash ONLY when navigating between the
+ * four main bottom-nav pages: /dashboard, /resources, /exam, /profile.
  *
- * Strategy:
- * - When the router enters a "pending" / "loading" status, show the overlay.
- * - Once it returns to "idle", keep the overlay up for a minimum of MIN_MS so
- *   even instant client-side navigations get a visible transition flash.
+ * Internal/sub-pages (e.g. /personal-info, /achievements, /support, /history,
+ * /exam/select, /exam/practice/...) do NOT trigger the overlay — they rely on
+ * the global click/tap effect for feedback.
  */
 const MIN_VISIBLE_MS = 450;
 
+const MAIN_ROUTES = ["/dashboard", "/resources", "/exam", "/profile"] as const;
+
+function isMainRoute(pathname: string): boolean {
+  // Only exact matches — sub-paths like /exam/select should NOT count.
+  return (MAIN_ROUTES as readonly string[]).includes(pathname);
+}
+
 export function RouteLoadingOverlay() {
-  const status = useRouterState({ select: (s) => s.status });
   const location = useRouterState({ select: (s) => s.location.pathname });
   const [visible, setVisible] = useState(false);
-  const shownAtRef = useRef<number | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const lastPathRef = useRef<string>(location);
   const isFirstRunRef = useRef(true);
 
-  // Trigger overlay on every pathname change (covers fast/cached navigations).
   useEffect(() => {
     if (isFirstRunRef.current) {
       isFirstRunRef.current = false;
       lastPathRef.current = location;
       return;
     }
-    if (location !== lastPathRef.current) {
-      lastPathRef.current = location;
-      if (hideTimerRef.current) {
-        window.clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = null;
-      }
-      shownAtRef.current = Date.now();
+    const prev = lastPathRef.current;
+    const next = location;
+    lastPathRef.current = next;
+
+    // Show overlay ONLY when both previous and next routes are main bottom-nav routes.
+    if (prev !== next && isMainRoute(prev) && isMainRoute(next)) {
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       setVisible(true);
-      // Hide after the minimum visible window.
       hideTimerRef.current = window.setTimeout(() => {
         setVisible(false);
         hideTimerRef.current = null;
       }, MIN_VISIBLE_MS);
     }
   }, [location]);
-
-  // Also extend visibility while router is in a pending state (slow data loads).
-  useEffect(() => {
-    if (status === "pending") {
-      if (hideTimerRef.current) {
-        window.clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = null;
-      }
-      shownAtRef.current = shownAtRef.current ?? Date.now();
-      setVisible(true);
-    } else if (status === "idle" && visible) {
-      const elapsed = shownAtRef.current ? Date.now() - shownAtRef.current : MIN_VISIBLE_MS;
-      const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
-      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-      hideTimerRef.current = window.setTimeout(() => {
-        setVisible(false);
-        shownAtRef.current = null;
-        hideTimerRef.current = null;
-      }, remaining);
-    }
-    return () => {
-      // do not clear here — timers are managed across status changes
-    };
-  }, [status, visible]);
 
   useEffect(
     () => () => {
