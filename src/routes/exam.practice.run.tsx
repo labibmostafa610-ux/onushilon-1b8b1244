@@ -31,7 +31,16 @@ const ADVANCE_MS = 1000;
 function RunPracticePage() {
   const navigate = useNavigate();
   const [practice, setPractice] = useState(() => loadPractice());
-  const [idx, setIdx] = useState(0);
+  // Resume at the first unanswered question — keeps progress on accidental refresh.
+  const [idx, setIdx] = useState(() => {
+    const p = practice;
+    if (!p) return 0;
+    const total = p.questions.length;
+    for (let i = 0; i < total; i++) {
+      if (p.answers[i] === undefined || p.answers[i] === null) return i;
+    }
+    return Math.max(0, total - 1);
+  });
   const [chosen, setChosen] = useState<number | null>(null);
   const advanceRef = useRef<number | null>(null);
 

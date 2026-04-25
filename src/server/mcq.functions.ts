@@ -1122,7 +1122,10 @@ export const getRandomMcqs = createServerFn({ method: "POST" })
     z
       .object({
         chapterIds: z.array(z.string()).min(1),
-        count: z.number().int().min(1).max(100),
+        // Allow up to 1000 so a full chapter set (e.g. 100 per chapter × multiple chapters)
+        // can be loaded for practice mode. The DB RPC orders by random() and returns at
+        // most this many approved rows.
+        count: z.number().int().min(1).max(1000),
       })
       .parse(input),
   )

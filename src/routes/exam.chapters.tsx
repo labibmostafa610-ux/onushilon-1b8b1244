@@ -3,13 +3,14 @@ import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { PageTransition } from "@/components/PageTransition";
 import { RequireAuth } from "@/components/RequireAuth";
-import { findSubject, findPaper, buildExamQuestions, type MCQ } from "@/data/mockTestData";
+import { findSubject, findPaper, type MCQ } from "@/data/mockTestData";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { saveExam } from "@/lib/examSession";
 import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
-import { addSeenIds, clearSeenIds, getSeenIds } from "@/lib/seenQuestions";
+import { getRandomMcqs } from "@/server/mcq.functions";
+import { addSeenIds, clearSeenIds, getSeenIds, pickUnseenShuffled } from "@/lib/seenQuestions";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 
@@ -87,43 +88,68 @@ function ChaptersPage() {
       // Look up which IDs this user has already seen for this subject.
       let seenIds = getSeenIds(userKey, subject.id);
 
-      // 1) Pull from the local question bank file, excluding seen IDs.
+      // 1) Primary source: Supabase DB (approved MCQs) via server fn —
+      // chapter-scoped, returns shuffled rows. We over-fetch (3× quota) so
+      // the local "seen IDs" filter still has enough to pick from.
       let questions: MCQ[] = [];
       try {
-        let dbRows = getRandomQuestionsFromFile(picked, quota, seenIds);
-        // Pool exhausted? Reset and retry once so the student can keep going.
-        if (dbRows.length === 0 && seenIds.length > 0) {
+        const res = await getRandomMcqs({ data: { chapterIds: picked, count: Math.min(quota * 3, 1000) } });
+        const rows = res?.questions ?? [];
+        let unseen = pickUnseenShuffled(
+          rows.map((r: any) => ({ id: String(r.id), raw: r })),
+          seenIds,
+          quota,
+        );
+        if (unseen.length === 0 && rows.length > 0 && seenIds.length > 0) {
           clearSeenIds(userKey, subject.id);
           seenIds = [];
-          dbRows = getRandomQuestionsFromFile(picked, quota, seenIds);
-          if (dbRows.length > 0) {
+          unseen = pickUnseenShuffled(
+            rows.map((r: any) => ({ id: String(r.id), raw: r })),
+            seenIds,
+            quota,
+          );
+          if (unseen.length > 0) {
             toast.info("সব প্রশ্ন একবার দেখা হয়ে গেছে — নতুন রাউন্ড শুরু হলো।");
           }
         }
-        questions = dbRows.map((r) => ({
-          id: r.id,
+        questions = unseen.map(({ raw: r }) => ({
+          id: String(r.id),
           question: r.question,
           options: [r.option_a, r.option_b, r.option_c, r.option_d],
-          correctIndex: Math.max(0, Math.min(3, r.correct_index)) as 0 | 1 | 2 | 3,
+          correctIndex: Math.max(0, Math.min(3, Number(r.correct_index))) as 0 | 1 | 2 | 3,
           explanation: r.explanation ?? "",
         }));
       } catch (e) {
-        console.warn("Local question bank read failed, falling back to hardcoded pool", e);
+        console.warn("DB MCQ fetch failed, falling back to local bank", e);
       }
 
-      // 2) Top up from local hardcoded pool if the bank is short.
-      // Hardcoded pool has no stable IDs, so we de-dupe by question text.
-      if (questions.length < quota) {
-        const local = buildExamQuestions(subject.id, paper.id, picked);
-        const seenText = new Set(questions.map((q) => q.question));
-        for (const q of local) {
-          if (questions.length >= quota) break;
-          if (!seenText.has(q.question)) questions.push(q);
+      // 2) Fallback: local exported JSON bank (only if DB call failed entirely).
+      if (questions.length === 0) {
+        try {
+          let dbRows = getRandomQuestionsFromFile(picked, quota, seenIds);
+          if (dbRows.length === 0 && seenIds.length > 0) {
+            clearSeenIds(userKey, subject.id);
+            seenIds = [];
+            dbRows = getRandomQuestionsFromFile(picked, quota, seenIds);
+          }
+          questions = dbRows.map((r) => ({
+            id: r.id,
+            question: r.question,
+            options: [r.option_a, r.option_b, r.option_c, r.option_d],
+            correctIndex: Math.max(0, Math.min(3, r.correct_index)) as 0 | 1 | 2 | 3,
+            explanation: r.explanation ?? "",
+          }));
+        } catch (e) {
+          console.warn("Local question bank read failed", e);
         }
       }
 
+      // Note: we intentionally do NOT top up from a hardcoded mock pool. If the
+      // local bank can't fill the quota the user gets fewer questions rather
+      // than placeholder/fake ones — this matches the "real data only" rule.
+
       if (questions.length === 0) {
-        toast.error("কোনো প্রশ্ন পাওয়া যায়নি — অ্যাডমিনের সাথে যোগাযোগ করো।");
+        toast.error("এই অধ্যায়ের জন্য এখনো কোনো প্রশ্ন আপলোড করা হয়নি।");
         return;
       }
 
