@@ -162,10 +162,29 @@
   button,
   [role="button"],
   a {
-    transition: transform 120ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+    transition: transform 120ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+  }
+  button:active:not(:disabled),
+  [role="button"]:active,
+  a:active {
+    transform: scale(0.96);
+    filter: brightness(0.97);
+  }
+}
+
+@layer utilities {
+  /* Tap ripple effect — adds a soft expanding ring on tap.
+     Apply by default to all buttons & link-like elements via the selector below. */
+  @keyframes tap-ripple {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--brand) 35%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 14px color-mix(in oklab, var(--brand) 0%, transparent);
+    }
   }
   button:active:not(:disabled),
   [role="button"]:active {
-    transform: scale(0.97);
+    animation: tap-ripple 360ms ease-out;
   }
 }

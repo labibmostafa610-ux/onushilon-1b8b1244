@@ -70,7 +70,7 @@ function RunPracticePage() {
       timeTakenSec,
     });
     clearPractice();
-    navigate({ to: "/exam/practice/result", replace: true });
+    navigate({ to: "/exam/evaluating", search: { next: "practice" }, replace: true });
   }
 
   function pick(optIdx: number) {

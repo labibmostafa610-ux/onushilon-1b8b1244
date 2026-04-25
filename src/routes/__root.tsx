@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/lib/theme";
 import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { installServerFnAuthInterceptor } from "@/lib/serverFnAuth";
+import { RouteLoadingOverlay } from "@/components/RouteLoadingOverlay";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -88,6 +89,7 @@ function RootComponent() {
       <ThemeProvider>
         <AuthProvider>
           <Outlet />
+          <RouteLoadingOverlay />
           <Toaster />
         </AuthProvider>
       </ThemeProvider>

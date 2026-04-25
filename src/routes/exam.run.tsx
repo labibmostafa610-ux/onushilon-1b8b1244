@@ -108,7 +108,7 @@ function RunExamPage() {
       resultId,
     });
     clearExam();
-    navigate({ to: "/exam/result", replace: true });
+    navigate({ to: "/exam/evaluating", search: { next: "mock" }, replace: true });
   }
 
   // Auto-submit when timer hits 0
