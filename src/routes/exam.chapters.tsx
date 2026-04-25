@@ -149,7 +149,7 @@ function ChaptersPage() {
       // than placeholder/fake ones — this matches the "real data only" rule.
 
       if (questions.length === 0) {
-        toast.error("কোনো প্রশ্ন পাওয়া যায়নি — অ্যাডমিনের সাথে যোগাযোগ করো।");
+        toast.error("এই অধ্যায়ের জন্য এখনো কোনো প্রশ্ন আপলোড করা হয়নি।");
         return;
       }
 
