@@ -201,7 +201,7 @@ function PracticeChapterPage() {
                 </span>
               </div>
               <p className="mt-1 text-[14px] text-muted-foreground">
-                সর্বোচ্চ প্রশ্ন: <span className="font-semibold text-foreground">{PRACTICE_QUOTA}</span> · কোনো সময়সীমা নেই
+                প্রতি অধ্যায়ে: <span className="font-semibold text-foreground">{PER_CHAPTER_QUOTA}</span> পর্যন্ত প্রশ্ন · কোনো সময়সীমা নেই
               </p>
               <p className="mt-1 text-[13px] text-muted-foreground">
                 {totalChapters}টি অধ্যায় থেকে বাছাই করো — সঠিক/ভুল সাথে সাথে দেখাবে।
