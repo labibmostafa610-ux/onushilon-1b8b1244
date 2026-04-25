@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { saveExam } from "@/lib/examSession";
 import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
+import { getRandomMcqs } from "@/server/mcq.functions";
+import { pickUnseenShuffled } from "@/lib/seenQuestions";
 import { addSeenIds, clearSeenIds, getSeenIds } from "@/lib/seenQuestions";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
