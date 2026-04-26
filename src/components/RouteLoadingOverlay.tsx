@@ -11,7 +11,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
  * /exam/select, /exam/practice/...) do NOT trigger the overlay — they rely on
  * the global click/tap effect for feedback.
  */
-const MIN_VISIBLE_MS = 450;
+const MIN_VISIBLE_MS = 1500;
 
 const MAIN_ROUTES = ["/dashboard", "/resources", "/exam", "/profile"] as const;
 
