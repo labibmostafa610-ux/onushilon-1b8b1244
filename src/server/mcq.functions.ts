@@ -4,7 +4,7 @@
 // - getRandomMcqs: pull N random APPROVED questions for given chapter ids.
 // - listMcqs / updateMcq / setMcqStatus / deleteMcq: admin moderation.
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requirePersonalSupabaseAuth } from "@/integrations/supabase/personal-auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
@@ -636,7 +636,7 @@ async function processNextChunk(job: ExtractionJobRow) {
 }
 
 export const startMcqExtraction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -683,7 +683,7 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
   });
 
 export const getExtractionJob = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z.object({ jobId: z.string().uuid() }).parse(input),
   )
@@ -695,7 +695,7 @@ export const getExtractionJob = createServerFn({ method: "POST" })
   });
 
 export const processMcqExtractionJob = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -719,7 +719,7 @@ export const processMcqExtractionJob = createServerFn({ method: "POST" })
 // The browser only polls `getExtractionJob` every few seconds — it never waits
 // on a long fetch, so "The operation was aborted" cannot happen client-side.
 export const runMcqExtractionJob = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -784,7 +784,7 @@ export const runMcqExtractionJob = createServerFn({ method: "POST" })
   });
 
 export const cancelMcqExtractionJob = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -802,7 +802,7 @@ export const cancelMcqExtractionJob = createServerFn({ method: "POST" })
   });
 
 export const restartMcqExtractionJob = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -839,7 +839,7 @@ export const restartMcqExtractionJob = createServerFn({ method: "POST" })
 // the text to Gemini Flash (cheap + fast), parse with the same tool schema,
 // and insert as 'pending'. No storage, no polling — synchronous.
 export const extractMcqsFromText = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -1005,7 +1005,7 @@ const McqJsonItem = z.object({
 }).passthrough();
 
 export const bulkInsertMcqsJson = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -1142,7 +1142,7 @@ export const getRandomMcqs = createServerFn({ method: "POST" })
 
 // ---------- listMcqs (admin) ----------
 export const listMcqs = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -1171,7 +1171,7 @@ export const listMcqs = createServerFn({ method: "POST" })
 
 // ---------- updateMcq (admin) ----------
 export const updateMcq = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -1197,7 +1197,7 @@ export const updateMcq = createServerFn({ method: "POST" })
 
 // ---------- setMcqStatus (admin) ----------
 export const setMcqStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
@@ -1219,7 +1219,7 @@ export const setMcqStatus = createServerFn({ method: "POST" })
 
 // ---------- deleteMcq (admin) ----------
 export const deleteMcq = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) =>
     z.object({ id: z.string().uuid() }).parse(input),
   )
@@ -1233,7 +1233,7 @@ export const deleteMcq = createServerFn({ method: "POST" })
 
 // ---------- chapter stats (admin dashboard) ----------
 export const getChapterStats = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requirePersonalSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
