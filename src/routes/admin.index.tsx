@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getChapterStats } from "@/server/mcq.functions";
+import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
 import { SUBJECTS } from "@/data/mockTestData";
 import { Upload, ClipboardCheck, BookOpen, Code2 } from "lucide-react";
 
@@ -25,8 +25,9 @@ function AdminDashboard() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await getChapterStats();
-        if (!cancelled) setStats((res.stats as ChapterStat[]) ?? []);
+        const { data, error } = await supabaseLovable.rpc("get_mcq_chapter_stats");
+        if (error) throw error;
+        if (!cancelled) setStats((data as ChapterStat[]) ?? []);
       } catch (e: any) {
         console.error("getChapterStats failed", e);
         if (!cancelled) setError(e?.message ?? "Failed to load chapter stats");
