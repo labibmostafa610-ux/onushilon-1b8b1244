@@ -269,7 +269,9 @@ export function useChaptersWithProgress() {
     enabled: !!user,
     queryFn: async (): Promise<ChapterRow[]> => {
       const [chaptersRes, progressRes] = await Promise.all([
-        supabase.from("chapters").select("id,subject_id,chapter_name,sort_order").order("subject_id").order("sort_order"),
+        // chapters live on Lovable Cloud (public read)
+        supabaseLovable.from("chapters").select("id,subject_id,chapter_name,sort_order").order("subject_id").order("sort_order"),
+        // user_progress lives on personal Supabase
         supabase.from("user_progress").select("chapter_id,is_completed").eq("user_id", user!.id),
       ]);
       if (chaptersRes.error) throw chaptersRes.error;
