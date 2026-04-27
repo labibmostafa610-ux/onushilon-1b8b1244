@@ -13,7 +13,7 @@ import {
   BookOpen,
   Loader2,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/personal";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import {

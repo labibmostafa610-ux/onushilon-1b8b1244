@@ -1,7 +1,7 @@
 import { useState, useMemo, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Facebook, Eye, EyeOff, Info } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/personal";
 import { toast } from "sonner";
 
 function getPasswordStrength(pw: string): { score: number; label: string; color: string } {

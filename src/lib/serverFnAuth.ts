@@ -2,7 +2,7 @@
 // include the current Supabase access token as Authorization: Bearer <token>.
 // Server functions guarded by `requireSupabaseAuth` need this header — the
 // default server-fn fetch does not attach it automatically.
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/personal";
 
 let installed = false;
 
