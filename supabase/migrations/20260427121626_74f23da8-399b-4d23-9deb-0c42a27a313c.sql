@@ -1,0 +1,1 @@
+DELETE FROM public.mcq_questions WHERE subject_id = 'math' AND paper_id = 'math-2';
