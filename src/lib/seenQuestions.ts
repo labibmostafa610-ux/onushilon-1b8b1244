@@ -59,15 +59,39 @@ export function clearSeenIds(userId: string, subjectId: string): void {
 }
 
 /**
+ * Normalize a question text for content-based dedup.
+ *
+ * Many uploaded MCQs are duplicates with different DB ids (same question
+ * text typed twice, re-extracted from the same PDF, copy/pasted, etc.).
+ * If we only dedupe by `id`, the user can still see the same question
+ * worded identically multiple times in one exam. We normalize aggressively
+ * — lowercase, collapse whitespace, strip punctuation/diacritics — so
+ * trivially-different copies still collapse to the same key.
+ */
+function normalizeQuestionText(text: unknown): string {
+  if (typeof text !== "string") return "";
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\u00A0\u200B-\u200D\uFEFF]+/g, " ") // all whitespace -> single space
+    .replace(/[।।!?,.;:'"()[\]{}<>\-_/\\|*+=~`@#$%^&]/g, "") // punctuation
+    .trim();
+}
+
+/**
  * Pick `count` questions from `pool`, excluding any whose id is already in
  * `seenIds`, and shuffle the result. If after filtering we don't have enough,
  * the caller should call `clearSeenIds` and retry — this function does not
  * auto-reset because that policy belongs to the caller (it might want to
  * top-up from a fallback source first).
  *
+ * De-duplicates the pool by both `id` AND normalized question text, so the
+ * same question wording never appears twice in a single generated paper —
+ * even if the user uploaded the same MCQ multiple times under different ids.
+ *
  * Generic over T so it works with any object that exposes a string `id`.
  */
-export function pickUnseenShuffled<T extends { id: string }>(
+export function pickUnseenShuffled<T extends { id: string; question?: unknown }>(
   pool: T[],
   seenIds: string[],
   count: number,
@@ -75,13 +99,22 @@ export function pickUnseenShuffled<T extends { id: string }>(
   if (count <= 0 || pool.length === 0) return [];
   const seenSet = new Set(seenIds);
 
-  // 1) De-duplicate the pool by id — even if the source returns the same row
-  //    twice, the same MCQ must never appear twice in one session.
+  // 1) De-duplicate the pool by id AND normalized question text — even if
+  //    the source returns the same row twice, OR if the same question was
+  //    uploaded multiple times under different ids, it must never appear
+  //    twice in one session.
   const dedupedById = new Map<string, T>();
+  const seenQuestionKeys = new Set<string>();
   for (const item of pool) {
     if (!item || typeof item.id !== "string" || item.id.length === 0) continue;
     if (seenSet.has(item.id)) continue;
-    if (!dedupedById.has(item.id)) dedupedById.set(item.id, item);
+    if (dedupedById.has(item.id)) continue;
+    const qKey = normalizeQuestionText((item as { question?: unknown }).question);
+    if (qKey.length > 0) {
+      if (seenQuestionKeys.has(qKey)) continue; // duplicate wording — skip
+      seenQuestionKeys.add(qKey);
+    }
+    dedupedById.set(item.id, item);
   }
   const unique = Array.from(dedupedById.values());
 
