@@ -648,7 +648,7 @@ export const startMcqExtraction = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     try {
       await assertAdmin(supabase, userId);
       await ensureServerEnv();
@@ -688,7 +688,7 @@ export const getExtractionJob = createServerFn({ method: "POST" })
     z.object({ jobId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const job = await markTimedOutIfNeeded(await getJobOrThrow(data.jobId));
     return { job };
@@ -698,7 +698,7 @@ export const processMcqExtractionJob = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
 
     const job = await markTimedOutIfNeeded(await getJobOrThrow(data.jobId));
@@ -722,7 +722,7 @@ export const runMcqExtractionJob = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
 
     const initial = await getJobOrThrow(data.jobId);
@@ -787,7 +787,7 @@ export const cancelMcqExtractionJob = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const job = await getJobOrThrow(data.jobId);
     if (job.status === "completed") return { job };
@@ -805,7 +805,7 @@ export const restartMcqExtractionJob = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const job = await getJobOrThrow(data.jobId);
 
@@ -851,7 +851,7 @@ export const extractMcqsFromText = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
 
     const apiKey = process.env.LOVABLE_API_KEY;
@@ -1021,7 +1021,7 @@ export const bulkInsertMcqsJson = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
 
     const errors: { index: number; reason: string }[] = [];
@@ -1155,7 +1155,7 @@ export const listMcqs = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
 
     let q = supabaseAdmin.from("mcq_questions").select("*").order("created_at", { ascending: false }).limit(data.limit);
@@ -1187,7 +1187,7 @@ export const updateMcq = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const { id, ...patch } = data;
     const { error } = await supabaseAdmin.from("mcq_questions").update(patch).eq("id", id);
@@ -1207,7 +1207,7 @@ export const setMcqStatus = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const { error } = await supabaseAdmin
       .from("mcq_questions")
@@ -1224,7 +1224,7 @@ export const deleteMcq = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const { error } = await supabaseAdmin.from("mcq_questions").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -1235,7 +1235,7 @@ export const deleteMcq = createServerFn({ method: "POST" })
 export const getChapterStats = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { personalSupabase: supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const { data, error } = await supabaseAdmin.rpc("get_mcq_chapter_stats");
     if (error) throw new Error(error.message);
