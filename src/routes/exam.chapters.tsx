@@ -153,6 +153,15 @@ function ChaptersPage() {
         return;
       }
 
+      // Final safety net: guarantee the served set contains no duplicate IDs.
+      // (Defense-in-depth — the upstream pickUnseenShuffled also de-dupes.)
+      const seenInBatch = new Set<string>();
+      questions = questions.filter((q) => {
+        if (!q.id || seenInBatch.has(q.id)) return false;
+        seenInBatch.add(q.id);
+        return true;
+      });
+
       // Persist the IDs we just served so they won't appear again.
       const idsToRemember = questions.map((q) => q.id).filter((id): id is string => typeof id === "string" && id.length > 0);
       if (idsToRemember.length > 0) addSeenIds(userKey, subject.id, idsToRemember);
