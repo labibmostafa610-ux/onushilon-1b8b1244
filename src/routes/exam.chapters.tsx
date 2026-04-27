@@ -153,12 +153,21 @@ function ChaptersPage() {
         return;
       }
 
-      // Final safety net: guarantee the served set contains no duplicate IDs.
-      // (Defense-in-depth — the upstream pickUnseenShuffled also de-dupes.)
+      // Final safety net: guarantee the served set contains no duplicate IDs
+      // AND no duplicate question wording. (Defense-in-depth — pickUnseenShuffled
+      // also de-dupes, but if the local-bank fallback path was used we re-check.)
       const seenInBatch = new Set<string>();
+      const seenQuestionText = new Set<string>();
+      const normalizeQ = (s: unknown) =>
+        typeof s === "string"
+          ? s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
+          : "";
       questions = questions.filter((q) => {
         if (!q.id || seenInBatch.has(q.id)) return false;
+        const key = normalizeQ((q as { question?: unknown }).question);
+        if (key && seenQuestionText.has(key)) return false;
         seenInBatch.add(q.id);
+        if (key) seenQuestionText.add(key);
         return true;
       });
 

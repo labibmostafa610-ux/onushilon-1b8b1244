@@ -146,11 +146,21 @@ function PracticeChapterPage() {
         toast.info("সব প্রশ্ন একবার দেখা হয়ে গেছে — নতুন রাউন্ড শুরু হলো।");
       }
 
-      // Final safety net: guarantee no duplicate IDs survive into the session.
+      // Final safety net: guarantee no duplicate IDs AND no duplicate question
+      // wording survive into the session (catches re-uploaded MCQs that share
+      // text but have different DB ids).
       const seenInBatch = new Set<string>();
+      const seenQuestionText = new Set<string>();
+      const normalizeQ = (s: unknown) =>
+        typeof s === "string"
+          ? s.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()
+          : "";
       questions = questions.filter((q) => {
         if (!q.id || seenInBatch.has(q.id)) return false;
+        const key = normalizeQ((q as { question?: unknown }).question);
+        if (key && seenQuestionText.has(key)) return false;
         seenInBatch.add(q.id);
+        if (key) seenQuestionText.add(key);
         return true;
       });
 
