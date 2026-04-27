@@ -1,16 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import {
-  useChaptersWithProgress,
-  useToggleChapterDone,
-  useSyllabusProgress,
-  type ChapterRow,
+  useApprovedMcqCounts,
+  useToggleCanonicalChapterDone,
+  useUserProgressSet,
 } from "@/hooks/useDashboardData";
 import { useCustomSyllabus } from "@/hooks/useCustomSyllabus";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/personal";
+import { getSubjectsForGroup, type Subject, type Paper } from "@/data/mockTestData";
 import {
   addExam,
   addSubject,
@@ -21,7 +23,7 @@ import {
   setTopicStatus,
   type TopicStatus,
 } from "@/lib/customSyllabus";
-import { BookCheck, ChevronLeft, Plus, Trash2, GraduationCap, Sparkles, FileText } from "lucide-react";
+import { ChevronLeft, Plus, Trash2, GraduationCap, Sparkles, FileText } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/syllabus")({
@@ -38,18 +40,6 @@ export const Route = createFileRoute("/syllabus")({
   ),
 });
 
-const SUBJECT_LABELS: Record<string, string> = {
-  physics: "পদার্থবিজ্ঞান",
-  chemistry: "রসায়ন",
-  math: "গণিত",
-  higher_math: "উচ্চতর গণিত",
-  biology: "জীববিজ্ঞান",
-  ict: "তথ্য ও যোগাযোগ প্রযুক্তি",
-  english: "ইংরেজি",
-  bangla: "বাংলা",
-};
-const SUBJECT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-
 const STATUS_LABEL: Record<TopicStatus, string> = {
   not_started: "শুরু হয়নি",
   in_progress: "চলছে",
@@ -59,32 +49,60 @@ const STATUS_LABEL: Record<TopicStatus, string> = {
 type Level = "hsc" | "admission";
 
 function SyllabusPage() {
+  const { user } = useAuth();
   const [level, setLevel] = useState<Level>("admission");
-  const chaptersQ = useChaptersWithProgress();
-  const progressQ = useSyllabusProgress();
-  const toggle = useToggleChapterDone();
+  const [studyGroup, setStudyGroup] = useState<string | null>(null);
   const { exams } = useCustomSyllabus();
+  const mcqCountsQ = useApprovedMcqCounts();
+  const progressSetQ = useUserProgressSet();
+  const toggle = useToggleCanonicalChapterDone();
+
+  // Fetch the user's study_group so we filter to relevant subjects.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("study_group")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!cancelled) setStudyGroup(data?.study_group ?? null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const subjectsForUser: Subject[] = useMemo(
+    () => getSubjectsForGroup(studyGroup),
+    [studyGroup],
+  );
 
   const examsForLevel = useMemo(
     () => exams.filter((e) => e.level === level),
     [exams, level],
   );
 
-  const grouped = useMemo(() => {
-    const m = new Map<string, ChapterRow[]>();
-    (chaptersQ.data ?? []).forEach((c) => {
-      const arr = m.get(c.subject_id) ?? [];
-      arr.push(c);
-      m.set(c.subject_id, arr);
-    });
-    return Array.from(m.entries());
-  }, [chaptersQ.data]);
+  const mcqCounts = mcqCountsQ.data ?? new Map<string, number>();
+  const doneSet = progressSetQ.data ?? new Set<string>();
 
-  const pctMap = useMemo(() => {
-    const m = new Map<string, number>();
-    (progressQ.data ?? []).forEach((p) => m.set(p.subject_id, p.pct));
+  // Per-subject completion stats (across all chapters of all papers).
+  const subjectStats = useMemo(() => {
+    const m = new Map<string, { total: number; done: number }>();
+    subjectsForUser.forEach((s) => {
+      let total = 0;
+      let done = 0;
+      s.papers.forEach((p) => {
+        p.chapters.forEach((c) => {
+          total += 1;
+          if (doneSet.has(c.id)) done += 1;
+        });
+      });
+      m.set(s.id, { total, done });
+    });
     return m;
-  }, [progressQ.data]);
+  }, [subjectsForUser, doneSet]);
 
   const [newExamName, setNewExamName] = useState("");
   const [newSubjectByExam, setNewSubjectByExam] = useState<Record<string, string>>({});
@@ -98,6 +116,10 @@ function SyllabusPage() {
     toast.success("Exam যোগ হয়েছে");
   }
 
+  function handleToggleChapter(chapterId: string, next: boolean) {
+    toggle.mutate({ chapterId, isCompleted: next });
+  }
+
   return (
     <PageShell title="সিলেবাস">
       <Link
@@ -107,7 +129,7 @@ function SyllabusPage() {
         <ChevronLeft className="h-4 w-4" /> ড্যাশবোর্ডে ফিরে যাও
       </Link>
 
-      {/* Segment toggle: HSC / Admission (green active) */}
+      {/* Segment toggle: HSC / Admission */}
       <div
         role="tablist"
         aria-label="স্তর নির্বাচন"
@@ -153,7 +175,6 @@ function SyllabusPage() {
           এগুলো রুটিন বানানোর সময় Suggestions হিসেবে দেখাবে।
         </p>
 
-        {/* Add Exam */}
         <div className="mb-4 flex gap-2">
           <input
             className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -189,7 +210,6 @@ function SyllabusPage() {
                   </button>
                 </div>
 
-                {/* Add Subject */}
                 <div className="mb-3 flex gap-2">
                   <input
                     className="flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-sm"
@@ -331,68 +351,163 @@ function SyllabusPage() {
         )}
       </section>
 
-      {/* DB chapters progress */}
-      <h2 className="mb-3 text-[16px] font-bold text-foreground">প্রাতিষ্ঠানিক সিলেবাস</h2>
-      {chaptersQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">লোড হচ্ছে…</p>
-      ) : grouped.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-6 text-center">
-          <BookCheck className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">এখনো কোনো অধ্যায় যোগ করা হয়নি।</p>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {grouped.map(([subjectId, chapters], idx) => {
-            const color = SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
-            const pct = pctMap.get(subjectId) ?? 0;
-            const label = SUBJECT_LABELS[subjectId] ?? subjectId;
-            return (
-              <section
-                key={subjectId}
-                className="rounded-2xl border-2 bg-card p-4"
-                style={{ borderColor: `color-mix(in oklab, ${color} 45%, transparent)` }}
-              >
-                <div className="mb-2 flex items-center justify-between">
-                  <h2 className="text-[18px] font-bold text-foreground">{label}</h2>
-                  <span className="text-[12px] font-semibold text-muted-foreground">{pct}%</span>
-                </div>
-                <div className="mb-3 h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${pct}%`, background: color }}
-                  />
-                </div>
-                <ul className="space-y-1.5">
-                  {chapters.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/50 p-2.5"
-                    >
-                      <Checkbox
-                        checked={c.is_completed}
-                        disabled={toggle.isPending}
-                        onCheckedChange={(v) =>
-                          toggle.mutate({ chapterId: c.id, isCompleted: v === true })
-                        }
-                      />
-                      <span
-                        className={
-                          "flex-1 text-[14px] " +
-                          (c.is_completed
-                            ? "text-muted-foreground line-through"
-                            : "text-foreground")
-                        }
-                      >
-                        {c.chapter_name}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+      {/* Institutional (NCTB) Syllabus — full chapter list per subject/paper */}
+      <h2 className="mb-3 text-[16px] font-bold text-foreground">প্রাতিষ্ঠানিক সিলেবাস (NCTB)</h2>
+      <p className="mb-4 text-[12px] text-muted-foreground">
+        প্রতিটি অধ্যায়ের পাশে অনুশীলনের জন্য উপলব্ধ MCQ সংখ্যা দেখানো হলো। যেগুলোতে এখনো প্রশ্ন
+        যোগ হয়নি সেগুলোতে <span className="font-semibold">শীঘ্রই আসছে</span> দেখাবে।
+      </p>
+
+      <div className="space-y-5 pb-6">
+        {subjectsForUser.map((subject) => {
+          const stats = subjectStats.get(subject.id) ?? { total: 0, done: 0 };
+          const pct = stats.total === 0 ? 0 : Math.round((stats.done * 100) / stats.total);
+          return (
+            <SubjectCard
+              key={subject.id}
+              subject={subject}
+              pct={pct}
+              done={stats.done}
+              total={stats.total}
+              mcqCounts={mcqCounts}
+              doneSet={doneSet}
+              onToggle={handleToggleChapter}
+              togglePending={toggle.isPending}
+            />
+          );
+        })}
+      </div>
+    </PageShell>
+  );
+}
+
+function SubjectCard({
+  subject,
+  pct,
+  done,
+  total,
+  mcqCounts,
+  doneSet,
+  onToggle,
+  togglePending,
+}: {
+  subject: Subject;
+  pct: number;
+  done: number;
+  total: number;
+  mcqCounts: Map<string, number>;
+  doneSet: Set<string>;
+  onToggle: (chapterId: string, next: boolean) => void;
+  togglePending: boolean;
+}) {
+  return (
+    <section
+      className="rounded-2xl border-2 bg-card p-4"
+      style={{ borderColor: `color-mix(in oklab, ${subject.color} 45%, transparent)` }}
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-[18px] font-bold text-foreground">{subject.name}</h2>
+        <span className="text-[12px] font-semibold text-muted-foreground">
+          {done}/{total} · {pct}%
+        </span>
+      </div>
+      <div className="mb-3 h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full transition-all"
+          style={{ width: `${pct}%`, background: subject.color }}
+        />
+      </div>
+
+      <div className="space-y-3">
+        {subject.papers.map((paper) => (
+          <PaperBlock
+            key={paper.id}
+            subjectColor={subject.color}
+            paper={paper}
+            mcqCounts={mcqCounts}
+            doneSet={doneSet}
+            onToggle={onToggle}
+            togglePending={togglePending}
+            showPaperLabel={subject.papers.length > 1}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PaperBlock({
+  paper,
+  subjectColor,
+  mcqCounts,
+  doneSet,
+  onToggle,
+  togglePending,
+  showPaperLabel,
+}: {
+  paper: Paper;
+  subjectColor: string;
+  mcqCounts: Map<string, number>;
+  doneSet: Set<string>;
+  onToggle: (chapterId: string, next: boolean) => void;
+  togglePending: boolean;
+  showPaperLabel: boolean;
+}) {
+  return (
+    <div>
+      {showPaperLabel && (
+        <div className="mb-2 flex items-center gap-2">
+          <span
+            className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+            style={{
+              background: `color-mix(in oklab, ${subjectColor} 22%, transparent)`,
+              color: subjectColor,
+            }}
+          >
+            {paper.name}
+          </span>
         </div>
       )}
-    </PageShell>
+      <ul className="space-y-1.5">
+        {paper.chapters.map((c, idx) => {
+          const count = mcqCounts.get(c.id) ?? 0;
+          const isDone = doneSet.has(c.id);
+          return (
+            <li
+              key={c.id}
+              className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/50 p-2.5"
+            >
+              <Checkbox
+                checked={isDone}
+                disabled={togglePending}
+                onCheckedChange={(v) => onToggle(c.id, v === true)}
+              />
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-foreground">
+                {idx + 1}
+              </span>
+              <span
+                className={
+                  "flex-1 text-[14px] leading-tight " +
+                  (isDone
+                    ? "text-muted-foreground line-through"
+                    : "text-foreground")
+                }
+              >
+                {c.name}
+              </span>
+              {count > 0 ? (
+                <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-bold text-success">
+                  {count} MCQ
+                </span>
+              ) : (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                  শীঘ্রই আসছে
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
