@@ -294,9 +294,7 @@ export function useChaptersWithProgress() {
     enabled: !!user,
     queryFn: async (): Promise<ChapterRow[]> => {
       const [chaptersRes, progressRes] = await Promise.all([
-        // chapters live on Lovable Cloud (public read)
         supabaseLovable.from("chapters").select("id,subject_id,chapter_name,sort_order").order("subject_id").order("sort_order"),
-        // user_progress lives on personal Supabase
         supabase.from("user_progress").select("chapter_id,is_completed").eq("user_id", user!.id),
       ]);
       if (chaptersRes.error) throw chaptersRes.error;
@@ -331,6 +329,88 @@ export function useChaptersWithProgress() {
   }, [user, qc]);
 
   return query;
+}
+
+// ---------- Approved MCQ counts per canonical chapter_id ----------
+// Used by the Syllabus page to show "0 questions / Coming Soon" badges.
+export function useApprovedMcqCounts() {
+  return useQuery({
+    queryKey: ["approved-mcq-counts"],
+    queryFn: async (): Promise<Map<string, number>> => {
+      const { data, error } = await supabaseLovable.rpc("get_mcq_chapter_stats");
+      if (error) throw error;
+      const m = new Map<string, number>();
+      (data ?? []).forEach((row: { chapter_id: string; approved_count: number | string }) => {
+        m.set(String(row.chapter_id), Number(row.approved_count) || 0);
+      });
+      return m;
+    },
+    staleTime: 60_000,
+  });
+}
+
+// ---------- User progress keyed by canonical chapter_id string ----------
+export function useUserProgressSet() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ["user-progress-set", user?.id],
+    enabled: !!user,
+    queryFn: async (): Promise<Set<string>> => {
+      const { data, error } = await supabase
+        .from("user_progress")
+        .select("chapter_id,is_completed")
+        .eq("user_id", user!.id);
+      if (error) throw error;
+      const set = new Set<string>();
+      (data ?? []).forEach((p: { chapter_id: string; is_completed: boolean }) => {
+        if (p.is_completed) set.add(String(p.chapter_id));
+      });
+      return set;
+    },
+  });
+
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase
+      .channel(`user-progress-set-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_progress", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["user-progress-set", user.id] })
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user, qc]);
+
+  return query;
+}
+
+// Toggle a canonical (string) chapter_id as done/undone for the current user.
+export function useToggleCanonicalChapterDone() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { chapterId: string; isCompleted: boolean }) => {
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase.from("user_progress").upsert(
+        {
+          user_id: user.id,
+          chapter_id: vars.chapterId,
+          is_completed: vars.isCompleted,
+          completed_at: vars.isCompleted ? new Date().toISOString() : null,
+        },
+        { onConflict: "user_id,chapter_id" }
+      );
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["user-progress-set", user?.id] });
+    },
+  });
 }
 
 // ---------- Predefined routine templates ----------
