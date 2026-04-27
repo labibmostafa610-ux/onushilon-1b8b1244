@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ArrowLeft, Sparkles, ChevronDown } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/personal";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import {

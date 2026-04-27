@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+// Auth + user data (routines, user_progress, exam_results, profiles) -> personal Supabase
+import { supabase } from "@/integrations/supabase/personal";
+// MCQ data (chapters, mcq_questions) -> Lovable Cloud (public read)
+import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
 import { useAuth } from "@/lib/auth";
 
 // ---------- Types ----------
@@ -74,6 +77,9 @@ export function useTodayRoutines() {
 }
 
 // ---------- Syllabus progress ----------
+// Computes per-subject progress by joining chapters (Lovable Cloud) with
+// user_progress (personal Supabase) on the client, since the data lives in
+// two separate databases now.
 export function useSyllabusProgress() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -82,11 +88,33 @@ export function useSyllabusProgress() {
     queryKey: ["syllabus-progress", user?.id],
     enabled: !!user,
     queryFn: async (): Promise<SyllabusRow[]> => {
-      const { data, error } = await supabase.rpc("get_syllabus_progress", {
-        _user_id: user!.id,
+      const [chaptersRes, progressRes] = await Promise.all([
+        supabaseLovable.from("chapters").select("id,subject_id"),
+        supabase.from("user_progress").select("chapter_id,is_completed").eq("user_id", user!.id),
+      ]);
+      if (chaptersRes.error) throw chaptersRes.error;
+      if (progressRes.error) throw progressRes.error;
+
+      const doneSet = new Set<string>(
+        (progressRes.data ?? [])
+          .filter((p: { is_completed: boolean }) => p.is_completed)
+          .map((p: { chapter_id: string }) => p.chapter_id)
+      );
+
+      const bySubject = new Map<string, { total: number; done: number }>();
+      (chaptersRes.data ?? []).forEach((c: { id: string; subject_id: string }) => {
+        const cur = bySubject.get(c.subject_id) ?? { total: 0, done: 0 };
+        cur.total += 1;
+        if (doneSet.has(c.id)) cur.done += 1;
+        bySubject.set(c.subject_id, cur);
       });
-      if (error) throw error;
-      return (data ?? []) as SyllabusRow[];
+
+      return Array.from(bySubject.entries()).map(([subject_id, v]) => ({
+        subject_id,
+        total_chapters: v.total,
+        completed_chapters: v.done,
+        pct: v.total === 0 ? 0 : Math.round((v.done * 100) / v.total),
+      }));
     },
   });
 
@@ -266,7 +294,9 @@ export function useChaptersWithProgress() {
     enabled: !!user,
     queryFn: async (): Promise<ChapterRow[]> => {
       const [chaptersRes, progressRes] = await Promise.all([
-        supabase.from("chapters").select("id,subject_id,chapter_name,sort_order").order("subject_id").order("sort_order"),
+        // chapters live on Lovable Cloud (public read)
+        supabaseLovable.from("chapters").select("id,subject_id,chapter_name,sort_order").order("subject_id").order("sort_order"),
+        // user_progress lives on personal Supabase
         supabase.from("user_progress").select("chapter_id,is_completed").eq("user_id", user!.id),
       ]);
       if (chaptersRes.error) throw chaptersRes.error;

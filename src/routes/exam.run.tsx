@@ -11,7 +11,7 @@ import {
   clearExam,
   buildExamKey,
 } from "@/lib/examSession";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/personal";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/exam/run")({

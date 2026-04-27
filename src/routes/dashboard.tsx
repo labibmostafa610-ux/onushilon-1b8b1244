@@ -57,7 +57,7 @@ function Dashboard() {
     let cancelled = false;
     (async () => {
       if (!user) return;
-      const { supabase } = await import("@/integrations/supabase/client");
+      const { supabase } = await import("@/integrations/supabase/personal");
       const { data } = await supabase
         .from("profiles")
         .select("full_name,name")

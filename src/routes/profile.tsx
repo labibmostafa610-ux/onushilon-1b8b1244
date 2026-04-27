@@ -17,7 +17,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/personal";
 import { useLeaderboard } from "@/hooks/useDashboardData";
 import { useTheme } from "@/lib/theme";
 import { toast } from "sonner";
