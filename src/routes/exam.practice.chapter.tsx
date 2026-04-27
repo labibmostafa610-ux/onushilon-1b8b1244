@@ -146,6 +146,14 @@ function PracticeChapterPage() {
         toast.info("সব প্রশ্ন একবার দেখা হয়ে গেছে — নতুন রাউন্ড শুরু হলো।");
       }
 
+      // Final safety net: guarantee no duplicate IDs survive into the session.
+      const seenInBatch = new Set<string>();
+      questions = questions.filter((q) => {
+        if (!q.id || seenInBatch.has(q.id)) return false;
+        seenInBatch.add(q.id);
+        return true;
+      });
+
       // Persist seen IDs (only items with real string IDs).
       const idsToRemember = questions
         .map((q) => q.id)
