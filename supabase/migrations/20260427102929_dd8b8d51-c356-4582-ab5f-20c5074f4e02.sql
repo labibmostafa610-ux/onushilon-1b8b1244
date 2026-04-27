@@ -1,0 +1,2 @@
+ALTER TABLE public.mcq_questions DROP CONSTRAINT IF EXISTS mcq_questions_created_by_fkey;
+ALTER TABLE public.mcq_extraction_jobs DROP CONSTRAINT IF EXISTS mcq_extraction_jobs_created_by_fkey;
