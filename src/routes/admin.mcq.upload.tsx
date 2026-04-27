@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SUBJECTS } from "@/data/mockTestData";
-import { supabase } from "@/integrations/supabase/client";
+// MCQ-source PDF upload targets the Lovable Cloud storage bucket since the
+// MCQ extraction pipeline runs there. Admin gate is enforced separately by
+// RequireAdmin which validates against the personal Supabase user role.
+import { supabaseLovable as supabase } from "@/integrations/supabase/lovable-cloud";
 import {
   startMcqExtraction,
   getExtractionJob,
