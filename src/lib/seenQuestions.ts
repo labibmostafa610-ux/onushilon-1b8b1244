@@ -74,12 +74,25 @@ export function pickUnseenShuffled<T extends { id: string }>(
 ): T[] {
   if (count <= 0 || pool.length === 0) return [];
   const seenSet = new Set(seenIds);
-  const unseen = pool.filter((q) => !seenSet.has(q.id));
-  // Fisher–Yates on a copy.
-  const arr = unseen.slice();
+
+  // 1) De-duplicate the pool by id — even if the source returns the same row
+  //    twice, the same MCQ must never appear twice in one session.
+  const dedupedById = new Map<string, T>();
+  for (const item of pool) {
+    if (!item || typeof item.id !== "string" || item.id.length === 0) continue;
+    if (seenSet.has(item.id)) continue;
+    if (!dedupedById.has(item.id)) dedupedById.set(item.id, item);
+  }
+  const unique = Array.from(dedupedById.values());
+
+  // 2) Fisher–Yates shuffle on a copy (do not mutate caller's array).
+  const arr = unique.slice();
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  return arr.slice(0, count);
+
+  // 3) Cap at the available pool size — prevents any out-of-bounds slice.
+  const take = Math.min(count, arr.length);
+  return arr.slice(0, take);
 }
