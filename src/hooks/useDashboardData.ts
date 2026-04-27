@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+// Auth + user data (routines, user_progress, exam_results, profiles) -> personal Supabase
+import { supabase } from "@/integrations/supabase/personal";
+// MCQ data (chapters, mcq_questions) -> Lovable Cloud (public read)
+import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
 import { useAuth } from "@/lib/auth";
 
 // ---------- Types ----------
