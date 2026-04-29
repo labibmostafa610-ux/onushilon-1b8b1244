@@ -5,6 +5,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { CheckCircle2, XCircle, MinusCircle, Trophy, RotateCcw, AlertCircle } from "lucide-react";
 import { loadResult } from "@/lib/examSession";
+import { MathText } from "@/components/MathText";
 
 export const Route = createFileRoute("/exam/result")({
   head: () => ({
