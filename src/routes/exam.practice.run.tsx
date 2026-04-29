@@ -208,7 +208,7 @@ function RunPracticePage() {
             <div className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
               <p className="text-[13px] font-semibold text-destructive">✗ ভুল উত্তর</p>
               {q.explanation && (
-                <p className="mt-1 text-[12.5px] text-foreground leading-snug">{q.explanation}</p>
+                <MathText as="p" className="mt-1 text-[12.5px] text-foreground leading-snug">{q.explanation}</MathText>
               )}
             </div>
           )}
