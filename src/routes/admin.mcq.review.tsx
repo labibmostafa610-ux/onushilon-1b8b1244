@@ -5,6 +5,7 @@ import { listMcqs, setMcqStatus, updateMcq, deleteMcq } from "@/server/mcq.funct
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Check, X, Trash2, Pencil, Save, RefreshCw } from "lucide-react";
+import { MathText } from "@/components/MathText";
 
 export const Route = createFileRoute("/admin/mcq/review")({
   component: ReviewPage,
