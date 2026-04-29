@@ -191,7 +191,7 @@ function RunPracticePage() {
                   <span className={"flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold " + badgeCls}>
                     {OPTION_LABELS[oIdx]}
                   </span>
-                  <span className="flex-1 text-[15px] text-foreground leading-snug">{opt}</span>
+                  <MathText className="flex-1 text-[15px] text-foreground leading-snug">{opt}</MathText>
                   {locked && isThisCorrect && <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />}
                   {locked && isThisChosen && !isThisCorrect && <XCircle className="h-5 w-5 shrink-0 text-destructive" />}
                 </button>
