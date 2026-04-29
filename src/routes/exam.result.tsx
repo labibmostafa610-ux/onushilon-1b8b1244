@@ -279,7 +279,7 @@ function QuestionList({
             )}
             <div className="mt-3 rounded-xl border border-brand/20 bg-accent/30 p-3">
               <p className="text-[12px] font-semibold text-brand">ব্যাখ্যা</p>
-              <p className="mt-1 text-[13px] text-foreground leading-snug">{q.explanation}</p>
+              <MathText as="p" className="mt-1 text-[13px] text-foreground leading-snug">{q.explanation}</MathText>
             </div>
           </article>
         );
