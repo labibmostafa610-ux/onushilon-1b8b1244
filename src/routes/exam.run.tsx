@@ -263,9 +263,9 @@ function RunExamPage() {
                         >
                           {OPTION_LABELS[oIdx]}
                         </span>
-                        <span className="flex-1 text-[15px] text-foreground leading-snug">
+                        <MathText className="flex-1 text-[15px] text-foreground leading-snug">
                           {opt}
-                        </span>
+                        </MathText>
                       </button>
                     );
                   })}
