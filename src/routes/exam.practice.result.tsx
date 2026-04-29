@@ -168,7 +168,7 @@ function QuestionList({ indices, kind, result }: {
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold">
                       {OPTION_LABELS[oIdx]}
                     </span>
-                    <span className="flex-1 text-[14px] leading-snug">{opt}</span>
+                    <MathText className="flex-1 text-[14px] leading-snug">{opt}</MathText>
                     {isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />}
                     {isUser && !isCorrect && <XCircle className="h-4 w-4 shrink-0 text-destructive" />}
                   </div>
