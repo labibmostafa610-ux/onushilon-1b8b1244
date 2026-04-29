@@ -177,7 +177,7 @@ function ResourcesPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {categoryConfig.list.map((b) => (
-                <BookCard key={b.id} book={b} onRead={handleRead} onDownload={handleDownload} />
+                <BookCard key={b.id} book={b} />
               ))}
             </div>
           )}
@@ -221,7 +221,7 @@ function ResourcesPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {filteredSsc.map((b) => (
-                <BookCard key={b.id} book={b} onRead={handleRead} onDownload={handleDownload} />
+                <BookCard key={b.id} book={b} />
               ))}
             </div>
           )}
@@ -259,7 +259,7 @@ function ResourcesPage() {
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                 {filteredHsc.map((b) => (
-                  <BookCard key={b.id} book={b} onRead={handleRead} onDownload={handleDownload} />
+                  <BookCard key={b.id} book={b} />
                 ))}
               </div>
             )}
