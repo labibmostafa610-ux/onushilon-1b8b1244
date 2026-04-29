@@ -15,22 +15,6 @@ export const Route = createFileRoute("/resources/medical")({
 });
 
 function MedicalPage() {
-  const handleRead = (pdf_url: string) => {
-    if (pdf_url && pdf_url !== "#") window.open(pdf_url, "_blank", "noopener,noreferrer");
-  };
-  const handleDownload = (pdf_url: string, fullTitle: string) => {
-    if (pdf_url && pdf_url !== "#") {
-      const a = document.createElement("a");
-      a.href = pdf_url;
-      a.download = `${fullTitle}.pdf`;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-  };
-
   return (
     <PageShell title="মেডিকেল প্রশ্ন ব্যাংক">
       <Link
