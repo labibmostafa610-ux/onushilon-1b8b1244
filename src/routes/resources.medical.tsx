@@ -58,15 +58,10 @@ function MedicalPage() {
   );
 }
 
-function BookCard({
-  book: b,
-  onRead,
-  onDownload,
-}: {
-  book: Book;
-  onRead: (url: string) => void;
-  onDownload: (url: string, title: string) => void;
-}) {
+function BookCard({ book: b }: { book: Book }) {
+  const isUsable = !!b.pdf_url && b.pdf_url !== "#";
+  const previewUrl = isUsable ? toDrivePreviewUrl(b.pdf_url) : "#";
+  const downloadUrl = isUsable ? toDriveDownloadUrl(b.pdf_url) : "#";
   return (
     <div className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg dark:shadow-none dark:hover:shadow-[0_8px_24px_-8px_color-mix(in_oklab,var(--brand)_25%,transparent)]">
       <div
@@ -90,19 +85,27 @@ function BookCard({
         <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-black/25" />
       </div>
       <div className="flex items-center gap-1.5 p-2.5">
-        <button
-          onClick={() => onRead(b.pdf_url)}
-          className="flex-1 rounded-lg bg-brand px-2 py-1.5 text-xs font-semibold text-brand-foreground transition-opacity hover:opacity-90"
+        <a
+          href={previewUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={!isUsable}
+          onClick={(e) => { if (!isUsable) e.preventDefault(); }}
+          className={"flex-1 rounded-lg bg-brand px-2 py-1.5 text-center text-xs font-semibold text-brand-foreground transition-opacity hover:opacity-90 " + (!isUsable ? "pointer-events-none opacity-50" : "")}
         >
           পড়ুন
-        </button>
-        <button
-          onClick={() => onDownload(b.pdf_url, b.fullTitle)}
+        </a>
+        <a
+          href={downloadUrl}
+          target="_blank"
+          rel="noopener noreferrer"
           aria-label={`${b.fullTitle} ডাউনলোড করুন`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          aria-disabled={!isUsable}
+          onClick={(e) => { if (!isUsable) e.preventDefault(); }}
+          className={"flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground " + (!isUsable ? "pointer-events-none opacity-50" : "")}
         >
           <Download className="h-3.5 w-3.5" />
-        </button>
+        </a>
       </div>
     </div>
   );
