@@ -243,9 +243,9 @@ function QuestionList({
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-bold text-foreground">
                 {i + 1}
               </span>
-              <p className="text-[15px] font-semibold text-foreground leading-snug">
+              <MathText as="p" className="text-[15px] font-semibold text-foreground leading-snug">
                 {q.question}
-              </p>
+              </MathText>
             </div>
             <div className="mt-3 space-y-1.5">
               {q.options.map((opt, oIdx) => {
