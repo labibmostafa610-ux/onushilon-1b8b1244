@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useState, useMemo } from "react";
 import { books, medicalBooks, engineeringBooks, type Book } from "@/data/booksData";
+import { toDrivePreviewUrl, toDriveDownloadUrl } from "@/lib/driveUrl";
 
 export const Route = createFileRoute("/resources")({
   head: () => ({
