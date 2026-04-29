@@ -4,6 +4,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AlertCircle, CheckCircle2, XCircle, Flag } from "lucide-react";
+import { MathText } from "@/components/MathText";
 import {
   loadPractice,
   savePractice,
