@@ -142,7 +142,7 @@ function RunPracticePage() {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-brand-foreground">
               {idx + 1}
             </span>
-            <p className="text-[16px] font-semibold text-foreground leading-snug">{q.question}</p>
+            <MathText as="p" className="text-[16px] font-semibold text-foreground leading-snug">{q.question}</MathText>
           </div>
           {(q as any).image_url && (
             <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
