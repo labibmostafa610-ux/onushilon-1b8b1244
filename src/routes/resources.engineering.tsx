@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/PageShell";
 import { ArrowLeft, BookOpen, Cog, Download } from "lucide-react";
 import { engineeringBooks, type Book } from "@/data/booksData";
+import { toDrivePreviewUrl, toDriveDownloadUrl } from "@/lib/driveUrl";
 
 export const Route = createFileRoute("/resources/engineering")({
   head: () => ({
