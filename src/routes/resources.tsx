@@ -112,21 +112,6 @@ function ResourcesPage() {
   const filteredSsc = useMemo(() => filterBooks(sscBooks), [q]);
   const filteredHsc = useMemo(() => filterBooks(books), [q]);
 
-  const handleRead = (pdf_url: string) => {
-    if (pdf_url && pdf_url !== "#") window.open(pdf_url, "_blank", "noopener,noreferrer");
-  };
-  const handleDownload = (pdf_url: string, fullTitle: string) => {
-    if (pdf_url && pdf_url !== "#") {
-      const a = document.createElement("a");
-      a.href = pdf_url;
-      a.download = `${fullTitle}.pdf`;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-  };
 
   // Sub-view: render category detail with books grid
   if (activeCategory) {
