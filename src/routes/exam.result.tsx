@@ -5,6 +5,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { CheckCircle2, XCircle, MinusCircle, Trophy, RotateCcw, AlertCircle } from "lucide-react";
 import { loadResult } from "@/lib/examSession";
+import { MathText } from "@/components/MathText";
 
 export const Route = createFileRoute("/exam/result")({
   head: () => ({
@@ -242,9 +243,9 @@ function QuestionList({
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-bold text-foreground">
                 {i + 1}
               </span>
-              <p className="text-[15px] font-semibold text-foreground leading-snug">
+              <MathText as="p" className="text-[15px] font-semibold text-foreground leading-snug">
                 {q.question}
-              </p>
+              </MathText>
             </div>
             <div className="mt-3 space-y-1.5">
               {q.options.map((opt, oIdx) => {
@@ -262,7 +263,7 @@ function QuestionList({
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card text-[11px] font-bold">
                       {OPTION_LABELS[oIdx]}
                     </span>
-                    <span className="flex-1 text-[14px] leading-snug">{opt}</span>
+                    <MathText className="flex-1 text-[14px] leading-snug">{opt}</MathText>
                     {isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />}
                     {isUser && !isCorrect && (
                       <XCircle className="h-4 w-4 shrink-0 text-destructive" />
@@ -278,7 +279,7 @@ function QuestionList({
             )}
             <div className="mt-3 rounded-xl border border-brand/20 bg-accent/30 p-3">
               <p className="text-[12px] font-semibold text-brand">ব্যাখ্যা</p>
-              <p className="mt-1 text-[13px] text-foreground leading-snug">{q.explanation}</p>
+              <MathText as="p" className="mt-1 text-[13px] text-foreground leading-snug">{q.explanation}</MathText>
             </div>
           </article>
         );

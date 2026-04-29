@@ -5,6 +5,7 @@ import { listMcqs, setMcqStatus, updateMcq, deleteMcq } from "@/server/mcq.funct
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Check, X, Trash2, Pencil, Save, RefreshCw } from "lucide-react";
+import { MathText } from "@/components/MathText";
 
 export const Route = createFileRoute("/admin/mcq/review")({
   component: ReviewPage,
@@ -313,7 +314,7 @@ function McqCard({
         </div>
       ) : (
         <div>
-          <p className="text-[14px] font-medium text-foreground">{row.question}</p>
+          <MathText as="p" className="text-[14px] font-medium text-foreground">{row.question}</MathText>
           <ul className="mt-2 space-y-1 text-[13px]">
             {[row.option_a, row.option_b, row.option_c, row.option_d].map((opt, i) => (
               <li
@@ -324,12 +325,12 @@ function McqCard({
                 }
               >
                 <span className="mr-1.5 text-muted-foreground">{labels[i]}.</span>
-                {opt}
+                <MathText>{opt}</MathText>
               </li>
             ))}
           </ul>
           {row.explanation && (
-            <p className="mt-2 rounded-md bg-muted p-2 text-[12px] text-muted-foreground">{row.explanation}</p>
+            <MathText as="p" className="mt-2 block rounded-md bg-muted p-2 text-[12px] text-muted-foreground">{row.explanation}</MathText>
           )}
         </div>
       )}

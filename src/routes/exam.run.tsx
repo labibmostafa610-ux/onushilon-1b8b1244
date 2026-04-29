@@ -4,6 +4,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Clock, Send, AlertCircle } from "lucide-react";
+import { MathText } from "@/components/MathText";
 import {
   loadExam,
   saveExam,
@@ -209,9 +210,9 @@ function RunExamPage() {
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-brand-foreground">
                     {qIdx + 1}
                   </span>
-                  <p className="text-[16px] font-semibold text-foreground leading-snug">
+                  <MathText as="p" className="text-[16px] font-semibold text-foreground leading-snug">
                     {q.question}
-                  </p>
+                  </MathText>
                 </div>
                 {(q as any).image_url && (
                   <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
@@ -262,9 +263,9 @@ function RunExamPage() {
                         >
                           {OPTION_LABELS[oIdx]}
                         </span>
-                        <span className="flex-1 text-[15px] text-foreground leading-snug">
+                        <MathText className="flex-1 text-[15px] text-foreground leading-snug">
                           {opt}
-                        </span>
+                        </MathText>
                       </button>
                     );
                   })}

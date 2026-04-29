@@ -4,6 +4,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AlertCircle, CheckCircle2, XCircle, Flag } from "lucide-react";
+import { MathText } from "@/components/MathText";
 import {
   loadPractice,
   savePractice,
@@ -141,7 +142,7 @@ function RunPracticePage() {
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-brand-foreground">
               {idx + 1}
             </span>
-            <p className="text-[16px] font-semibold text-foreground leading-snug">{q.question}</p>
+            <MathText as="p" className="text-[16px] font-semibold text-foreground leading-snug">{q.question}</MathText>
           </div>
           {(q as any).image_url && (
             <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
@@ -190,7 +191,7 @@ function RunPracticePage() {
                   <span className={"flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold " + badgeCls}>
                     {OPTION_LABELS[oIdx]}
                   </span>
-                  <span className="flex-1 text-[15px] text-foreground leading-snug">{opt}</span>
+                  <MathText className="flex-1 text-[15px] text-foreground leading-snug">{opt}</MathText>
                   {locked && isThisCorrect && <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />}
                   {locked && isThisChosen && !isThisCorrect && <XCircle className="h-5 w-5 shrink-0 text-destructive" />}
                 </button>
@@ -207,7 +208,7 @@ function RunPracticePage() {
             <div className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
               <p className="text-[13px] font-semibold text-destructive">✗ ভুল উত্তর</p>
               {q.explanation && (
-                <p className="mt-1 text-[12.5px] text-foreground leading-snug">{q.explanation}</p>
+                <MathText as="p" className="mt-1 text-[12.5px] text-foreground leading-snug">{q.explanation}</MathText>
               )}
             </div>
           )}
