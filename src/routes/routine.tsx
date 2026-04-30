@@ -407,14 +407,20 @@ function TaskRow({ task, syllabusId }: { task: RevisionTask; syllabusId: string 
         </p>
         <p className="truncate text-[12px] text-muted-foreground">
           <MathText>{ch?.name.split("—")[1]?.trim() ?? "অধ্যায়"}</MathText>
+          {task.portionTotal > 1 && (
+            <span className="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">
+              Daily Lesson: {Math.round((100 * task.portionIndex) / task.portionTotal)}% (part {task.portionIndex}/{task.portionTotal})
+            </span>
+          )}
         </p>
       </div>
 
       <div className="shrink-0 text-right">
-        <p className="text-[12px] font-bold text-foreground">{task.startTime}</p>
-        <p className="text-[10px] text-muted-foreground">
-          {task.slot === "day" ? "দিন" : "রাত"} · {task.durationMin} মি
+        <p className="text-[12px] font-bold text-foreground">
+          {task.startTime}
+          {task.endTime && <span className="text-muted-foreground"> – {task.endTime}</span>}
         </p>
+        <p className="text-[10px] text-muted-foreground">{task.durationMin} মি</p>
       </div>
     </li>
   );
