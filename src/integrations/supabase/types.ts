@@ -296,6 +296,39 @@ export type Database = {
         }
         Relationships: []
       }
+      revision_syllabus: {
+        Row: {
+          chapters: Json
+          client_id: string
+          created_at: string
+          id: string
+          name: string
+          routine: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          chapters?: Json
+          client_id: string
+          created_at?: string
+          id?: string
+          name: string
+          routine?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          chapters?: Json
+          client_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          routine?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       routines: {
         Row: {
           created_at: string
