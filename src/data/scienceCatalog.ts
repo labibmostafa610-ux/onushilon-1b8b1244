@@ -94,9 +94,10 @@ const hmath_p1: SciencePaper = {
     { id: "hmath_p1_c4", index: 4, name: "বৃত্ত" },
     { id: "hmath_p1_c5", index: 5, name: "বিন্যাস ও সমাবেশ" },
     { id: "hmath_p1_c6", index: 6, name: "ত্রিকোণমিতিক অনুপাত" },
-    { id: "hmath_p1_c7", index: 7, name: "ফাংশন ও ফাংশনের লেখচিত্র" },
-    { id: "hmath_p1_c8", index: 8, name: "অন্তরীকরণ" },
-    { id: "hmath_p1_c9", index: 9, name: "যোগজীকরণ" },
+    { id: "hmath_p1_c7", index: 7, name: "সংযুক্ত ও যৌগিক কোণের ত্রিকোণমিতিক অনুপাত" },
+    { id: "hmath_p1_c8", index: 8, name: "ফাংশন ও ফাংশনের লেখচিত্র" },
+    { id: "hmath_p1_c9", index: 9, name: "অন্তরীকরণ" },
+    { id: "hmath_p1_c10", index: 10, name: "যোগজীকরণ" },
   ],
 };
 
