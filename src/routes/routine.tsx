@@ -11,7 +11,9 @@ import {
   setTaskDone,
   todayTasks,
   progressPct,
+  daysRemaining,
   type RevisionTask,
+  type TimeSlot,
 } from "@/lib/revisionSyllabus";
 import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
 import {
@@ -28,14 +30,14 @@ import {
   ChevronLeft,
   Sparkles,
   Calendar as CalendarIcon,
-  Sun,
-  Moon,
   Trash2,
   Plus,
   Loader2,
   Wand2,
   CheckCircle2,
   Circle,
+  Clock,
+  Timer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
