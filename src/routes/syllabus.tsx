@@ -107,7 +107,7 @@ function SyllabusCard({ syllabus }: { syllabus: RevisionSyllabus }) {
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-[17px] font-bold text-foreground">
-            <MathText text={syllabus.name} />
+            <MathText>{syllabus.name}</MathText>
           </h3>
           <p className="text-[12px] text-muted-foreground">
             {doneCount}/{syllabus.chapters.length} অধ্যায় সম্পন্ন
@@ -211,7 +211,7 @@ function ChapterChecklist({ syllabus }: { syllabus: RevisionSyllabus }) {
                           {c.index}.
                         </span>
                         <span className={"flex-1 " + (c.completed ? "line-through" : "")}>
-                          <MathText text={c.name.split("—")[1]?.trim() ?? c.name} />
+                          <MathText>{c.name.split("—")[1]?.trim() ?? c.name}</MathText>
                         </span>
                       </li>
                     ))}
@@ -352,7 +352,7 @@ function CreateSyllabusButton() {
                                 <span className="mr-1 text-[11px] font-semibold opacity-70">
                                   {c.index}.
                                 </span>
-                                <MathText text={c.name} />
+                                <MathText>{c.name}</MathText>
                               </label>
                             </li>
                           ))}
