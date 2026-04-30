@@ -236,6 +236,11 @@ function ChapterChecklist({ syllabus }: { syllabus: RevisionSyllabus }) {
 function CreateSyllabusButton() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [examDate, setExamDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().slice(0, 10);
+  });
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   function toggle(chapterId: string) {
@@ -267,7 +272,7 @@ function CreateSyllabusButton() {
       toast.error("কমপক্ষে একটি অধ্যায় বেছে নাও");
       return;
     }
-    createSyllabus(trimmed, Array.from(selected));
+    createSyllabus(trimmed, Array.from(selected), { examDate });
     toast.success("Syllabus তৈরি হয়েছে");
     setName("");
     setSelected(new Set());
@@ -302,6 +307,18 @@ function CreateSyllabusButton() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="যেমন: Engineering Model Test 1"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[12px] font-semibold text-muted-foreground">
+              🗓 পরীক্ষার তারিখ
+            </label>
+            <input
+              type="date"
+              value={examDate}
+              onChange={(e) => setExamDate(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
