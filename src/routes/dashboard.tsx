@@ -1,15 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useIsAdmin } from "@/components/RequireAdmin";
-import { Trophy, Calendar, BookCheck, Sparkles, Flame, ChevronRight, History as HistoryIcon, Shield } from "lucide-react";
+import { Trophy, Calendar, BookCheck, Sparkles, Flame, ChevronRight, History as HistoryIcon, Shield, Clock, CheckCircle2, Circle } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
   useLeaderboard,
 } from "@/hooks/useDashboardData";
 import { useAuth } from "@/lib/auth";
+import { useRevisionSyllabus } from "@/hooks/useRevisionSyllabus";
+import { allTodayTasks, setTaskDone } from "@/lib/revisionSyllabus";
+import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
+import { MathText } from "@/components/MathText";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
