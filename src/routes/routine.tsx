@@ -115,24 +115,75 @@ function RoutinePage() {
 }
 
 // ============= REVISION MODE =============
+function defaultSlots(): TimeSlot[] {
+  return [
+    { id: "s_morning", startTime: "08:00", endTime: "10:00" },
+    { id: "s_evening", startTime: "19:00", endTime: "21:00" },
+  ];
+}
+
 function RevisionMode() {
   const { items } = useRevisionSyllabus();
   const [selectedId, setSelectedId] = useState<string>("");
-  const [dayHours, setDayHours] = useState(3);
-  const [nightHours, setNightHours] = useState(2);
+  const [examDate, setExamDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().slice(0, 10);
+  });
+  const [slots, setSlots] = useState<TimeSlot[]>(defaultSlots);
 
   const selected = useMemo(() => items.find((s) => s.id === selectedId), [items, selectedId]);
+
+  // Sync exam date / slots from existing routine when switching syllabus.
+  function pickSyllabus(id: string) {
+    setSelectedId(id);
+    const s = items.find((x) => x.id === id);
+    if (s?.examDate) setExamDate(s.examDate);
+    if (s?.routine?.timeSlots?.length) setSlots(s.routine.timeSlots);
+  }
+
+  const daysLeft = useMemo(() => {
+    if (!examDate) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exam = new Date(examDate + "T00:00:00");
+    return Math.max(0, Math.ceil((exam.getTime() - today.getTime()) / 86400000));
+  }, [examDate]);
+
+  const pacing = useMemo(() => {
+    if (!selected || !daysLeft || daysLeft < 1) return null;
+    const pending = selected.chapters.filter((c) => !c.completed).length;
+    if (pending === 0) return null;
+    return Math.ceil(pending / daysLeft);
+  }, [selected, daysLeft]);
+
+  function addSlot() {
+    setSlots((s) => [
+      ...s,
+      { id: "s_" + Math.random().toString(36).slice(2, 8), startTime: "15:00", endTime: "17:00" },
+    ]);
+  }
+  function updateSlot(id: string, patch: Partial<TimeSlot>) {
+    setSlots((s) => s.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  }
+  function removeSlot(id: string) {
+    setSlots((s) => s.filter((x) => x.id !== id));
+  }
 
   function handleGenerate() {
     if (!selected) {
       toast.error("একটি syllabus বেছে নাও");
       return;
     }
-    if (dayHours + nightHours <= 0) {
-      toast.error("কমপক্ষে কিছু study hours দিতে হবে");
+    if (!examDate) {
+      toast.error("পরীক্ষার তারিখ দাও");
       return;
     }
-    generateRoutine(selected.id, { dayHours, nightHours });
+    if (slots.length === 0) {
+      toast.error("কমপক্ষে একটি time slot যোগ করো");
+      return;
+    }
+    generateRoutine(selected.id, { examDate, timeSlots: slots });
     toast.success("Daily lesson plan তৈরি হয়েছে");
   }
 
@@ -166,7 +217,7 @@ function RevisionMode() {
         </label>
         <select
           value={selectedId}
-          onChange={(e) => setSelectedId(e.target.value)}
+          onChange={(e) => pickSyllabus(e.target.value)}
           className="mb-3 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
         >
           <option value="">— বেছে নাও —</option>
@@ -177,35 +228,69 @@ function RevisionMode() {
           ))}
         </select>
 
-        <div className="mb-3 grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="mb-1 flex items-center gap-1 text-[12px] font-semibold text-muted-foreground">
-              <Sun className="h-3.5 w-3.5" /> Daytime (ঘন্টা)
+        <label className="mb-1 block text-[12px] font-semibold text-muted-foreground">
+          🗓 পরীক্ষা পর্যন্ত কত দিন বাকি? (পরীক্ষার তারিখ)
+        </label>
+        <input
+          type="date"
+          value={examDate}
+          onChange={(e) => setExamDate(e.target.value)}
+          className="mb-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+        />
+        {daysLeft !== null && (
+          <p className="mb-3 text-[12px] font-semibold text-success">
+            ⏳ বাকি আছে <span className="text-base">{daysLeft}</span> দিন
+            {pacing && (
+              <span className="ml-2 text-foreground">
+                · প্রতিদিন ~<b>{pacing}</b>টি অধ্যায় শেষ করতে হবে
+              </span>
+            )}
+          </p>
+        )}
+
+        <div className="mb-3">
+          <div className="mb-1 flex items-center justify-between">
+            <span className="flex items-center gap-1 text-[12px] font-semibold text-muted-foreground">
+              <Clock className="h-3.5 w-3.5" /> Specific Study Slots
             </span>
-            <input
-              type="number"
-              min={0}
-              max={12}
-              step={0.5}
-              value={dayHours}
-              onChange={(e) => setDayHours(Number(e.target.value))}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 flex items-center gap-1 text-[12px] font-semibold text-muted-foreground">
-              <Moon className="h-3.5 w-3.5" /> Nighttime (ঘন্টা)
-            </span>
-            <input
-              type="number"
-              min={0}
-              max={12}
-              step={0.5}
-              value={nightHours}
-              onChange={(e) => setNightHours(Number(e.target.value))}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-          </label>
+            <Button size="sm" variant="ghost" onClick={addSlot} className="h-7 px-2 text-[12px]">
+              <Plus className="mr-1 h-3 w-3" /> Slot যোগ করো
+            </Button>
+          </div>
+          <ul className="space-y-2">
+            {slots.map((sl) => (
+              <li
+                key={sl.id}
+                className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5"
+              >
+                <input
+                  type="time"
+                  value={sl.startTime}
+                  onChange={(e) => updateSlot(sl.id, { startTime: e.target.value })}
+                  className="flex-1 rounded border border-input bg-background px-2 py-1 text-sm"
+                />
+                <span className="text-muted-foreground">→</span>
+                <input
+                  type="time"
+                  value={sl.endTime}
+                  onChange={(e) => updateSlot(sl.id, { endTime: e.target.value })}
+                  className="flex-1 rounded border border-input bg-background px-2 py-1 text-sm"
+                />
+                <button
+                  onClick={() => removeSlot(sl.id)}
+                  className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  aria-label="মুছো"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+            {slots.length === 0 && (
+              <li className="rounded-md border border-dashed border-border p-3 text-center text-[12px] text-muted-foreground">
+                কোনো slot নেই — উপরে "Slot যোগ করো" চাপো।
+              </li>
+            )}
+          </ul>
         </div>
 
         <Button
@@ -216,7 +301,7 @@ function RevisionMode() {
           <Wand2 className="mr-1 h-4 w-4" /> Plan Generate করো
         </Button>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          💡 Science বিষয়ে স্বয়ংক্রিয়ভাবে ১.৫× বেশি সময় বরাদ্দ হবে।
+          💡 সকালের slot-এ Science বিষয় priority পাবে। অধ্যায় বড় হলে নিজে থেকেই ৫০%/৩৩% portion-এ ভাগ হবে।
         </p>
       </section>
 
@@ -230,6 +315,12 @@ function RevisionMode() {
             <span className="text-[12px] font-bold text-success">{progressPct(selected)}%</span>
           </div>
           <Progress value={progressPct(selected)} className="h-2" />
+          {daysRemaining(selected) !== null && (
+            <p className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-foreground">
+              <Timer className="h-3.5 w-3.5 text-warning" />
+              পরীক্ষায় বাকি: {daysRemaining(selected)} দিন
+            </p>
+          )}
         </section>
       )}
 
