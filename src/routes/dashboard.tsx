@@ -319,3 +319,89 @@ function SectionHeader({
     </h2>
   );
 }
+
+function TodayScheduleCard() {
+  // useRevisionSyllabus drives reactivity (so completing a task re-renders).
+  const { items } = useRevisionSyllabus();
+  const tasks = useMemo(() => allTodayTasks(), [items]);
+
+  if (tasks.length === 0) return null;
+  const doneCount = tasks.filter((x) => x.task.done).length;
+
+  return (
+    <section
+      className="mb-5 rounded-2xl border-2 bg-card p-4"
+      style={{ borderColor: "color-mix(in oklab, var(--success) 45%, transparent)" }}
+    >
+      <div className="mb-3 flex items-center justify-between">
+        <SectionHeader
+          icon={<Clock className="h-4 w-4" />}
+          title="আজকের Schedule"
+          tone="var(--success)"
+        />
+        <span className="rounded-full bg-success/15 px-2 py-1 text-[12px] font-bold text-success">
+          {doneCount}/{tasks.length}
+        </span>
+      </div>
+      <ul className="space-y-2">
+        {tasks.map(({ syllabus, task }) => {
+          const subj = SCIENCE_SUBJECTS.find((s) => s.id === task.subjectId);
+          const ch = syllabus.chapters.find((c) => c.chapterId === task.chapterId);
+          return (
+            <li
+              key={task.id}
+              className={
+                "flex items-center gap-3 rounded-xl border p-3 " +
+                (task.done
+                  ? "border-success/40 bg-success/10"
+                  : "border-border bg-background/50")
+              }
+            >
+              <button
+                onClick={() => setTaskDone(syllabus.id, task.id, !task.done)}
+                className="shrink-0"
+                aria-label={task.done ? "Undone" : "Done করো"}
+              >
+                {task.done ? (
+                  <CheckCircle2 className="h-5 w-5 text-success" />
+                ) : (
+                  <Circle className="h-5 w-5 text-muted-foreground" />
+                )}
+              </button>
+              <div className="min-w-0 flex-1">
+                <p
+                  className={
+                    "text-[14px] font-semibold " +
+                    (task.done ? "text-success line-through" : "text-foreground")
+                  }
+                >
+                  <span aria-hidden className="mr-1">
+                    {subj?.emoji}
+                  </span>
+                  {subj?.name}
+                  {task.portionTotal > 1 && (
+                    <span className="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">
+                      Daily Lesson: {Math.round((100 * task.portionIndex) / task.portionTotal)}%
+                    </span>
+                  )}
+                </p>
+                <p className="truncate text-[12px] text-muted-foreground">
+                  <MathText>{ch?.name.split("—")[1]?.trim() ?? "অধ্যায়"}</MathText>
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[12px] font-bold text-foreground">
+                  {task.startTime}
+                  {task.endTime && (
+                    <span className="text-muted-foreground"> – {task.endTime}</span>
+                  )}
+                </p>
+                <p className="text-[10px] text-muted-foreground">{task.durationMin} মি</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
