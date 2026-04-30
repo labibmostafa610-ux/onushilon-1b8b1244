@@ -1,0 +1,235 @@
+// Hardcoded NCTB Science chapter catalog used by the Revision Syllabus builder.
+// Strictly Science group: Physics, Chemistry, Higher Math, Biology, ICT.
+// Each chapter has an `index` (NCTB sequence) used as primary sort key.
+
+export type ScienceSubjectId = "physics" | "chemistry" | "higher_math" | "biology" | "ict";
+
+export type ScienceChapter = {
+  id: string;            // unique key used in localStorage / DB rows
+  index: number;         // NCTB chapter index
+  name: string;          // bengali display name
+};
+
+export type SciencePaper = {
+  id: string;            // e.g. "physics_p1"
+  name: string;          // e.g. "১ম পত্র"
+  chapters: ScienceChapter[];
+};
+
+export type ScienceSubject = {
+  id: ScienceSubjectId;
+  name: string;
+  emoji: string;
+  color: string;         // CSS color (var-friendly)
+  papers: SciencePaper[];
+};
+
+const physics_p1: SciencePaper = {
+  id: "physics_p1",
+  name: "১ম পত্র",
+  chapters: [
+    { id: "phy_p1_c1", index: 1, name: "ভৌত জগৎ ও পরিমাপ" },
+    { id: "phy_p1_c2", index: 2, name: "ভেক্টর" },
+    { id: "phy_p1_c3", index: 3, name: "গতিবিদ্যা" },
+    { id: "phy_p1_c4", index: 4, name: "নিউটনিয়ান বলবিদ্যা" },
+    { id: "phy_p1_c5", index: 5, name: "কাজ, শক্তি ও ক্ষমতা" },
+    { id: "phy_p1_c6", index: 6, name: "মহাকর্ষ ও অভিকর্ষ" },
+    { id: "phy_p1_c7", index: 7, name: "পদার্থের গাঠনিক ধর্ম" },
+    { id: "phy_p1_c8", index: 8, name: "পর্যাবৃত্তিক গতি" },
+    { id: "phy_p1_c9", index: 9, name: "তরঙ্গ" },
+    { id: "phy_p1_c10", index: 10, name: "আদর্শ গ্যাস ও গ্যাসের গতিতত্ত্ব" },
+  ],
+};
+
+const physics_p2: SciencePaper = {
+  id: "physics_p2",
+  name: "২য় পত্র",
+  chapters: [
+    { id: "phy_p2_c1", index: 1, name: "তাপগতিবিদ্যা" },
+    { id: "phy_p2_c2", index: 2, name: "স্থির তড়িৎ" },
+    { id: "phy_p2_c3", index: 3, name: "চল তড়িৎ" },
+    { id: "phy_p2_c4", index: 4, name: "তড়িৎ প্রবাহের চুম্বক ক্রিয়া ও চুম্বকত্ব" },
+    { id: "phy_p2_c5", index: 5, name: "তড়িৎ চুম্বকীয় আবেশ ও পরিবর্তী প্রবাহ" },
+    { id: "phy_p2_c6", index: 6, name: "জ্যামিতিক আলোকবিজ্ঞান" },
+    { id: "phy_p2_c7", index: 7, name: "ভৌত আলোকবিজ্ঞান" },
+    { id: "phy_p2_c8", index: 8, name: "আধুনিক পদার্থবিজ্ঞানের সূচনা" },
+    { id: "phy_p2_c9", index: 9, name: "পরমাণুর মডেল ও নিউক্লিয়ার পদার্থবিজ্ঞান" },
+    { id: "phy_p2_c10", index: 10, name: "সেমিকন্ডাক্টর ও ইলেকট্রনিক্স" },
+    { id: "phy_p2_c11", index: 11, name: "জ্যোতির্বিজ্ঞান" },
+  ],
+};
+
+const chemistry_p1: SciencePaper = {
+  id: "chem_p1",
+  name: "১ম পত্র",
+  chapters: [
+    { id: "chem_p1_c1", index: 1, name: "ল্যাবরেটরির নিরাপদ ব্যবহার" },
+    { id: "chem_p1_c2", index: 2, name: "গুণগত রসায়ন" },
+    { id: "chem_p1_c3", index: 3, name: "মৌলের পর্যায়বৃত্ত ধর্ম ও রাসায়নিক বন্ধন" },
+    { id: "chem_p1_c4", index: 4, name: "রাসায়নিক পরিবর্তন" },
+    { id: "chem_p1_c5", index: 5, name: "কর্মমুখী রসায়ন" },
+  ],
+};
+
+const chemistry_p2: SciencePaper = {
+  id: "chem_p2",
+  name: "২য় পত্র",
+  chapters: [
+    { id: "chem_p2_c1", index: 1, name: "পরিবেশ রসায়ন" },
+    { id: "chem_p2_c2", index: 2, name: "জৈব রসায়ন" },
+    { id: "chem_p2_c3", index: 3, name: "পরিমাণগত রসায়ন" },
+    { id: "chem_p2_c4", index: 4, name: "তড়িৎ রসায়ন" },
+    { id: "chem_p2_c5", index: 5, name: "অর্থনৈতিক রসায়ন" },
+  ],
+};
+
+// Higher Math — strict NCTB Paper 1 sequence requested earlier.
+const hmath_p1: SciencePaper = {
+  id: "hmath_p1",
+  name: "১ম পত্র",
+  chapters: [
+    { id: "hmath_p1_c1", index: 1, name: "ম্যাট্রিক্স ও নির্ণায়ক" },
+    { id: "hmath_p1_c2", index: 2, name: "ভেক্টর" },
+    { id: "hmath_p1_c3", index: 3, name: "সরলরেখা" },
+    { id: "hmath_p1_c4", index: 4, name: "বৃত্ত" },
+    { id: "hmath_p1_c5", index: 5, name: "বিন্যাস ও সমাবেশ" },
+    { id: "hmath_p1_c6", index: 6, name: "ত্রিকোণমিতিক অনুপাত" },
+    { id: "hmath_p1_c7", index: 7, name: "ফাংশন ও ফাংশনের লেখচিত্র" },
+    { id: "hmath_p1_c8", index: 8, name: "অন্তরীকরণ" },
+    { id: "hmath_p1_c9", index: 9, name: "যোগজীকরণ" },
+  ],
+};
+
+const hmath_p2: SciencePaper = {
+  id: "hmath_p2",
+  name: "২য় পত্র",
+  chapters: [
+    { id: "hmath_p2_c1", index: 1, name: "বাস্তব সংখ্যা ও অসমতা" },
+    { id: "hmath_p2_c2", index: 2, name: "যোগাশ্রয়ী প্রোগ্রাম" },
+    { id: "hmath_p2_c3", index: 3, name: "জটিল সংখ্যা" },
+    { id: "hmath_p2_c4", index: 4, name: "বহুপদী ও বহুপদী সমীকরণ" },
+    { id: "hmath_p2_c5", index: 5, name: "দ্বিপদী বিস্তৃতি" },
+    { id: "hmath_p2_c6", index: 6, name: "কণিক" },
+    { id: "hmath_p2_c7", index: 7, name: "বিপরীত ত্রিকোণমিতিক ফাংশন ও ত্রিকোণমিতিক সমীকরণ" },
+    { id: "hmath_p2_c8", index: 8, name: "স্থিতিবিদ্যা" },
+    { id: "hmath_p2_c9", index: 9, name: "সমতলে বস্তুকণার গতি" },
+    { id: "hmath_p2_c10", index: 10, name: "বিস্তার পরিমাপ ও সম্ভাবনা" },
+  ],
+};
+
+const biology_p1: SciencePaper = {
+  id: "bio_p1",
+  name: "১ম পত্র",
+  chapters: [
+    { id: "bio_p1_c1", index: 1, name: "কোষ ও এর গঠন" },
+    { id: "bio_p1_c2", index: 2, name: "কোষ বিভাজন" },
+    { id: "bio_p1_c3", index: 3, name: "কোষ রসায়ন" },
+    { id: "bio_p1_c4", index: 4, name: "অণুজীব" },
+    { id: "bio_p1_c5", index: 5, name: "শৈবাল ও ছত্রাক" },
+    { id: "bio_p1_c6", index: 6, name: "ব্রায়োফাইটা ও টেরিডোফাইটা" },
+    { id: "bio_p1_c7", index: 7, name: "নগ্নবীজী ও আবৃতবীজী উদ্ভিদ" },
+    { id: "bio_p1_c8", index: 8, name: "টিস্যু ও টিস্যুতন্ত্র" },
+    { id: "bio_p1_c9", index: 9, name: "উদ্ভিদ শারীরতত্ত্ব" },
+    { id: "bio_p1_c10", index: 10, name: "উদ্ভিদ প্রজনন" },
+    { id: "bio_p1_c11", index: 11, name: "জীবপ্রযুক্তি" },
+    { id: "bio_p1_c12", index: 12, name: "জীবের পরিবেশ, বিস্তার ও সংরক্ষণ" },
+  ],
+};
+
+const biology_p2: SciencePaper = {
+  id: "bio_p2",
+  name: "২য় পত্র",
+  chapters: [
+    { id: "bio_p2_c1", index: 1, name: "প্রাণীর বিভিন্নতা ও শ্রেণিবিন্যাস" },
+    { id: "bio_p2_c2", index: 2, name: "প্রাণীর পরিচিতি (হাইড্রা/ঘাসফড়িং/রুই)" },
+    { id: "bio_p2_c3", index: 3, name: "মানব শারীরতত্ত্ব: পরিপাক ও শোষণ" },
+    { id: "bio_p2_c4", index: 4, name: "মানব শারীরতত্ত্ব: রক্ত ও সংবহন" },
+    { id: "bio_p2_c5", index: 5, name: "মানব শারীরতত্ত্ব: শ্বসন ও শ্বাসক্রিয়া" },
+    { id: "bio_p2_c6", index: 6, name: "মানব শারীরতত্ত্ব: বর্জ্য ও নিষ্কাশন" },
+    { id: "bio_p2_c7", index: 7, name: "মানব শারীরতত্ত্ব: চলন ও অঙ্গচালনা" },
+    { id: "bio_p2_c8", index: 8, name: "মানব শারীরতত্ত্ব: সমন্বয় ও নিয়ন্ত্রণ" },
+    { id: "bio_p2_c9", index: 9, name: "মানব জীবনের ধারাবাহিকতা" },
+    { id: "bio_p2_c10", index: 10, name: "মানব দেহের প্রতিরক্ষা" },
+    { id: "bio_p2_c11", index: 11, name: "জিনতত্ত্ব ও বিবর্তন" },
+    { id: "bio_p2_c12", index: 12, name: "প্রাণীর আচরণ" },
+  ],
+};
+
+const ict_only: SciencePaper = {
+  id: "ict_main",
+  name: "মূল পাঠ্যসূচি",
+  chapters: [
+    { id: "ict_c1", index: 1, name: "তথ্য ও যোগাযোগ প্রযুক্তি: বিশ্ব ও বাংলাদেশ" },
+    { id: "ict_c2", index: 2, name: "কমিউনিকেশন সিস্টেম ও নেটওয়ার্কিং" },
+    { id: "ict_c3", index: 3, name: "সংখ্যা পদ্ধতি ও ডিজিটাল ডিভাইস" },
+    { id: "ict_c4", index: 4, name: "ওয়েব ডিজাইন পরিচিতি ও HTML" },
+    { id: "ict_c5", index: 5, name: "প্রোগ্রামিং ভাষা" },
+    { id: "ict_c6", index: 6, name: "ডেটাবেজ ম্যানেজমেন্ট সিস্টেম" },
+  ],
+};
+
+export const SCIENCE_SUBJECTS: ScienceSubject[] = [
+  {
+    id: "physics",
+    name: "পদার্থবিজ্ঞান",
+    emoji: "⚛️",
+    color: "var(--chart-1)",
+    papers: [physics_p1, physics_p2],
+  },
+  {
+    id: "chemistry",
+    name: "রসায়ন",
+    emoji: "🧪",
+    color: "var(--chart-2)",
+    papers: [chemistry_p1, chemistry_p2],
+  },
+  {
+    id: "higher_math",
+    name: "উচ্চতর গণিত",
+    emoji: "📐",
+    color: "var(--chart-3)",
+    papers: [hmath_p1, hmath_p2],
+  },
+  {
+    id: "biology",
+    name: "জীববিজ্ঞান",
+    emoji: "🧬",
+    color: "var(--chart-4)",
+    papers: [biology_p1, biology_p2],
+  },
+  {
+    id: "ict",
+    name: "তথ্য ও যোগাযোগ প্রযুক্তি",
+    emoji: "💻",
+    color: "var(--chart-5)",
+    papers: [ict_only],
+  },
+];
+
+// Subjects considered "Science" for the 1.5x time bias in routine generation.
+// (All five are science here, so bias only matters if user later adds non-science.)
+export const SCIENCE_SUBJECT_IDS: ScienceSubjectId[] = [
+  "physics",
+  "chemistry",
+  "higher_math",
+  "biology",
+  "ict",
+];
+
+export function getSubjectById(id: string): ScienceSubject | undefined {
+  return SCIENCE_SUBJECTS.find((s) => s.id === id);
+}
+
+export function getChapterMeta(chapterId: string): {
+  subject: ScienceSubject;
+  paper: SciencePaper;
+  chapter: ScienceChapter;
+} | undefined {
+  for (const subject of SCIENCE_SUBJECTS) {
+    for (const paper of subject.papers) {
+      const ch = paper.chapters.find((c) => c.id === chapterId);
+      if (ch) return { subject, paper, chapter: ch };
+    }
+  }
+  return undefined;
+}
