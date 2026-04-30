@@ -134,7 +134,10 @@ function Dashboard() {
         </p>
       </div>
 
-      {/* Grid: Routine (left) + Syllabus (right) */}
+      {/* Today's Revision Schedule */}
+      <TodayScheduleCard />
+
+
       <div className="mb-5 grid grid-cols-2 gap-4">
         {/* Routine — left middle */}
         <Link
