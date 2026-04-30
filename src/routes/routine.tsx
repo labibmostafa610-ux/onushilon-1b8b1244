@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+
 import { Progress } from "@/components/ui/progress";
 import { useRevisionSyllabus } from "@/hooks/useRevisionSyllabus";
 import {
