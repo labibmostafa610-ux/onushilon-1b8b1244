@@ -26,10 +26,11 @@ import {
   deleteSyllabus,
   progressPct,
   setChapterCompleted,
+  daysRemaining,
   type RevisionSyllabus,
 } from "@/lib/revisionSyllabus";
 import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
-import { ChevronLeft, Plus, Trash2, Sparkles, CheckCircle2, Circle, BookOpen } from "lucide-react";
+import { ChevronLeft, Plus, Trash2, Sparkles, CheckCircle2, Circle, BookOpen, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
 
@@ -112,6 +113,11 @@ function SyllabusCard({ syllabus }: { syllabus: RevisionSyllabus }) {
           <p className="text-[12px] text-muted-foreground">
             {doneCount}/{syllabus.chapters.length} অধ্যায় সম্পন্ন
           </p>
+          {daysRemaining(syllabus) !== null && (
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-bold text-warning">
+              <Timer className="h-3 w-3" /> বাকি {daysRemaining(syllabus)} দিন
+            </p>
+          )}
         </div>
         <button
           onClick={() => {
