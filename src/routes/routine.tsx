@@ -38,6 +38,8 @@ import {
   Circle,
   Clock,
   Timer,
+  BookOpen,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
@@ -49,6 +51,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 
 export const Route = createFileRoute("/routine")({
   head: () => ({
