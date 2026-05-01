@@ -4,12 +4,10 @@ import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 
-import { Progress } from "@/components/ui/progress";
 import { useRevisionSyllabus } from "@/hooks/useRevisionSyllabus";
 import {
   generateRoutine,
   setTaskDone,
-  todayTasks,
   progressPct,
   daysRemaining,
   type RevisionTask,
@@ -34,10 +32,9 @@ import {
   Plus,
   Loader2,
   Wand2,
-  CheckCircle2,
-  Circle,
   Clock,
-  Timer,
+  BookOpen,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
@@ -49,6 +46,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 
 export const Route = createFileRoute("/routine")({
   head: () => ({
@@ -305,134 +311,94 @@ function RevisionMode() {
         </p>
       </section>
 
-      {/* Selected syllabus progress */}
-      {selected && (
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-[15px] font-bold text-foreground">
-              <MathText>{selected.name}</MathText>
-            </h3>
-            <span className="text-[12px] font-bold text-success">{progressPct(selected)}%</span>
-          </div>
-          <Progress value={progressPct(selected)} className="h-2" />
-          {daysRemaining(selected) !== null && (
-            <p className="mt-2 flex items-center gap-1 text-[12px] font-semibold text-foreground">
-              <Timer className="h-3.5 w-3.5 text-warning" />
-              পরীক্ষায় বাকি: {daysRemaining(selected)} দিন
-            </p>
-          )}
-        </section>
-      )}
-
-      {/* Today's tasks */}
-      {selected?.routine && <TodayTasksCard syllabusId={selected.id} />}
+      {/* Your Routines (compact cards → modal table) */}
+      <YourRoutinesSection />
     </div>
   );
 }
 
-function TodayTasksCard({ syllabusId }: { syllabusId: string }) {
+// ============= YOUR ROUTINES =============
+function YourRoutinesSection() {
   const { items } = useRevisionSyllabus();
-  const syllabus = items.find((s) => s.id === syllabusId);
-  if (!syllabus?.routine) return null;
-  const tasks = todayTasks(syllabus);
+  const withRoutine = items.filter((s) => s.routine && s.routine.dailyPlan.length > 0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = withRoutine.find((s) => s.id === openId) ?? null;
 
-  if (tasks.length === 0) {
+  if (withRoutine.length === 0) {
     return (
-      <section className="rounded-2xl border border-border bg-card p-6 text-center">
-        <CalendarIcon className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-        <p className="text-[14px] font-semibold text-foreground">আজকের জন্য কোনো task নেই 🎉</p>
+      <section className="rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center">
+        <BookOpen className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+        <p className="text-[14px] font-semibold text-foreground">Your Routines</p>
         <p className="mt-1 text-[12px] text-muted-foreground">
-          সম্পূর্ণ plan-এর জন্য নিচে স্ক্রল করো।
+          এখনো কোনো routine বানানো হয়নি — উপরে syllabus বেছে "Plan Generate" করো।
         </p>
-        <FullPlanList syllabusId={syllabusId} />
       </section>
     );
   }
 
-  const doneCount = tasks.filter((t) => t.done).length;
-
   return (
-    <>
-      <section className="rounded-2xl border-2 border-brand/30 bg-card p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-[16px] font-bold text-foreground">
-            📅 আজকের Task ({doneCount}/{tasks.length})
-          </h2>
-        </div>
-        <ul className="space-y-2">
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} syllabusId={syllabusId} />
-          ))}
-        </ul>
-      </section>
-      <FullPlanList syllabusId={syllabusId} />
-    </>
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-3 flex items-center gap-2 text-[15px] font-bold text-foreground">
+        <BookOpen className="h-4 w-4 text-success" /> Your Routines
+        <span className="ml-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-bold text-success">
+          {withRoutine.length}
+        </span>
+      </h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {withRoutine.map((s) => {
+          const pct = progressPct(s);
+          const dleft = daysRemaining(s);
+          const created = s.routine?.generatedAt
+            ? new Date(s.routine.generatedAt).toLocaleDateString("bn-BD", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })
+            : "—";
+          return (
+            <li key={s.id}>
+              <button
+                onClick={() => setOpenId(s.id)}
+                className="group block w-full rounded-xl border border-border bg-background/60 p-3 text-left transition-all hover:border-success/50 hover:bg-success/5 hover:shadow-md"
+              >
+                <div className="mb-1.5 flex items-start justify-between gap-2">
+                  <p className="line-clamp-2 text-[14px] font-bold text-foreground">
+                    <MathText>{s.name}</MathText>
+                  </p>
+                  <Eye className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-success" />
+                </div>
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <CalendarIcon className="h-3 w-3" /> তৈরি: {created}
+                  {dleft !== null && (
+                    <span className="ml-auto rounded bg-warning/15 px-1.5 py-0.5 font-bold text-warning">
+                      ⏳ {dleft} দিন
+                    </span>
+                  )}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Progress value={pct} className="h-1.5 flex-1" />
+                  <span className="text-[11px] font-bold text-success">{pct}%</span>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <Dialog open={!!openId} onOpenChange={(o) => !o && setOpenId(null)}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          {opened && <RoutineTableView syllabus={opened} />}
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }
 
-function TaskRow({ task, syllabusId }: { task: RevisionTask; syllabusId: string }) {
-  const subj = SCIENCE_SUBJECTS.find((s) => s.id === task.subjectId);
-  const { items } = useRevisionSyllabus();
-  const ch = items
-    .find((s) => s.id === syllabusId)
-    ?.chapters.find((c) => c.chapterId === task.chapterId);
+function RoutineTableView({ syllabus }: { syllabus: ReturnType<typeof useRevisionSyllabus>["items"][number] }) {
+  const pct = progressPct(syllabus);
+  const dleft = daysRemaining(syllabus);
 
-  return (
-    <li
-      className={
-        "flex items-center gap-3 rounded-xl border p-3 transition-colors " +
-        (task.done
-          ? "border-success/40 bg-success/10"
-          : "border-border bg-background/50 hover:bg-accent/30")
-      }
-    >
-      <button
-        onClick={() => setTaskDone(syllabusId, task.id, !task.done)}
-        aria-label={task.done ? "Undone" : "Done করো"}
-        className="shrink-0"
-      >
-        {task.done ? (
-          <CheckCircle2 className="h-5 w-5 text-success" />
-        ) : (
-          <Circle className="h-5 w-5 text-muted-foreground" />
-        )}
-      </button>
-
-      <div className="min-w-0 flex-1">
-        <p className={"text-[14px] font-semibold " + (task.done ? "text-success line-through" : "text-foreground")}>
-          <span aria-hidden className="mr-1">
-            {subj?.emoji}
-          </span>
-          {subj?.name}
-        </p>
-        <p className="truncate text-[12px] text-muted-foreground">
-          <MathText>{ch?.name.split("—")[1]?.trim() ?? "অধ্যায়"}</MathText>
-          {task.portionTotal > 1 && (
-            <span className="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">
-              Daily Lesson: {Math.round((100 * task.portionIndex) / task.portionTotal)}% (part {task.portionIndex}/{task.portionTotal})
-            </span>
-          )}
-        </p>
-      </div>
-
-      <div className="shrink-0 text-right">
-        <p className="text-[12px] font-bold text-foreground">
-          {task.startTime}
-          {task.endTime && <span className="text-muted-foreground"> – {task.endTime}</span>}
-        </p>
-        <p className="text-[10px] text-muted-foreground">{task.durationMin} মি</p>
-      </div>
-    </li>
-  );
-}
-
-function FullPlanList({ syllabusId }: { syllabusId: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const { items } = useRevisionSyllabus();
-  const syllabus = items.find((s) => s.id === syllabusId);
-  if (!syllabus?.routine) return null;
-
-  // Group by date
+  // Group plan by date
   const byDate = useMemo(() => {
     const m = new Map<string, RevisionTask[]>();
     syllabus.routine!.dailyPlan.forEach((t) => {
@@ -440,35 +406,91 @@ function FullPlanList({ syllabusId }: { syllabusId: string }) {
       arr.push(t);
       m.set(t.date, arr);
     });
-    return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [syllabus.routine]);
+    return Array.from(m.entries())
+      .map(([d, arr]) => [d, arr.sort((a, b) => a.startTime.localeCompare(b.startTime))] as const)
+      .sort((a, b) => a[0].localeCompare(b[0]));
+  }, [syllabus]);
 
   return (
-    <section className="mt-4 rounded-2xl border border-border bg-card p-4">
-      <button
-        onClick={() => setExpanded((s) => !s)}
-        className="mb-2 flex w-full items-center justify-between text-[14px] font-bold text-foreground"
-      >
-        <span>সম্পূর্ণ Plan ({syllabus.routine.totalDays} দিন)</span>
-        <span className="text-[12px] text-muted-foreground">
-          {expanded ? "▲ গুটাও" : "▼ দেখো"}
-        </span>
-      </button>
-      {expanded && (
-        <div className="space-y-3">
-          {byDate.map(([date, tasks]) => (
-            <div key={date} className="rounded-lg border border-border/60 bg-background/40 p-2">
-              <p className="mb-1 text-[12px] font-bold text-foreground">{formatDateBn(date)}</p>
-              <ul className="space-y-1">
-                {tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} syllabusId={syllabusId} />
-                ))}
-              </ul>
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-[16px]">
+          <MathText>{syllabus.name}</MathText>
+        </DialogTitle>
+        <DialogDescription asChild>
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-[12px]">
+            <span className="rounded-full bg-success/15 px-2 py-0.5 font-bold text-success">
+              {pct}% সম্পন্ন
+            </span>
+            {dleft !== null && (
+              <span className="rounded-full bg-warning/15 px-2 py-0.5 font-bold text-warning">
+                ⏳ {dleft} দিন বাকি
+              </span>
+            )}
+            <span className="text-muted-foreground">
+              মোট {syllabus.routine!.dailyPlan.length} task · {syllabus.routine!.totalDays} দিন
+            </span>
+          </div>
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="mt-2">
+        <Progress value={pct} className="h-2" />
+      </div>
+
+      <div className="mt-3 space-y-4">
+        {byDate.map(([date, tasks]) => (
+          <div key={date} className="overflow-hidden rounded-xl border border-border">
+            <div className="border-b border-border bg-muted/40 px-3 py-2 text-[12px] font-bold text-foreground">
+              {formatDateBn(date)}
             </div>
-          ))}
-        </div>
-      )}
-    </section>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[140px]">Time Slot</TableHead>
+                  <TableHead className="w-[120px]">Subject</TableHead>
+                  <TableHead>Daily Lesson</TableHead>
+                  <TableHead className="w-[70px] text-center">Done</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tasks.map((t) => {
+                  const subj = SCIENCE_SUBJECTS.find((x) => x.id === t.subjectId);
+                  const ch = syllabus.chapters.find((c) => c.chapterId === t.chapterId);
+                  const chapterName = ch?.name.split("—")[1]?.trim() ?? "অধ্যায়";
+                  const portionLabel =
+                    t.portionTotal > 1
+                      ? ` — ${Math.round((100 * t.portionIndex) / t.portionTotal)}% (part ${t.portionIndex}/${t.portionTotal})`
+                      : "";
+                  return (
+                    <TableRow key={t.id} className={t.done ? "bg-success/5" : ""}>
+                      <TableCell className="whitespace-nowrap text-[12px] font-semibold text-foreground">
+                        {t.startTime}
+                        {t.endTime && <> – {t.endTime}</>}
+                      </TableCell>
+                      <TableCell className="text-[12px] font-semibold">
+                        <span aria-hidden className="mr-1">{subj?.emoji}</span>
+                        {subj?.name}
+                      </TableCell>
+                      <TableCell className={"text-[12px] " + (t.done ? "text-muted-foreground line-through" : "text-foreground")}>
+                        <MathText>{chapterName + portionLabel}</MathText>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Checkbox
+                          checked={t.done}
+                          onCheckedChange={(v) => setTaskDone(syllabus.id, t.id, !!v)}
+                          aria-label="Done"
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
