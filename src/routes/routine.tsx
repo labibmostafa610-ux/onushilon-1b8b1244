@@ -8,7 +8,6 @@ import { useRevisionSyllabus } from "@/hooks/useRevisionSyllabus";
 import {
   generateRoutine,
   setTaskDone,
-  todayTasks,
   progressPct,
   daysRemaining,
   type RevisionTask,
@@ -33,10 +32,7 @@ import {
   Plus,
   Loader2,
   Wand2,
-  CheckCircle2,
-  Circle,
   Clock,
-  Timer,
   BookOpen,
   Eye,
 } from "lucide-react";
