@@ -187,4 +187,99 @@
   [role="button"]:active {
     animation: tap-ripple 360ms ease-out;
   }
+
+  /* ===== Onushilon: dark + golden + neon-glow + glassmorphism =====
+     Scoped via .onushilon-dark wrapper so the rest of the app keeps
+     its Paper White theme. */
+  .onushilon-dark {
+    --gold: oklch(0.82 0.16 85);
+    --gold-soft: oklch(0.72 0.13 85);
+    --gold-glow: oklch(0.85 0.18 85);
+    --ink: oklch(0.16 0.02 260);
+    --ink-2: oklch(0.22 0.025 260);
+
+    background:
+      radial-gradient(1000px 600px at 10% -10%, color-mix(in oklab, var(--gold) 18%, transparent), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, color-mix(in oklab, var(--gold) 10%, transparent), transparent 60%),
+      linear-gradient(180deg, oklch(0.13 0.02 265), oklch(0.10 0.02 265));
+    color: oklch(0.96 0.01 90);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+  }
+  .onushilon-dark .glass-card {
+    background: color-mix(in oklab, white 6%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border: 1px solid color-mix(in oklab, var(--gold) 35%, transparent);
+    border-radius: 1rem;
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--gold) 12%, transparent) inset,
+      0 10px 40px -10px color-mix(in oklab, var(--gold) 25%, transparent);
+  }
+  .onushilon-dark .neon-table {
+    border: 1px solid color-mix(in oklab, var(--gold) 50%, transparent);
+    border-radius: 1rem;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--gold) 30%, transparent) inset,
+      0 0 24px -4px color-mix(in oklab, var(--gold-glow) 55%, transparent),
+      0 0 60px -10px color-mix(in oklab, var(--gold-glow) 35%, transparent);
+    background: color-mix(in oklab, black 35%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .onushilon-dark .neon-table th,
+  .onushilon-dark .neon-table td {
+    border-color: color-mix(in oklab, var(--gold) 22%, transparent) !important;
+    color: oklch(0.95 0.01 90);
+  }
+  .onushilon-dark .neon-table thead {
+    background: color-mix(in oklab, var(--gold) 14%, transparent);
+  }
+  .onushilon-dark .neon-table thead th {
+    color: var(--gold-glow) !important;
+    text-shadow: 0 0 8px color-mix(in oklab, var(--gold-glow) 60%, transparent);
+    letter-spacing: 0.02em;
+  }
+  .onushilon-dark .gold-text {
+    color: var(--gold-glow);
+    text-shadow: 0 0 10px color-mix(in oklab, var(--gold-glow) 45%, transparent);
+  }
+  .onushilon-dark .gold-btn {
+    background: linear-gradient(135deg, var(--gold), var(--gold-soft));
+    color: oklch(0.18 0.02 80);
+    border: 1px solid color-mix(in oklab, var(--gold) 70%, white 10%);
+    box-shadow: 0 0 18px -2px color-mix(in oklab, var(--gold-glow) 60%, transparent);
+  }
+  .onushilon-dark .gold-btn:hover {
+    filter: brightness(1.08);
+  }
+  .onushilon-dark .ghost-btn {
+    background: color-mix(in oklab, white 5%, transparent);
+    color: oklch(0.95 0.01 90);
+    border: 1px solid color-mix(in oklab, var(--gold) 35%, transparent);
+  }
+
+  /* Glassmorphism dialog skin (opt-in via .glass-dialog) */
+  .glass-dialog {
+    background: linear-gradient(180deg,
+      color-mix(in oklab, oklch(0.18 0.02 265) 75%, transparent),
+      color-mix(in oklab, oklch(0.12 0.02 265) 80%, transparent)) !important;
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid color-mix(in oklab, oklch(0.82 0.16 85) 45%, transparent) !important;
+    color: oklch(0.96 0.01 90) !important;
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, oklch(0.82 0.16 85) 25%, transparent) inset,
+      0 30px 80px -20px color-mix(in oklab, oklch(0.82 0.16 85) 30%, transparent);
+  }
+  .glass-dialog * { color: inherit; }
+  .glass-dialog input,
+  .glass-dialog textarea,
+  .glass-dialog select {
+    background: color-mix(in oklab, white 6%, transparent) !important;
+    border: 1px solid color-mix(in oklab, oklch(0.82 0.16 85) 35%, transparent) !important;
+    color: oklch(0.97 0.01 90) !important;
+  }
+  .glass-dialog input::placeholder,
+  .glass-dialog textarea::placeholder { color: oklch(0.75 0.02 90) !important; }
 }
