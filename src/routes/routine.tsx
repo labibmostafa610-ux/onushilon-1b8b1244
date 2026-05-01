@@ -4,7 +4,6 @@ import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 
-import { Progress } from "@/components/ui/progress";
 import { useRevisionSyllabus } from "@/hooks/useRevisionSyllabus";
 import {
   generateRoutine,
