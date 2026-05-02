@@ -1,18 +1,24 @@
-// Simple LocalStorage-backed store for Onushilon's redesigned
-// Routine + Syllabus Tracker pages.
+// LocalStorage-backed store for Onushilon Routine + Syllabus Tracker.
 //
-// Two collections:
-//   - routines: { id, subject, topic, dayISO, time }  (time = "HH:MM" 24h)
+// Collections:
+//   - routineGroups: { id, name, type, createdAt }
+//   - routines: { id, groupId, subject, topic, dayISO, time }
 //   - syllabusItems: { id, subject, topic, percent }
-//
-// All data is local-first; events ("onushilon:changed") notify listeners.
+
+export type RoutineGroup = {
+  id: string;
+  name: string;               // e.g. exam name or "দৈনিক রুটিন"
+  type: "revision" | "custom"; // revision or customized
+  createdAt: string;           // ISO date
+};
 
 export type RoutineEntry = {
   id: string;
+  groupId: string;             // links to RoutineGroup
   subject: string;
   topic: string;
-  dayISO: string; // YYYY-MM-DD
-  time: string;   // "HH:MM" 24h
+  dayISO: string;              // YYYY-MM-DD
+  time: string;                // "HH:MM" 24h
 };
 
 export type SyllabusEntry = {
@@ -22,6 +28,7 @@ export type SyllabusEntry = {
   percent: number; // 0..100
 };
 
+const GROUP_KEY = "onushilon.routineGroups.v1";
 const ROUTINE_KEY = "onushilon.routines.v1";
 const SYLLABUS_KEY = "onushilon.syllabus.v1";
 
@@ -56,6 +63,25 @@ function writeJSON<T>(key: string, list: T[]) {
   notify();
 }
 
+// ---------- Routine Groups ----------
+export function loadGroups(): RoutineGroup[] {
+  return readJSON<RoutineGroup>(GROUP_KEY);
+}
+
+export function addGroup(input: Omit<RoutineGroup, "id">): RoutineGroup {
+  const list = loadGroups();
+  const item: RoutineGroup = { id: uid(), ...input };
+  list.push(item);
+  writeJSON(GROUP_KEY, list);
+  return item;
+}
+
+export function deleteGroup(id: string) {
+  writeJSON(GROUP_KEY, loadGroups().filter((g) => g.id !== id));
+  // Also delete all routines in this group
+  writeJSON(ROUTINE_KEY, loadRoutines().filter((r) => r.groupId !== id));
+}
+
 // ---------- Routines ----------
 export function loadRoutines(): RoutineEntry[] {
   return readJSON<RoutineEntry>(ROUTINE_KEY);
@@ -67,6 +93,14 @@ export function addRoutine(input: Omit<RoutineEntry, "id">): RoutineEntry {
   list.push(item);
   writeJSON(ROUTINE_KEY, list);
   return item;
+}
+
+export function addRoutineBulk(entries: Omit<RoutineEntry, "id">[]) {
+  const list = loadRoutines();
+  const newItems = entries.map((e) => ({ id: uid(), ...e }));
+  list.push(...newItems);
+  writeJSON(ROUTINE_KEY, list);
+  return newItems;
 }
 
 export function deleteRoutine(id: string) {
@@ -101,6 +135,20 @@ export function deleteSyllabusEntry(id: string) {
 
 // ---------- Reactive helpers ----------
 import { useEffect, useState } from "react";
+
+export function useRoutineGroups() {
+  const [items, setItems] = useState<RoutineGroup[]>(() => loadGroups());
+  useEffect(() => {
+    const on = () => setItems(loadGroups());
+    window.addEventListener("onushilon:changed", on);
+    window.addEventListener("storage", on);
+    return () => {
+      window.removeEventListener("onushilon:changed", on);
+      window.removeEventListener("storage", on);
+    };
+  }, []);
+  return items;
+}
 
 export function useRoutines() {
   const [items, setItems] = useState<RoutineEntry[]>(() => loadRoutines());
@@ -140,8 +188,13 @@ export function formatTimeLabel(hhmm: string): string {
 }
 
 export function formatDateLabel(iso: string): string {
-  // e.g. "May 01, 2026"
   const d = new Date(iso + "T00:00:00");
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+}
+
+export function formatDateLabelBn(iso: string): string {
+  const d = new Date(iso + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("bn-BD", { month: "long", day: "numeric", year: "numeric" });
 }
