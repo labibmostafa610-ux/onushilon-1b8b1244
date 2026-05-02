@@ -1,8 +1,8 @@
-// Hardcoded NCTB Science chapter catalog used by the Revision Syllabus builder.
-// Strictly Science group: Physics, Chemistry, Higher Math, Biology, ICT.
+// Hardcoded NCTB chapter catalog used by the Revision Syllabus builder.
+// Science group + Bangla & English.
 // Each chapter has an `index` (NCTB sequence) used as primary sort key.
 
-export type ScienceSubjectId = "physics" | "chemistry" | "higher_math" | "biology" | "ict";
+export type ScienceSubjectId = "physics" | "chemistry" | "higher_math" | "biology" | "ict" | "bangla" | "english";
 
 export type ScienceChapter = {
   id: string;            // unique key used in localStorage / DB rows
