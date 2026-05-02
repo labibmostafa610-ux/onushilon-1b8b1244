@@ -3,17 +3,23 @@ import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useIsAdmin } from "@/components/RequireAdmin";
-import { Trophy, Calendar, BookCheck, Sparkles, Flame, ChevronRight, History as HistoryIcon, Shield, Clock, CheckCircle2, Circle } from "lucide-react";
+import { Trophy, Calendar, BookCheck, Sparkles, Flame, ChevronRight, History as HistoryIcon, Shield, Clock } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
   useLeaderboard,
 } from "@/hooks/useDashboardData";
 import { useAuth } from "@/lib/auth";
-import { useRevisionSyllabus } from "@/hooks/useRevisionSyllabus";
-import { allTodayTasks, setTaskDone } from "@/lib/revisionSyllabus";
-import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
 import { MathText } from "@/components/MathText";
+import { useRoutines, formatTimeLabel } from "@/lib/onushilonStore";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -321,87 +327,51 @@ function SectionHeader({
 }
 
 function TodayScheduleCard() {
-  // useRevisionSyllabus drives reactivity (so completing a task re-renders).
-  const { items } = useRevisionSyllabus();
-  const tasks = useMemo(() => allTodayTasks(), [items]);
+  const routines = useRoutines();
+  const today = new Date().toISOString().slice(0, 10);
 
-  if (tasks.length === 0) return null;
-  const doneCount = tasks.filter((x) => x.task.done).length;
+  const todayRoutines = useMemo(
+    () => routines.filter((r) => r.dayISO === today).sort((a, b) => a.time.localeCompare(b.time)),
+    [routines, today],
+  );
+
+  if (todayRoutines.length === 0) return null;
 
   return (
-    <section
-      className="mb-5 rounded-2xl border-2 bg-card p-4"
-      style={{ borderColor: "color-mix(in oklab, var(--success) 45%, transparent)" }}
-    >
-      <div className="mb-3 flex items-center justify-between">
+    <section className="mb-5 rounded-2xl border border-border bg-card p-4">
+      <div className="mb-3 flex items-center gap-2">
         <SectionHeader
           icon={<Clock className="h-4 w-4" />}
-          title="আজকের Schedule"
+          title="আজকের সময়সূচী"
           tone="var(--success)"
         />
-        <span className="rounded-full bg-success/15 px-2 py-1 text-[12px] font-bold text-success">
-          {doneCount}/{tasks.length}
-        </span>
       </div>
-      <ul className="space-y-2">
-        {tasks.map(({ syllabus, task }) => {
-          const subj = SCIENCE_SUBJECTS.find((s) => s.id === task.subjectId);
-          const ch = syllabus.chapters.find((c) => c.chapterId === task.chapterId);
-          return (
-            <li
-              key={task.id}
-              className={
-                "flex items-center gap-3 rounded-xl border p-3 " +
-                (task.done
-                  ? "border-success/40 bg-success/10"
-                  : "border-border bg-background/50")
-              }
-            >
-              <button
-                onClick={() => setTaskDone(syllabus.id, task.id, !task.done)}
-                className="shrink-0"
-                aria-label={task.done ? "Undone" : "Done করো"}
-              >
-                {task.done ? (
-                  <CheckCircle2 className="h-5 w-5 text-success" />
-                ) : (
-                  <Circle className="h-5 w-5 text-muted-foreground" />
-                )}
-              </button>
-              <div className="min-w-0 flex-1">
-                <p
-                  className={
-                    "text-[14px] font-semibold " +
-                    (task.done ? "text-success line-through" : "text-foreground")
-                  }
-                >
-                  <span aria-hidden className="mr-1">
-                    {subj?.emoji}
-                  </span>
-                  {subj?.name}
-                  {task.portionTotal > 1 && (
-                    <span className="ml-1 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">
-                      Daily Lesson: {Math.round((100 * task.portionIndex) / task.portionTotal)}%
-                    </span>
-                  )}
-                </p>
-                <p className="truncate text-[12px] text-muted-foreground">
-                  <MathText>{ch?.name.split("—")[1]?.trim() ?? "অধ্যায়"}</MathText>
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-[12px] font-bold text-foreground">
-                  {task.startTime}
-                  {task.endTime && (
-                    <span className="text-muted-foreground"> – {task.endTime}</span>
-                  )}
-                </p>
-                <p className="text-[10px] text-muted-foreground">{task.durationMin} মি</p>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="overflow-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-foreground font-semibold">সময়</TableHead>
+              <TableHead className="text-foreground font-semibold">বিষয়</TableHead>
+              <TableHead className="text-foreground font-semibold">অধ্যায় / টপিক</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {todayRoutines.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell className="font-semibold text-foreground whitespace-nowrap">
+                  {formatTimeLabel(r.time)}
+                </TableCell>
+                <TableCell className="text-foreground">
+                  <MathText>{r.subject}</MathText>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {r.topic ? <MathText>{r.topic}</MathText> : "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </section>
   );
 }
