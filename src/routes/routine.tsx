@@ -14,14 +14,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -37,6 +29,7 @@ import {
   deleteGroup,
   useRoutineGroups,
   useRoutines,
+  useSyllabus,
   formatTimeLabel,
   formatDateLabel,
   type RoutineEntry,
@@ -68,6 +61,22 @@ function addDays(iso: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
+/* ───── Build flat paper list for Custom form dropdown ───── */
+function buildPaperOptions() {
+  const opts: { value: string; label: string; subjectId: string; paperId: string }[] = [];
+  for (const s of SCIENCE_SUBJECTS) {
+    if (s.papers.length === 1) {
+      opts.push({ value: `${s.id}|${s.papers[0].id}`, label: `${s.emoji} ${s.name}`, subjectId: s.id, paperId: s.papers[0].id });
+    } else {
+      for (const p of s.papers) {
+        opts.push({ value: `${s.id}|${p.id}`, label: `${s.emoji} ${s.name} ${p.name}`, subjectId: s.id, paperId: p.id });
+      }
+    }
+  }
+  return opts;
+}
+const PAPER_OPTIONS = buildPaperOptions();
+
 function RoutinePage() {
   const groups = useRoutineGroups();
   const routines = useRoutines();
@@ -88,16 +97,13 @@ function RoutinePage() {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold text-foreground">আমার পড়ার রুটিন</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              রুটিন তৈরি করো এবং পরিচালনা করো।
-            </p>
+            <p className="text-sm text-muted-foreground mt-1">রুটিন তৈরি করো এবং পরিচালনা করো।</p>
           </div>
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" /> Create Routine
           </Button>
         </div>
 
-        {/* Your Routines section */}
         <section>
           <h2 className="text-lg font-semibold text-foreground mb-3 flex items-center gap-2">
             <Calendar className="size-5" /> আপনার রুটিনসমূহ
@@ -127,11 +133,7 @@ function RoutinePage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteGroup(g.id);
-                          toast.success("রুটিন মুছে ফেলা হয়েছে");
-                        }}
+                        onClick={(e) => { e.stopPropagation(); deleteGroup(g.id); toast.success("রুটিন মুছে ফেলা হয়েছে"); }}
                         aria-label="delete"
                       >
                         <Trash2 className="size-4" />
@@ -158,7 +160,7 @@ function RoutinePage() {
   );
 }
 
-// ---------- 7-day table view dialog ----------
+/* ═══════════ 7-Day Table — Dates as ROWS, Time Slots as COLUMNS ═══════════ */
 function RoutineTableDialog({
   group,
   routines,
@@ -168,12 +170,10 @@ function RoutineTableDialog({
   routines: RoutineEntry[];
   onClose: () => void;
 }) {
-  // Find earliest date
   const allDates = routines.map((r) => r.dayISO).sort();
   const earliest = allDates[0] ?? todayISO();
   const latest = allDates[allDates.length - 1] ?? todayISO();
 
-  // Week offset
   const [weekOffset, setWeekOffset] = useState(0);
 
   const { weekDates, times, cellMap, hasNext, hasPrev } = useMemo(() => {
@@ -201,12 +201,10 @@ function RoutineTableDialog({
 
   return (
     <Dialog open onOpenChange={() => onClose()}>
-      <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-auto">
+      <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-auto p-4">
         <DialogHeader>
           <DialogTitle className="text-foreground">{group.name}</DialogTitle>
-          <DialogDescription className="text-muted-foreground">
-            সম্পূর্ণ সময়সূচী — ৭ দিনের ভিউ
-          </DialogDescription>
+          <DialogDescription className="text-muted-foreground">৭ দিনের সময়সূচী</DialogDescription>
         </DialogHeader>
 
         {times.length === 0 ? (
@@ -214,72 +212,63 @@ function RoutineTableDialog({
         ) : (
           <>
             <div className="overflow-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[100px] text-foreground font-semibold">সময়</TableHead>
-                    {weekDates.map((d) => (
-                      <TableHead key={d} className="text-center min-w-[110px] text-foreground font-semibold">
-                        {formatDateLabel(d)}
-                        {d === todayISO() && (
-                          <span className="block text-[10px] text-primary font-bold">আজ</span>
-                        )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {times.map((t) => (
-                    <TableRow key={t}>
-                      <TableCell className="font-semibold text-foreground whitespace-nowrap">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr>
+                    <th className="border-2 border-neutral-400 bg-neutral-100 px-2 py-1 text-left font-semibold text-foreground min-w-[90px]">
+                      তারিখ
+                    </th>
+                    {times.map((t) => (
+                      <th key={t} className="border-2 border-neutral-400 bg-neutral-100 px-2 py-1 text-center font-semibold text-foreground min-w-[100px]">
                         {formatTimeLabel(t)}
-                      </TableCell>
-                      {weekDates.map((d) => {
-                        const cell = cellMap.get(`${d}|${t}`) ?? [];
-                        return (
-                          <TableCell key={d} className="text-center align-top">
-                            {cell.length === 0 ? (
-                              <span className="text-muted-foreground">—</span>
-                            ) : (
-                              <div className="space-y-1">
-                                {cell.map((c) => (
-                                  <div key={c.id} className="rounded-md border border-border px-2 py-1 text-xs bg-accent/20">
-                                    <div className="font-medium text-foreground">
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {weekDates.map((d) => {
+                    const isToday = d === todayISO();
+                    return (
+                      <tr key={d} className={isToday ? "bg-primary/5" : ""}>
+                        <td className="border-2 border-neutral-400 px-2 py-1 font-semibold text-foreground whitespace-nowrap">
+                          {formatDateLabel(d)}
+                          {isToday && <span className="ml-1 text-[10px] text-primary font-bold">(আজ)</span>}
+                        </td>
+                        {times.map((t) => {
+                          const cell = cellMap.get(`${d}|${t}`) ?? [];
+                          return (
+                            <td key={t} className="border-2 border-neutral-400 px-1 py-1 align-top">
+                              {cell.length === 0 ? (
+                                <span className="text-muted-foreground">—</span>
+                              ) : (
+                                <div className="flex flex-wrap gap-0.5">
+                                  {cell.map((c) => (
+                                    <span key={c.id} className="inline-block rounded border border-border bg-accent/20 px-1.5 py-0.5 text-[11px] leading-tight text-foreground">
                                       <MathText>{c.subject}</MathText>
-                                    </div>
-                                    {c.topic && (
-                                      <div className="text-muted-foreground text-[11px] truncate">
-                                        <MathText>{c.topic}</MathText>
-                                      </div>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </TableCell>
-                        );
-                      })}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                                      {c.topic && (
+                                        <span className="block text-muted-foreground text-[10px] truncate max-w-[120px]">
+                                          <MathText>{c.topic}</MathText>
+                                        </span>
+                                      )}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!hasPrev}
-                onClick={() => setWeekOffset((o) => o - 1)}
-              >
+              <Button variant="outline" size="sm" disabled={!hasPrev} onClick={() => setWeekOffset((o) => o - 1)}>
                 <ChevronLeft className="size-4" /> পূর্ববর্তী সপ্তাহ
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!hasNext}
-                onClick={() => setWeekOffset((o) => o + 1)}
-              >
+              <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => setWeekOffset((o) => o + 1)}>
                 পরবর্তী সপ্তাহ দেখুন <ChevronRight className="size-4" />
               </Button>
             </div>
@@ -290,20 +279,11 @@ function RoutineTableDialog({
   );
 }
 
-// ---------- Create Routine dialog with two modes ----------
-function CreateRoutineDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-}) {
+/* ═══════════ Create Routine Dialog ═══════════ */
+function CreateRoutineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const [mode, setMode] = useState<"pick" | "revision" | "custom">("pick");
 
-  function close() {
-    setMode("pick");
-    onOpenChange(false);
-  }
+  function close() { setMode("pick"); onOpenChange(false); }
 
   if (!open) return null;
 
@@ -313,31 +293,19 @@ function CreateRoutineDialog({
         <DialogHeader>
           <DialogTitle className="text-foreground">নতুন রুটিন তৈরি করো</DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            {mode === "pick"
-              ? "কোন ধরণের রুটিন তৈরি করতে চাও?"
-              : mode === "revision"
-                ? "রিভিশন রুটিন — পরীক্ষার তথ্য দাও।"
-                : "কাস্টমাইজড রুটিন — বিষয় ও অধ্যায় নির্বাচন করো।"}
+            {mode === "pick" ? "কোন ধরণের রুটিন তৈরি করতে চাও?" : mode === "revision" ? "সিলেবাস থেকে রিভিশন রুটিন তৈরি করো।" : "কাস্টমাইজড রুটিন — বিষয় ও অধ্যায় নির্বাচন করো।"}
           </DialogDescription>
         </DialogHeader>
 
         {mode === "pick" && (
           <div className="space-y-3 py-2">
-            <Button
-              variant="outline"
-              className="w-full justify-start h-auto py-3"
-              onClick={() => setMode("revision")}
-            >
+            <Button variant="outline" className="w-full justify-start h-auto py-3" onClick={() => setMode("revision")}>
               <div className="text-left">
                 <p className="font-semibold">রিভিশন রুটিন</p>
-                <p className="text-xs text-muted-foreground">পরীক্ষার সিলেবাস অনুযায়ী স্বয়ংক্রিয় রুটিন</p>
+                <p className="text-xs text-muted-foreground">সিলেবাস ট্র্যাকার থেকে পরীক্ষার রুটিন তৈরি</p>
               </div>
             </Button>
-            <Button
-              variant="outline"
-              className="w-full justify-start h-auto py-3"
-              onClick={() => setMode("custom")}
-            >
+            <Button variant="outline" className="w-full justify-start h-auto py-3" onClick={() => setMode("custom")}>
               <div className="text-left">
                 <p className="font-semibold">কাস্টমাইজড রুটিন</p>
                 <p className="text-xs text-muted-foreground">নিজের পছন্দ মতো বিষয় ও সময় দাও</p>
@@ -350,63 +318,56 @@ function CreateRoutineDialog({
         {mode === "custom" && <CustomForm onDone={close} />}
 
         <DialogFooter>
-          <Button variant="outline" onClick={close}>
-            বাতিল
-          </Button>
+          <Button variant="outline" onClick={close}>বাতিল</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-// ---------- Revision form ----------
+/* ═══════════ Revision Form — linked to Syllabus segment ═══════════ */
 function RevisionForm({ onDone }: { onDone: () => void }) {
-  const [examName, setExamName] = useState("");
+  const syllabusItems = useSyllabus();
+  const [selectedSyllabusId, setSelectedSyllabusId] = useState("");
   const [daysRemaining, setDaysRemaining] = useState(14);
   const [studyHours, setStudyHours] = useState(4);
   const [startTime, setStartTime] = useState("18:00");
 
-  // Select which subjects to include
-  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
-
-  function toggleSubject(id: string) {
-    setSelectedSubjects((prev) =>
-      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id],
-    );
-  }
+  const selectedEntry = syllabusItems.find((s) => s.id === selectedSyllabusId);
 
   function submit() {
-    if (!examName.trim()) {
-      toast.error("পরীক্ষার নাম দাও");
-      return;
-    }
-    if (selectedSubjects.length === 0) {
-      toast.error("অন্তত একটি বিষয় নির্বাচন করো");
+    if (!selectedEntry) {
+      toast.error("সিলেবাস নির্বাচন করো");
       return;
     }
 
-    // Gather all chapters from selected subjects
+    // Gather chapters: match subject name against catalog
     const chapters: { subject: string; topic: string }[] = [];
-    for (const sId of selectedSubjects) {
-      const subj = SCIENCE_SUBJECTS.find((s) => s.id === sId);
-      if (!subj) continue;
-      for (const paper of subj.papers) {
-        for (const ch of paper.chapters) {
-          chapters.push({ subject: subj.name, topic: `${paper.name} — ${ch.name}` });
+    for (const subj of SCIENCE_SUBJECTS) {
+      // Match by name or by syllabus entry subject
+      if (subj.name === selectedEntry.subject || selectedEntry.subject.includes(subj.name)) {
+        for (const paper of subj.papers) {
+          for (const ch of paper.chapters) {
+            chapters.push({ subject: subj.name, topic: `${paper.name} — ${ch.name}` });
+          }
         }
       }
     }
 
-    if (chapters.length === 0) return;
+    // If no catalog match, create simple entries from the syllabus entry
+    if (chapters.length === 0) {
+      // Fallback: create entries for each day
+      for (let i = 0; i < Math.min(daysRemaining, 30); i++) {
+        chapters.push({ subject: selectedEntry.subject, topic: selectedEntry.topic || `Day ${i + 1}` });
+      }
+    }
 
-    // Create group
     const group = addGroup({
-      name: examName.trim(),
+      name: selectedEntry.subject + (selectedEntry.topic ? ` — ${selectedEntry.topic}` : ""),
       type: "revision",
       createdAt: todayISO(),
     });
 
-    // Distribute chapters across days x time slots
     const slotsPerDay = Math.max(1, Math.floor(studyHours / 1.5));
     const entries: { groupId: string; subject: string; topic: string; dayISO: string; time: string }[] = [];
 
@@ -429,34 +390,30 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     }
 
     addRoutineBulk(entries);
-    toast.success(`"${examName}" রুটিন তৈরি হয়েছে — ${entries.length} টি এন্ট্রি`);
+    toast.success(`রিভিশন রুটিন তৈরি হয়েছে — ${entries.length} টি এন্ট্রি`);
     onDone();
   }
 
   return (
     <div className="space-y-3">
       <div>
-        <Label>পরীক্ষার নাম (Syllabus Segment)</Label>
-        <Input value={examName} onChange={(e) => setExamName(e.target.value)} placeholder="যেমনঃ HSC Test Exam" />
-      </div>
-      <div>
-        <Label>বিষয় নির্বাচন করো</Label>
-        <div className="flex flex-wrap gap-2 mt-1">
-          {SCIENCE_SUBJECTS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => toggleSubject(s.id)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                selectedSubjects.includes(s.id)
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-card text-foreground border-border hover:bg-accent"
-              }`}
-            >
-              {s.emoji} {s.name}
-            </button>
-          ))}
-        </div>
+        <Label>সিলেবাস নির্বাচন করো</Label>
+        {syllabusItems.length === 0 ? (
+          <p className="text-sm text-muted-foreground mt-1">
+            প্রথমে <Link to="/syllabus" className="text-primary underline">সিলেবাস ট্র্যাকার</Link> এ বিষয় যোগ করো।
+          </p>
+        ) : (
+          <Select value={selectedSyllabusId} onValueChange={setSelectedSyllabusId}>
+            <SelectTrigger><SelectValue placeholder="সিলেবাস নির্বাচন করো" /></SelectTrigger>
+            <SelectContent>
+              {syllabusItems.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.subject}{s.topic ? ` — ${s.topic}` : ""} ({s.percent}%)
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -472,57 +429,45 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         <Label>শুরুর সময়</Label>
         <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
       </div>
-      <Button className="w-full" onClick={submit}>
-        সংরক্ষণ করুন
-      </Button>
+      <Button className="w-full" onClick={submit}>সংরক্ষণ করুন</Button>
     </div>
   );
 }
 
-// ---------- Custom form with subject dropdown + chapter auto-populate ----------
+/* ═══════════ Custom Form — papers shown separately ═══════════ */
 function CustomForm({ onDone }: { onDone: () => void }) {
-  const [selectedSubjectId, setSelectedSubjectId] = useState("");
+  const [selectedPaper, setSelectedPaper] = useState("");
   const [selectedChapters, setSelectedChapters] = useState<string[]>([]);
   const [dayISO, setDayISO] = useState(todayISO());
   const [time, setTime] = useState("19:00");
 
-  const subject = SCIENCE_SUBJECTS.find((s) => s.id === selectedSubjectId);
-  const allChapters = useMemo(() => {
-    if (!subject) return [];
-    return subject.papers.flatMap((p) =>
-      p.chapters.map((c) => ({ id: c.id, label: `${p.name} — ${c.name}` })),
-    );
-  }, [subject]);
+  const paperOpt = PAPER_OPTIONS.find((p) => p.value === selectedPaper);
+  const subject = paperOpt ? SCIENCE_SUBJECTS.find((s) => s.id === paperOpt.subjectId) : undefined;
+  const paper = subject?.papers.find((p) => p.id === paperOpt?.paperId);
+
+  const chapters = useMemo(() => {
+    if (!paper) return [];
+    return paper.chapters.map((c) => ({ id: c.id, label: c.name }));
+  }, [paper]);
 
   function toggleChapter(id: string) {
-    setSelectedChapters((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
-    );
+    setSelectedChapters((prev) => prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]);
   }
 
   function submit() {
-    if (!subject) {
-      toast.error("বিষয় নির্বাচন করো");
-      return;
-    }
-    if (selectedChapters.length === 0) {
-      toast.error("অন্তত একটি অধ্যায় নির্বাচন করো");
-      return;
-    }
+    if (!subject || !paper) { toast.error("বিষয় নির্বাচন করো"); return; }
+    if (selectedChapters.length === 0) { toast.error("অন্তত একটি অধ্যায় নির্বাচন করো"); return; }
 
-    const group = addGroup({
-      name: "দৈনিক রুটিন",
-      type: "custom",
-      createdAt: todayISO(),
-    });
+    const displayName = subject.papers.length > 1 ? `${subject.name} ${paper.name}` : subject.name;
+    const group = addGroup({ name: `দৈনিক রুটিন — ${displayName}`, type: "custom", createdAt: todayISO() });
 
     const entries = selectedChapters.map((chId, idx) => {
-      const ch = allChapters.find((c) => c.id === chId);
+      const ch = chapters.find((c) => c.id === chId);
       const [h, m] = time.split(":").map(Number);
       const slotH = h + idx;
       return {
         groupId: group.id,
-        subject: subject.name,
+        subject: displayName,
         topic: ch?.label ?? "",
         dayISO,
         time: `${String(slotH % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
@@ -537,31 +482,24 @@ function CustomForm({ onDone }: { onDone: () => void }) {
   return (
     <div className="space-y-3">
       <div>
-        <Label>বিষয় (Subject Name)</Label>
-        <Select value={selectedSubjectId} onValueChange={(v) => { setSelectedSubjectId(v); setSelectedChapters([]); }}>
+        <Label>বিষয় (Subject — Paper)</Label>
+        <Select value={selectedPaper} onValueChange={(v) => { setSelectedPaper(v); setSelectedChapters([]); }}>
           <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করো" /></SelectTrigger>
           <SelectContent>
-            {SCIENCE_SUBJECTS.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.emoji} {s.name}
-              </SelectItem>
+            {PAPER_OPTIONS.map((p) => (
+              <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      {allChapters.length > 0 && (
+      {chapters.length > 0 && (
         <div>
           <Label>অধ্যায় ও ইউনিট (Chapter & Unit)</Label>
           <div className="max-h-48 overflow-y-auto rounded-md border border-border p-2 mt-1 space-y-1">
-            {allChapters.map((ch) => (
+            {chapters.map((ch) => (
               <label key={ch.id} className="flex items-center gap-2 cursor-pointer rounded px-2 py-1 hover:bg-accent/30 text-sm">
-                <input
-                  type="checkbox"
-                  checked={selectedChapters.includes(ch.id)}
-                  onChange={() => toggleChapter(ch.id)}
-                  className="accent-primary"
-                />
+                <input type="checkbox" checked={selectedChapters.includes(ch.id)} onChange={() => toggleChapter(ch.id)} className="accent-primary" />
                 <MathText>{ch.label}</MathText>
               </label>
             ))}
@@ -580,9 +518,7 @@ function CustomForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
 
-      <Button className="w-full" onClick={submit}>
-        সংরক্ষণ করুন
-      </Button>
+      <Button className="w-full" onClick={submit}>সংরক্ষণ করুন</Button>
     </div>
   );
 }
