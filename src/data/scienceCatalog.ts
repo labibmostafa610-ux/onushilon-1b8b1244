@@ -1,8 +1,8 @@
-// Hardcoded NCTB Science chapter catalog used by the Revision Syllabus builder.
-// Strictly Science group: Physics, Chemistry, Higher Math, Biology, ICT.
+// Hardcoded NCTB chapter catalog used by the Revision Syllabus builder.
+// Science group + Bangla & English.
 // Each chapter has an `index` (NCTB sequence) used as primary sort key.
 
-export type ScienceSubjectId = "physics" | "chemistry" | "higher_math" | "biology" | "ict";
+export type ScienceSubjectId = "physics" | "chemistry" | "higher_math" | "biology" | "ict" | "bangla" | "english";
 
 export type ScienceChapter = {
   id: string;            // unique key used in localStorage / DB rows
@@ -169,52 +169,111 @@ const ict_only: SciencePaper = {
   ],
 };
 
+const bangla_p1: SciencePaper = {
+  id: "bangla_p1",
+  name: "১ম পত্র",
+  chapters: [
+    { id: "bn_p1_c1", index: 1, name: "গদ্য" },
+    { id: "bn_p1_c2", index: 2, name: "পদ্য" },
+    { id: "bn_p1_c3", index: 3, name: "সহপাঠ উপন্যাস" },
+    { id: "bn_p1_c4", index: 4, name: "সহপাঠ নাটক" },
+  ],
+};
+
+const bangla_p2: SciencePaper = {
+  id: "bangla_p2",
+  name: "২য় পত্র",
+  chapters: [
+    { id: "bn_p2_c1", index: 1, name: "বাংলা ব্যাকরণ" },
+    { id: "bn_p2_c2", index: 2, name: "নির্মিতি / রচনা" },
+    { id: "bn_p2_c3", index: 3, name: "ভাব-সম্প্রসারণ ও সারাংশ" },
+    { id: "bn_p2_c4", index: 4, name: "পত্রলিখন ও দরখাস্ত" },
+  ],
+};
+
+const english_p1: SciencePaper = {
+  id: "english_p1",
+  name: "1st Paper",
+  chapters: [
+    { id: "en_p1_c1", index: 1, name: "Seen Comprehension" },
+    { id: "en_p1_c2", index: 2, name: "Vocabulary & Cloze Test" },
+    { id: "en_p1_c3", index: 3, name: "Guided/Free Writing" },
+    { id: "en_p1_c4", index: 4, name: "Summary Writing" },
+  ],
+};
+
+const english_p2: SciencePaper = {
+  id: "english_p2",
+  name: "2nd Paper",
+  chapters: [
+    { id: "en_p2_c1", index: 1, name: "Grammar (Articles, Prepositions, etc.)" },
+    { id: "en_p2_c2", index: 2, name: "Narration & Transformation" },
+    { id: "en_p2_c3", index: 3, name: "Composition & Paragraph" },
+    { id: "en_p2_c4", index: 4, name: "Letter & Application Writing" },
+  ],
+};
+
 export const SCIENCE_SUBJECTS: ScienceSubject[] = [
+  {
+    id: "bangla",
+    name: "বাংলা",
+    emoji: "📖",
+    color: "var(--chart-1)",
+    papers: [bangla_p1, bangla_p2],
+  },
+  {
+    id: "english",
+    name: "English",
+    emoji: "🔤",
+    color: "var(--chart-2)",
+    papers: [english_p1, english_p2],
+  },
   {
     id: "physics",
     name: "পদার্থবিজ্ঞান",
     emoji: "⚛️",
-    color: "var(--chart-1)",
+    color: "var(--chart-3)",
     papers: [physics_p1, physics_p2],
   },
   {
     id: "chemistry",
     name: "রসায়ন",
     emoji: "🧪",
-    color: "var(--chart-2)",
+    color: "var(--chart-4)",
     papers: [chemistry_p1, chemistry_p2],
   },
   {
     id: "higher_math",
     name: "উচ্চতর গণিত",
     emoji: "📐",
-    color: "var(--chart-3)",
+    color: "var(--chart-5)",
     papers: [hmath_p1, hmath_p2],
   },
   {
     id: "biology",
     name: "জীববিজ্ঞান",
     emoji: "🧬",
-    color: "var(--chart-4)",
+    color: "var(--chart-1)",
     papers: [biology_p1, biology_p2],
   },
   {
     id: "ict",
     name: "তথ্য ও যোগাযোগ প্রযুক্তি",
     emoji: "💻",
-    color: "var(--chart-5)",
+    color: "var(--chart-2)",
     papers: [ict_only],
   },
 ];
 
 // Subjects considered "Science" for the 1.5x time bias in routine generation.
-// (All five are science here, so bias only matters if user later adds non-science.)
 export const SCIENCE_SUBJECT_IDS: ScienceSubjectId[] = [
   "physics",
   "chemistry",
   "higher_math",
   "biology",
   "ict",
+  "bangla",
+  "english",
 ];
 
 export function getSubjectById(id: string): ScienceSubject | undefined {
