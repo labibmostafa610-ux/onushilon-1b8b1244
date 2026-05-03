@@ -153,7 +153,7 @@ function Dashboard() {
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
             title="আজকের রুটিন"
-            tone="var(--chart-2)"
+            tone="oklch(0.65 0.18 230)"
           />
           <div className="mt-3 space-y-2.5">
             {routinesQ.isLoading ? (
