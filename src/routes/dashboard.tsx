@@ -131,8 +131,8 @@ function Dashboard() {
       </div>
 
       {/* AI Encouragement */}
-      <div className="mb-4 flex items-start gap-3 rounded-2xl border border-brand/20 bg-accent/40 p-4">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground">
+      <div className="mb-4 flex items-start gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 p-4">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 text-white">
           <Sparkles className="h-4 w-4" />
         </span>
         <p className="text-sm text-foreground">
