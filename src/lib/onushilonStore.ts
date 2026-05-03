@@ -28,9 +28,23 @@ export type SyllabusEntry = {
   percent: number; // 0..100
 };
 
+export type SyllabusSelection = {
+  subjectId: string;
+  paperId: string;
+  chapterIds: string[];
+};
+
+export type SavedSyllabus = {
+  id: string;
+  examName: string;
+  createdAt: string; // ISO
+  selections: SyllabusSelection[];
+};
+
 const GROUP_KEY = "onushilon.routineGroups.v1";
 const ROUTINE_KEY = "onushilon.routines.v1";
 const SYLLABUS_KEY = "onushilon.syllabus.v1";
+const SAVED_SYLLABUS_KEY = "onushilon.savedSyllabus.v1";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -133,6 +147,32 @@ export function deleteSyllabusEntry(id: string) {
   writeJSON(SYLLABUS_KEY, loadSyllabus().filter((s) => s.id !== id));
 }
 
+// ---------- Saved Syllabus ----------
+export function loadSavedSyllabi(): SavedSyllabus[] {
+  return readJSON<SavedSyllabus>(SAVED_SYLLABUS_KEY);
+}
+
+export function addSavedSyllabus(input: Omit<SavedSyllabus, "id">): SavedSyllabus {
+  const list = loadSavedSyllabi();
+  const item: SavedSyllabus = { id: uid(), ...input };
+  list.push(item);
+  writeJSON(SAVED_SYLLABUS_KEY, list);
+  return item;
+}
+
+export function updateSavedSyllabus(id: string, updates: Partial<Omit<SavedSyllabus, "id">>) {
+  const list = loadSavedSyllabi();
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], ...updates };
+    writeJSON(SAVED_SYLLABUS_KEY, list);
+  }
+}
+
+export function deleteSavedSyllabus(id: string) {
+  writeJSON(SAVED_SYLLABUS_KEY, loadSavedSyllabi().filter((s) => s.id !== id));
+}
+
 // ---------- Reactive helpers ----------
 import { useEffect, useState } from "react";
 
@@ -197,4 +237,18 @@ export function formatDateLabelBn(iso: string): string {
   const d = new Date(iso + "T00:00:00");
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("bn-BD", { month: "long", day: "numeric", year: "numeric" });
+}
+
+export function useSavedSyllabi() {
+  const [items, setItems] = useState<SavedSyllabus[]>(() => loadSavedSyllabi());
+  useEffect(() => {
+    const on = () => setItems(loadSavedSyllabi());
+    window.addEventListener("onushilon:changed", on);
+    window.addEventListener("storage", on);
+    return () => {
+      window.removeEventListener("onushilon:changed", on);
+      window.removeEventListener("storage", on);
+    };
+  }, []);
+  return items;
 }
