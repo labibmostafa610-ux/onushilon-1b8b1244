@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChevronLeft, Plus, Trash2, ChevronRight, Calendar, Sparkles, BookOpen } from "lucide-react";
+import { ChevronLeft, Plus, Trash2, ChevronRight, Calendar, Sparkles, BookOpen, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
 import {
@@ -85,6 +85,17 @@ const CARD_GRADIENTS = [
   "linear-gradient(135deg, #a78bfa, #f472b6)",
   "linear-gradient(135deg, #fbbf24, #f97316)",
 ];
+
+/* ───── Slot type ───── */
+type TimeSlot = { start: string; end: string }; // "HH:MM"
+
+function formatSlotLabel(slot: TimeSlot) {
+  return `${formatTimeLabel(slot.start)} - ${formatTimeLabel(slot.end)}`;
+}
+
+function slotKey(slot: TimeSlot) {
+  return `${slot.start}-${slot.end}`;
+}
 
 function RoutinePage() {
   const groups = useRoutineGroups();
@@ -196,14 +207,15 @@ function RoutineTableDialog({
   const latest = allDates[allDates.length - 1] ?? todayISO();
   const [weekOffset, setWeekOffset] = useState(0);
 
-  const { weekDates, times, cellMap, hasNext, hasPrev } = useMemo(() => {
+  const { weekDates, timeSlots, cellMap, hasNext, hasPrev } = useMemo(() => {
     const startDate = addDays(earliest, weekOffset * 7);
     const weekDates: string[] = [];
     for (let i = 0; i < 7; i++) weekDates.push(addDays(startDate, i));
 
-    const timeSet = new Set<string>();
-    routines.forEach((r) => timeSet.add(r.time));
-    const times = Array.from(timeSet).sort();
+    // The "time" field stores "HH:MM-HH:MM" for slot-based or "HH:MM" for legacy
+    const slotSet = new Set<string>();
+    routines.forEach((r) => slotSet.add(r.time));
+    const timeSlots = Array.from(slotSet).sort();
 
     const cellMap = new Map<string, RoutineEntry[]>();
     routines.forEach((r) => {
@@ -215,8 +227,17 @@ function RoutineTableDialog({
 
     const hasNext = addDays(startDate, 7) <= addDays(latest, 6);
     const hasPrev = weekOffset > 0;
-    return { weekDates, times, cellMap, hasNext, hasPrev };
+    return { weekDates, timeSlots, cellMap, hasNext, hasPrev };
   }, [routines, weekOffset, earliest, latest]);
+
+  function formatSlotHeader(slot: string) {
+    // slot is "HH:MM-HH:MM" or legacy "HH:MM"
+    if (slot.includes("-")) {
+      const [s, e] = slot.split("-");
+      return `${formatTimeLabel(s)} - ${formatTimeLabel(e)}`;
+    }
+    return formatTimeLabel(slot);
+  }
 
   return (
     <Dialog open onOpenChange={() => onClose()}>
@@ -228,7 +249,7 @@ function RoutineTableDialog({
           <DialogDescription className="text-muted-foreground">৭ দিনের সময়সূচী</DialogDescription>
         </DialogHeader>
 
-        {times.length === 0 ? (
+        {timeSlots.length === 0 ? (
           <p className="text-center text-muted-foreground py-8">এই রুটিনে কোনো এন্ট্রি নেই।</p>
         ) : (
           <>
@@ -239,9 +260,9 @@ function RoutineTableDialog({
                     <th className="border border-sky-200 bg-gradient-to-r from-sky-100 to-indigo-100 px-2 py-2 text-left font-bold text-sky-800 min-w-[90px] rounded-tl-xl">
                       📅 তারিখ
                     </th>
-                    {times.map((t) => (
+                    {timeSlots.map((t) => (
                       <th key={t} className="border border-sky-200 bg-gradient-to-r from-sky-100 to-indigo-100 px-2 py-2 text-center font-bold text-sky-800 min-w-[100px]">
-                        🕐 {formatTimeLabel(t)}
+                        🕐 {formatSlotHeader(t)}
                       </th>
                     ))}
                   </tr>
@@ -255,7 +276,7 @@ function RoutineTableDialog({
                           {formatDateLabel(d)}
                           {isToday && <span className="ml-1 text-[10px] text-amber-600 font-bold">(আজ)</span>}
                         </td>
-                        {times.map((t) => {
+                        {timeSlots.map((t) => {
                           const cell = cellMap.get(`${d}|${t}`) ?? [];
                           return (
                             <td key={t} className="border border-sky-200 px-1 py-1 align-top">
@@ -265,12 +286,7 @@ function RoutineTableDialog({
                                 <div className="flex flex-wrap gap-0.5">
                                   {cell.map((c) => (
                                     <span key={c.id} className="inline-block rounded-lg bg-gradient-to-r from-sky-100 to-blue-100 border border-sky-200 px-1.5 py-0.5 text-[11px] leading-tight text-sky-900">
-                                      <MathText>{c.subject}</MathText>
-                                      {c.topic && (
-                                        <span className="block text-sky-600 text-[10px] truncate max-w-[120px]">
-                                          <MathText>{c.topic}</MathText>
-                                        </span>
-                                      )}
+                                      <MathText>{c.topic || c.subject}</MathText>
                                     </span>
                                   ))}
                                 </div>
@@ -308,7 +324,7 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
   return (
     <Dialog open onOpenChange={close}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-auto">
         <DialogHeader>
           <DialogTitle className="text-foreground flex items-center gap-2">
             <Sparkles className="size-5 text-indigo-500" /> নতুন রুটিন তৈরি করো
@@ -348,19 +364,74 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   );
 }
 
+/* ═══════════ Daily Study Slots Editor ═══════════ */
+function DailySlotEditor({ slots, onChange }: { slots: TimeSlot[]; onChange: (s: TimeSlot[]) => void }) {
+  function addSlot() {
+    // Default next slot: if last slot exists, start 30min after its end
+    const last = slots[slots.length - 1];
+    let start = "19:00";
+    let end = "20:30";
+    if (last) {
+      const [h, m] = last.end.split(":").map(Number);
+      const startMin = h * 60 + m + 30;
+      const endMin = startMin + 90;
+      start = `${String(Math.floor(startMin / 60) % 24).padStart(2, "0")}:${String(startMin % 60).padStart(2, "0")}`;
+      end = `${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+    }
+    onChange([...slots, { start, end }]);
+  }
+
+  function removeSlot(idx: number) {
+    onChange(slots.filter((_, i) => i !== idx));
+  }
+
+  function updateSlot(idx: number, field: "start" | "end", val: string) {
+    const next = slots.map((s, i) => i === idx ? { ...s, [field]: val } : s);
+    onChange(next);
+  }
+
+  return (
+    <div className="space-y-2">
+      <Label className="text-foreground font-semibold flex items-center gap-1.5">
+        <Clock className="size-4 text-sky-500" /> দৈনিক পড়ার স্লট (Daily Study Slots)
+      </Label>
+      {slots.map((slot, idx) => (
+        <div key={idx} className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/40 px-2 py-1.5">
+          <span className="text-xs text-sky-700 font-medium shrink-0">স্লট {idx + 1}</span>
+          <Input type="time" value={slot.start} onChange={(e) => updateSlot(idx, "start", e.target.value)} className="h-8 text-xs border-sky-200 w-[100px]" />
+          <span className="text-xs text-muted-foreground">—</span>
+          <Input type="time" value={slot.end} onChange={(e) => updateSlot(idx, "end", e.target.value)} className="h-8 text-xs border-sky-200 w-[100px]" />
+          <Button size="icon" variant="ghost" className="size-7 text-red-400 hover:text-red-600 hover:bg-red-50" onClick={() => removeSlot(idx)}>
+            <Trash2 className="size-3.5" />
+          </Button>
+        </div>
+      ))}
+      <Button variant="outline" size="sm" onClick={addSlot} className="border-sky-300 text-sky-700 hover:bg-sky-50 w-full">
+        <Plus className="size-3.5" /> স্লট যোগ করো
+      </Button>
+    </div>
+  );
+}
+
 /* ═══════════ Revision Form — linked to SavedSyllabus ═══════════ */
 function RevisionForm({ onDone }: { onDone: () => void }) {
   const savedSyllabi = useSavedSyllabi();
   const [selectedSyllabusId, setSelectedSyllabusId] = useState("");
   const [daysRemaining, setDaysRemaining] = useState(14);
-  const [studyHours, setStudyHours] = useState(4);
-  const [startTime, setStartTime] = useState("18:00");
+  const [slots, setSlots] = useState<TimeSlot[]>([
+    { start: "19:00", end: "20:30" },
+    { start: "21:00", end: "23:00" },
+  ]);
 
   const selectedSyllabus: SavedSyllabus | undefined = savedSyllabi.find((s) => s.id === selectedSyllabusId);
 
   function submit() {
     if (!selectedSyllabus) {
       toast.error("পরীক্ষার সিলেবাস নির্বাচন করো");
+      return;
+    }
+    if (slots.length === 0) {
+      toast.error("অন্তত একটি পড়ার স্লট যোগ করো");
       return;
     }
 
@@ -385,30 +456,70 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
       return;
     }
 
+    const totalSlots = daysRemaining * slots.length;
+
+    // Build the schedule: 1 subject per day, fill ALL days
+    // Each chapter may span multiple slots if totalSlots > totalChapters
+    // "Chapter Name (x/n)" notation for multi-slot chapters
+
+    // Distribute chapters across totalSlots
+    // Each chapter gets at least 1 slot; extra slots spread evenly
+    const slotsPerChapter = new Array(chapters.length).fill(0);
+    let remaining = totalSlots;
+    // First pass: 1 slot each
+    for (let i = 0; i < chapters.length; i++) {
+      slotsPerChapter[i] = 1;
+      remaining--;
+    }
+    // Spread remaining slots round-robin
+    let idx = 0;
+    while (remaining > 0) {
+      slotsPerChapter[idx % chapters.length]++;
+      remaining--;
+      idx++;
+    }
+
     const group = addGroup({
       name: selectedSyllabus.examName,
       type: "revision",
       createdAt: todayISO(),
     });
 
-    const slotsPerDay = Math.max(1, Math.floor(studyHours / 1.5));
+    // Now assign slots day by day
+    // Rule: only ONE subject per day (all slots in a day = same chapter or continuation)
     const entries: { groupId: string; subject: string; topic: string; dayISO: string; time: string }[] = [];
 
-    let chIdx = 0;
-    for (let day = 0; day < daysRemaining && chIdx < chapters.length; day++) {
-      for (let slot = 0; slot < slotsPerDay && chIdx < chapters.length; slot++) {
-        const [h, m] = startTime.split(":").map(Number);
-        const slotH = h + Math.floor(slot * 1.5);
-        const slotM = m + (slot % 2 === 1 ? 30 : 0);
-        const time = `${String(slotH % 24).padStart(2, "0")}:${String(slotM % 60).padStart(2, "0")}`;
+    // Flatten: for each chapter, create slotsPerChapter[i] slot-entries
+    type SlotAssignment = { subject: string; topic: string; partIndex: number; totalParts: number };
+    const allAssignments: SlotAssignment[] = [];
+    for (let i = 0; i < chapters.length; i++) {
+      const n = slotsPerChapter[i];
+      for (let p = 0; p < n; p++) {
+        allAssignments.push({
+          subject: chapters[i].subject,
+          topic: chapters[i].topic,
+          partIndex: p + 1,
+          totalParts: n,
+        });
+      }
+    }
+
+    // Fill day-by-day, slots.length slots per day
+    for (let dayIdx = 0; dayIdx < daysRemaining; dayIdx++) {
+      for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
+        const assignIdx = dayIdx * slots.length + slotIdx;
+        if (assignIdx >= allAssignments.length) break;
+        const a = allAssignments[assignIdx];
+        const topicLabel = a.totalParts > 1
+          ? `${a.topic} (${a.partIndex}/${a.totalParts})`
+          : a.topic;
         entries.push({
           groupId: group.id,
-          subject: chapters[chIdx].subject,
-          topic: chapters[chIdx].topic,
-          dayISO: addDays(todayISO(), day),
-          time,
+          subject: a.subject,
+          topic: topicLabel,
+          dayISO: addDays(todayISO(), dayIdx),
+          time: `${slots[slotIdx].start}-${slots[slotIdx].end}`,
         });
-        chIdx++;
       }
     }
 
@@ -476,20 +587,13 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <Label className="text-foreground">পরীক্ষার আগে দিন বাকি</Label>
-          <Input type="number" min={1} max={365} value={daysRemaining} onChange={(e) => setDaysRemaining(Number(e.target.value) || 1)} className="border-sky-200 focus:ring-sky-400" />
-        </div>
-        <div>
-          <Label className="text-foreground">দৈনিক পড়ার ঘণ্টা</Label>
-          <Input type="number" min={1} max={16} value={studyHours} onChange={(e) => setStudyHours(Number(e.target.value) || 1)} className="border-sky-200 focus:ring-sky-400" />
-        </div>
-      </div>
       <div>
-        <Label className="text-foreground">শুরুর সময়</Label>
-        <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="border-sky-200 focus:ring-sky-400" />
+        <Label className="text-foreground">পরীক্ষার আগে দিন বাকি</Label>
+        <Input type="number" min={1} max={365} value={daysRemaining} onChange={(e) => setDaysRemaining(Number(e.target.value) || 1)} className="border-sky-200 focus:ring-sky-400" />
       </div>
+
+      <DailySlotEditor slots={slots} onChange={setSlots} />
+
       <Button className="w-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white border-0 shadow-md hover:shadow-lg" onClick={submit}>
         সংরক্ষণ করুন
       </Button>
@@ -501,8 +605,10 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
 function CustomForm({ onDone }: { onDone: () => void }) {
   const [selectedPaper, setSelectedPaper] = useState("");
   const [selectedChapters, setSelectedChapters] = useState<string[]>([]);
-  const [dayISO, setDayISO] = useState(todayISO());
-  const [time, setTime] = useState("19:00");
+  const [daysRemaining, setDaysRemaining] = useState(7);
+  const [slots, setSlots] = useState<TimeSlot[]>([
+    { start: "19:00", end: "20:30" },
+  ]);
 
   const paperOpt = PAPER_OPTIONS.find((p) => p.value === selectedPaper);
   const subject = paperOpt ? SCIENCE_SUBJECTS.find((s) => s.id === paperOpt.subjectId) : undefined;
@@ -520,22 +626,44 @@ function CustomForm({ onDone }: { onDone: () => void }) {
   function submit() {
     if (!subject || !paper) { toast.error("বিষয় নির্বাচন করো"); return; }
     if (selectedChapters.length === 0) { toast.error("অন্তত একটি অধ্যায় নির্বাচন করো"); return; }
+    if (slots.length === 0) { toast.error("অন্তত একটি পড়ার স্লট যোগ করো"); return; }
 
     const displayName = subject.papers.length > 1 ? `${subject.name} ${paper.name}` : subject.name;
     const group = addGroup({ name: `দৈনিক রুটিন — ${displayName}`, type: "custom", createdAt: todayISO() });
 
-    const entries = selectedChapters.map((chId, idx) => {
-      const ch = chapters.find((c) => c.id === chId);
-      const [h, m] = time.split(":").map(Number);
-      const slotH = h + idx;
-      return {
-        groupId: group.id,
-        subject: displayName,
-        topic: ch?.label ?? "",
-        dayISO,
-        time: `${String(slotH % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
-      };
-    });
+    const totalSlots = daysRemaining * slots.length;
+    const slotsPerChapter = new Array(selectedChapters.length).fill(0);
+    let rem = totalSlots;
+    for (let i = 0; i < selectedChapters.length; i++) { slotsPerChapter[i] = 1; rem--; }
+    let ri = 0;
+    while (rem > 0) { slotsPerChapter[ri % selectedChapters.length]++; rem--; ri++; }
+
+    type SlotAssignment = { topic: string; partIndex: number; totalParts: number };
+    const allAssignments: SlotAssignment[] = [];
+    for (let i = 0; i < selectedChapters.length; i++) {
+      const ch = chapters.find((c) => c.id === selectedChapters[i]);
+      const n = slotsPerChapter[i];
+      for (let p = 0; p < n; p++) {
+        allAssignments.push({ topic: ch?.label ?? "", partIndex: p + 1, totalParts: n });
+      }
+    }
+
+    const entries: { groupId: string; subject: string; topic: string; dayISO: string; time: string }[] = [];
+    for (let dayIdx = 0; dayIdx < daysRemaining; dayIdx++) {
+      for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
+        const assignIdx = dayIdx * slots.length + slotIdx;
+        if (assignIdx >= allAssignments.length) break;
+        const a = allAssignments[assignIdx];
+        const topicLabel = a.totalParts > 1 ? `${a.topic} (${a.partIndex}/${a.totalParts})` : a.topic;
+        entries.push({
+          groupId: group.id,
+          subject: displayName,
+          topic: topicLabel,
+          dayISO: addDays(todayISO(), dayIdx),
+          time: `${slots[slotIdx].start}-${slots[slotIdx].end}`,
+        });
+      }
+    }
 
     addRoutineBulk(entries);
     toast.success(`দৈনিক রুটিন তৈরি হয়েছে — ${entries.length} টি এন্ট্রি`);
@@ -572,16 +700,12 @@ function CustomForm({ onDone }: { onDone: () => void }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <Label className="text-foreground">তারিখ</Label>
-          <Input type="date" value={dayISO} onChange={(e) => setDayISO(e.target.value)} className="border-emerald-200 focus:ring-emerald-400" />
-        </div>
-        <div>
-          <Label className="text-foreground">শুরুর সময়</Label>
-          <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="border-emerald-200 focus:ring-emerald-400" />
-        </div>
+      <div>
+        <Label className="text-foreground">দিন বাকি (Remaining Days)</Label>
+        <Input type="number" min={1} max={365} value={daysRemaining} onChange={(e) => setDaysRemaining(Number(e.target.value) || 1)} className="border-emerald-200 focus:ring-emerald-400" />
       </div>
+
+      <DailySlotEditor slots={slots} onChange={setSlots} />
 
       <Button className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-0 shadow-md hover:shadow-lg" onClick={submit}>
         সংরক্ষণ করুন
