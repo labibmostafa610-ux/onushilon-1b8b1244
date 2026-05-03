@@ -148,8 +148,7 @@ function Dashboard() {
         {/* Routine — left middle */}
         <Link
           to="/routine"
-          className="block rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-          style={{ borderColor: "color-mix(in oklab, var(--chart-2) 45%, transparent)" }}
+          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
