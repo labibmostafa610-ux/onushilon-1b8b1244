@@ -97,6 +97,18 @@ function slotKey(slot: TimeSlot) {
   return `${slot.start}-${slot.end}`;
 }
 
+function slotDurationMin(slot: TimeSlot): number {
+  const [sh, sm] = slot.start.split(":").map(Number);
+  const [eh, em] = slot.end.split(":").map(Number);
+  return (eh * 60 + em) - (sh * 60 + sm);
+}
+
+function addMinutesToTime(time: string, minutes: number): string {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + minutes;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function RoutinePage() {
   const groups = useRoutineGroups();
   const routines = useRoutines();
@@ -435,8 +447,8 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
       return;
     }
 
-    // Gather chapters from the saved syllabus selections
-    const chapters: { subject: string; topic: string }[] = [];
+    // Gather chapters grouped by subject
+    const subjectMap = new Map<string, { subject: string; chapters: string[] }>();
     for (const sel of selectedSyllabus.selections) {
       const subj = SCIENCE_SUBJECTS.find((s) => s.id === sel.subjectId);
       if (!subj) continue;
@@ -446,38 +458,83 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
       for (const chId of sel.chapterIds) {
         const ch = paper.chapters.find((c) => c.id === chId);
         if (ch) {
-          chapters.push({ subject: displayName, topic: ch.name });
+          const existing = subjectMap.get(displayName);
+          if (existing) {
+            existing.chapters.push(ch.name);
+          } else {
+            subjectMap.set(displayName, { subject: displayName, chapters: [ch.name] });
+          }
         }
       }
     }
 
-    if (chapters.length === 0) {
+    const subjects = Array.from(subjectMap.values());
+    if (subjects.length === 0) {
       toast.error("এই সিলেবাসে কোনো অধ্যায় পাওয়া যায়নি");
       return;
     }
 
-    const totalSlots = daysRemaining * slots.length;
-
-    // Build the schedule: 1 subject per day, fill ALL days
-    // Each chapter may span multiple slots if totalSlots > totalChapters
-    // "Chapter Name (x/n)" notation for multi-slot chapters
-
-    // Distribute chapters across totalSlots
-    // Each chapter gets at least 1 slot; extra slots spread evenly
-    const slotsPerChapter = new Array(chapters.length).fill(0);
-    let remaining = totalSlots;
-    // First pass: 1 slot each
-    for (let i = 0; i < chapters.length; i++) {
-      slotsPerChapter[i] = 1;
-      remaining--;
+    // Smart slot splitting: if subjects > slots, split long slots
+    let effectiveSlots = [...slots];
+    if (subjects.length > effectiveSlots.length) {
+      while (effectiveSlots.length < subjects.length) {
+        // Find the longest slot and split it
+        let longestIdx = 0;
+        let longestDur = 0;
+        for (let i = 0; i < effectiveSlots.length; i++) {
+          const dur = slotDurationMin(effectiveSlots[i]);
+          if (dur > longestDur) { longestDur = dur; longestIdx = i; }
+        }
+        if (longestDur < 30) break; // can't split further
+        const s = effectiveSlots[longestIdx];
+        const mid = addMinutesToTime(s.start, Math.floor(longestDur / 2));
+        effectiveSlots.splice(longestIdx, 1, { start: s.start, end: mid }, { start: mid, end: s.end });
+      }
     }
-    // Spread remaining slots round-robin
-    let idx = 0;
-    while (remaining > 0) {
-      slotsPerChapter[idx % chapters.length]++;
-      remaining--;
-      idx++;
+
+    const slotsPerDay = effectiveSlots.length;
+    const totalSlots = daysRemaining * slotsPerDay;
+
+    // Calculate total units needed: each chapter = 1 unit base, distribute extra proportionally
+    const allChapters: { subject: string; topic: string }[] = [];
+    for (const s of subjects) {
+      for (const ch of s.chapters) {
+        allChapters.push({ subject: s.subject, topic: ch });
+      }
     }
+
+    // Each chapter gets totalSlots/totalChapters units (at least 1)
+    const unitsPerChapter = new Array(allChapters.length).fill(1);
+    let remaining = totalSlots - allChapters.length;
+    if (remaining > 0) {
+      let ri = 0;
+      while (remaining > 0) {
+        unitsPerChapter[ri % allChapters.length]++;
+        remaining--;
+        ri++;
+      }
+    }
+
+    // Build a queue per subject: list of { topic, partIndex, totalParts }
+    type UnitEntry = { subject: string; topic: string; partIndex: number; totalParts: number };
+    const subjectQueues = new Map<string, UnitEntry[]>();
+    let chIdx = 0;
+    for (const s of subjects) {
+      const queue: UnitEntry[] = [];
+      for (const ch of s.chapters) {
+        const n = unitsPerChapter[chIdx];
+        for (let p = 0; p < n; p++) {
+          queue.push({ subject: s.subject, topic: ch, partIndex: p + 1, totalParts: n });
+        }
+        chIdx++;
+      }
+      subjectQueues.set(s.subject, queue);
+    }
+
+    // Round-robin subjects across days, each day gets variety
+    const subjectOrder = subjects.map((s) => s.subject);
+    const queuePointers = new Map<string, number>();
+    for (const s of subjectOrder) queuePointers.set(s, 0);
 
     const group = addGroup({
       name: selectedSyllabus.examName,
@@ -485,41 +542,76 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
       createdAt: todayISO(),
     });
 
-    // Now assign slots day by day
-    // Rule: only ONE subject per day (all slots in a day = same chapter or continuation)
     const entries: { groupId: string; subject: string; topic: string; dayISO: string; time: string }[] = [];
+    let subjectRotation = 0; // tracks which subject starts each day
 
-    // Flatten: for each chapter, create slotsPerChapter[i] slot-entries
-    type SlotAssignment = { subject: string; topic: string; partIndex: number; totalParts: number };
-    const allAssignments: SlotAssignment[] = [];
-    for (let i = 0; i < chapters.length; i++) {
-      const n = slotsPerChapter[i];
-      for (let p = 0; p < n; p++) {
-        allAssignments.push({
-          subject: chapters[i].subject,
-          topic: chapters[i].topic,
-          partIndex: p + 1,
-          totalParts: n,
-        });
-      }
-    }
-
-    // Fill day-by-day, slots.length slots per day
     for (let dayIdx = 0; dayIdx < daysRemaining; dayIdx++) {
-      for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
-        const assignIdx = dayIdx * slots.length + slotIdx;
-        if (assignIdx >= allAssignments.length) break;
-        const a = allAssignments[assignIdx];
-        const topicLabel = a.totalParts > 1
-          ? `${a.topic} (${a.partIndex}/${a.totalParts})`
-          : a.topic;
+      const dayISO = addDays(todayISO(), dayIdx);
+      const usedSubjectsToday = new Set<string>();
+
+      for (let slotIdx = 0; slotIdx < slotsPerDay; slotIdx++) {
+        // Pick subject: round-robin, skip subjects already used today unless all used
+        let picked: string | null = null;
+        for (let attempt = 0; attempt < subjectOrder.length; attempt++) {
+          const candidate = subjectOrder[(subjectRotation + attempt) % subjectOrder.length];
+          const queue = subjectQueues.get(candidate)!;
+          const ptr = queuePointers.get(candidate)!;
+          if (ptr < queue.length && !usedSubjectsToday.has(candidate)) {
+            picked = candidate;
+            subjectRotation = (subjectRotation + attempt + 1) % subjectOrder.length;
+            break;
+          }
+        }
+        // If all subjects used today or exhausted, pick any with remaining units
+        if (!picked) {
+          for (let attempt = 0; attempt < subjectOrder.length; attempt++) {
+            const candidate = subjectOrder[(subjectRotation + attempt) % subjectOrder.length];
+            const queue = subjectQueues.get(candidate)!;
+            const ptr = queuePointers.get(candidate)!;
+            if (ptr < queue.length) {
+              picked = candidate;
+              subjectRotation = (subjectRotation + attempt + 1) % subjectOrder.length;
+              break;
+            }
+          }
+        }
+        if (!picked) continue; // all done
+
+        const queue = subjectQueues.get(picked)!;
+        const ptr = queuePointers.get(picked)!;
+        const unit = queue[ptr];
+
+        // Check slot duration for proportional labeling
+        const slotDur = slotDurationMin(effectiveSlots[slotIdx]);
+        const baseUnit = 60; // 1 hour = 1 unit
+        const slotUnits = Math.max(1, Math.round(slotDur / baseUnit));
+
+        // Consume multiple queue entries if slot is long (>1 unit) and same chapter continues
+        let consumed = 1;
+        if (slotUnits > 1) {
+          // Check if next entries are same chapter continuation
+          while (consumed < slotUnits && ptr + consumed < queue.length) {
+            const next = queue[ptr + consumed];
+            if (next.topic === unit.topic) {
+              consumed++;
+            } else break;
+          }
+        }
+
+        const topicLabel = unit.totalParts > 1
+          ? `${unit.topic} (${unit.partIndex}${consumed > 1 ? `-${unit.partIndex + consumed - 1}` : ""}/${unit.totalParts})`
+          : unit.topic;
+
         entries.push({
           groupId: group.id,
-          subject: a.subject,
+          subject: unit.subject,
           topic: topicLabel,
-          dayISO: addDays(todayISO(), dayIdx),
-          time: `${slots[slotIdx].start}-${slots[slotIdx].end}`,
+          dayISO,
+          time: `${effectiveSlots[slotIdx].start}-${effectiveSlots[slotIdx].end}`,
         });
+
+        queuePointers.set(picked, ptr + consumed);
+        usedSubjectsToday.add(picked);
       }
     }
 
