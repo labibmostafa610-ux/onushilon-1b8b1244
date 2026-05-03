@@ -338,30 +338,30 @@ function TodayScheduleCard() {
   if (todayRoutines.length === 0) return null;
 
   return (
-    <section className="mb-5 rounded-2xl border border-border bg-card p-4">
+    <section className="mb-5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-4">
       <div className="mb-3 flex items-center gap-2">
         <SectionHeader
           icon={<Clock className="h-4 w-4" />}
           title="আজকের সময়সূচী"
-          tone="var(--success)"
+          tone="oklch(0.65 0.18 160)"
         />
       </div>
-      <div className="overflow-auto">
+      <div className="overflow-auto rounded-xl border border-emerald-200">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead className="text-foreground font-semibold">সময়</TableHead>
-              <TableHead className="text-foreground font-semibold">বিষয়</TableHead>
-              <TableHead className="text-foreground font-semibold">অধ্যায় / টপিক</TableHead>
+            <TableRow className="bg-gradient-to-r from-emerald-100 to-teal-100 border-b border-emerald-200">
+              <TableHead className="text-emerald-800 font-bold">🕐 সময়</TableHead>
+              <TableHead className="text-emerald-800 font-bold">📖 বিষয়</TableHead>
+              <TableHead className="text-emerald-800 font-bold">📝 অধ্যায় / টপিক</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {todayRoutines.map((r) => (
-              <TableRow key={r.id}>
+            {todayRoutines.map((r, idx) => (
+              <TableRow key={r.id} className={idx % 2 === 0 ? "bg-white" : "bg-emerald-50/40"}>
                 <TableCell className="font-semibold text-foreground whitespace-nowrap">
                   {formatTimeLabel(r.time)}
                 </TableCell>
-                <TableCell className="text-foreground">
+                <TableCell className="text-foreground font-medium">
                   <MathText>{r.subject}</MathText>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
