@@ -218,8 +218,7 @@ function Dashboard() {
       {/* History segment — between Routine/Syllabus and Leaderboard */}
       <Link
         to="/history"
-        className="mb-6 flex items-center gap-3 rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-4) 45%, transparent)" }}
+        className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
       >
         <span
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
