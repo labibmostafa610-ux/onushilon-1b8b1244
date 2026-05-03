@@ -44,6 +44,7 @@ export type SavedSyllabus = {
 const GROUP_KEY = "onushilon.routineGroups.v1";
 const ROUTINE_KEY = "onushilon.routines.v1";
 const SYLLABUS_KEY = "onushilon.syllabus.v1";
+const SAVED_SYLLABUS_KEY = "onushilon.savedSyllabus.v1";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
