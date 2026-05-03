@@ -119,20 +119,20 @@ function Dashboard() {
       )}
 
       {/* Streak chip */}
-      <div className="mb-5 flex items-center justify-between rounded-2xl border border-border bg-card p-4">
+      <div className="mb-5 flex items-center justify-between rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4">
         <div>
-          <p className="text-xs text-muted-foreground">আজকের লক্ষ্য</p>
+          <p className="text-xs text-amber-600">আজকের লক্ষ্য</p>
           <p className="text-sm font-semibold text-foreground">৩টি কাজ শেষ করো</p>
         </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-warning/15 px-3 py-1.5">
-          <Flame className="h-4 w-4 text-warning" />
-          <span className="text-sm font-semibold text-warning">৭ দিন</span>
+        <div className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1.5 shadow-sm">
+          <Flame className="h-4 w-4 text-white" />
+          <span className="text-sm font-semibold text-white">৭ দিন</span>
         </div>
       </div>
 
       {/* AI Encouragement */}
-      <div className="mb-4 flex items-start gap-3 rounded-2xl border border-brand/20 bg-accent/40 p-4">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground">
+      <div className="mb-4 flex items-start gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 p-4">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 text-white">
           <Sparkles className="h-4 w-4" />
         </span>
         <p className="text-sm text-foreground">
@@ -148,13 +148,12 @@ function Dashboard() {
         {/* Routine — left middle */}
         <Link
           to="/routine"
-          className="block rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-          style={{ borderColor: "color-mix(in oklab, var(--chart-2) 45%, transparent)" }}
+          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
             title="আজকের রুটিন"
-            tone="var(--chart-2)"
+            tone="oklch(0.65 0.18 230)"
           />
           <div className="mt-3 space-y-2.5">
             {routinesQ.isLoading ? (
@@ -182,13 +181,12 @@ function Dashboard() {
         {/* Syllabus — right middle */}
         <Link
           to="/syllabus"
-          className="block rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-          style={{ borderColor: "color-mix(in oklab, var(--chart-3) 45%, transparent)" }}
+          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
           <SectionHeader
             icon={<BookCheck className="h-4 w-4" />}
             title="সিলেবাস"
-            tone="var(--chart-3)"
+            tone="oklch(0.65 0.18 160)"
           />
           <div className="mt-3 space-y-3">
             {syllabusQ.isLoading ? (
@@ -220,15 +218,10 @@ function Dashboard() {
       {/* History segment — between Routine/Syllabus and Leaderboard */}
       <Link
         to="/history"
-        className="mb-6 flex items-center gap-3 rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-4) 45%, transparent)" }}
+        className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
       >
         <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            background: "color-mix(in oklab, var(--chart-4) 18%, transparent)",
-            color: "var(--chart-4)",
-          }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white"
         >
           <HistoryIcon className="h-5 w-5" />
         </span>
@@ -243,14 +236,13 @@ function Dashboard() {
 
       {/* Leaderboard — bottom middle */}
       <section
-        className="rounded-2xl border-2 bg-card p-4"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-1) 45%, transparent)" }}
+        className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4"
       >
         <div className="mb-3 flex items-center justify-between">
           <SectionHeader
             icon={<Trophy className="h-4 w-4" />}
             title="সেরাদের তালিকা"
-            tone="var(--chart-1)"
+            tone="oklch(0.7 0.15 70)"
           />
         </div>
         <div className="space-y-2.5">
@@ -338,30 +330,30 @@ function TodayScheduleCard() {
   if (todayRoutines.length === 0) return null;
 
   return (
-    <section className="mb-5 rounded-2xl border border-border bg-card p-4">
+    <section className="mb-5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-4">
       <div className="mb-3 flex items-center gap-2">
         <SectionHeader
           icon={<Clock className="h-4 w-4" />}
           title="আজকের সময়সূচী"
-          tone="var(--success)"
+          tone="oklch(0.65 0.18 160)"
         />
       </div>
-      <div className="overflow-auto">
+      <div className="overflow-auto rounded-xl border border-emerald-200">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead className="text-foreground font-semibold">সময়</TableHead>
-              <TableHead className="text-foreground font-semibold">বিষয়</TableHead>
-              <TableHead className="text-foreground font-semibold">অধ্যায় / টপিক</TableHead>
+            <TableRow className="bg-gradient-to-r from-emerald-100 to-teal-100 border-b border-emerald-200">
+              <TableHead className="text-emerald-800 font-bold">🕐 সময়</TableHead>
+              <TableHead className="text-emerald-800 font-bold">📖 বিষয়</TableHead>
+              <TableHead className="text-emerald-800 font-bold">📝 অধ্যায় / টপিক</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {todayRoutines.map((r) => (
-              <TableRow key={r.id}>
+            {todayRoutines.map((r, idx) => (
+              <TableRow key={r.id} className={idx % 2 === 0 ? "bg-white" : "bg-emerald-50/40"}>
                 <TableCell className="font-semibold text-foreground whitespace-nowrap">
                   {formatTimeLabel(r.time)}
                 </TableCell>
-                <TableCell className="text-foreground">
+                <TableCell className="text-foreground font-medium">
                   <MathText>{r.subject}</MathText>
                 </TableCell>
                 <TableCell className="text-muted-foreground">

@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChevronLeft, Plus, Trash2, ChevronRight, Calendar } from "lucide-react";
+import { ChevronLeft, Plus, Trash2, ChevronRight, Calendar, Sparkles, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { MathText } from "@/components/MathText";
 import {
@@ -29,11 +29,12 @@ import {
   deleteGroup,
   useRoutineGroups,
   useRoutines,
-  useSyllabus,
+  useSavedSyllabi,
   formatTimeLabel,
   formatDateLabel,
   type RoutineEntry,
   type RoutineGroup,
+  type SavedSyllabus,
 } from "@/lib/onushilonStore";
 import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
 
@@ -61,7 +62,7 @@ function addDays(iso: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 
-/* ───── Build flat paper list for Custom form dropdown ───── */
+/* ───── Paper options for Custom form ───── */
 function buildPaperOptions() {
   const opts: { value: string; label: string; subjectId: string; paperId: string }[] = [];
   for (const s of SCIENCE_SUBJECTS) {
@@ -76,6 +77,14 @@ function buildPaperOptions() {
   return opts;
 }
 const PAPER_OPTIONS = buildPaperOptions();
+
+const CARD_GRADIENTS = [
+  "linear-gradient(135deg, #38bdf8, #818cf8)",
+  "linear-gradient(135deg, #34d399, #2dd4bf)",
+  "linear-gradient(135deg, #fb923c, #f472b6)",
+  "linear-gradient(135deg, #a78bfa, #f472b6)",
+  "linear-gradient(135deg, #fbbf24, #f97316)",
+];
 
 function RoutinePage() {
   const groups = useRoutineGroups();
@@ -99,40 +108,50 @@ function RoutinePage() {
             <h1 className="text-2xl font-bold text-foreground">আমার পড়ার রুটিন</h1>
             <p className="text-sm text-muted-foreground mt-1">রুটিন তৈরি করো এবং পরিচালনা করো।</p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" /> Create Routine
+          <Button
+            onClick={() => setCreateOpen(true)}
+            className="bg-gradient-to-r from-sky-500 to-indigo-500 text-white border-0 shadow-md hover:shadow-lg transition-shadow"
+          >
+            <Plus className="size-4" /> রুটিন তৈরি করো
           </Button>
         </div>
 
         <section>
           <h2 className="text-lg font-semibold text-foreground mb-3 flex items-center gap-2">
-            <Calendar className="size-5" /> আপনার রুটিনসমূহ
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-500 text-white">
+              <Calendar className="size-4" />
+            </span>
+            আপনার রুটিনসমূহ
           </h2>
           {groups.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">
-              এখনো কোনো রুটিন নেই। উপরের <span className="font-medium text-foreground">Create Routine</span> বাটন চাপো।
+            <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/50 p-8 text-center text-muted-foreground">
+              এখনো কোনো রুটিন নেই। উপরের <span className="font-semibold text-sky-600">রুটিন তৈরি করো</span> বাটন চাপো।
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {groups.map((g) => {
+              {groups.map((g, idx) => {
                 const count = routines.filter((r) => r.groupId === g.id).length;
+                const gradient = CARD_GRADIENTS[idx % CARD_GRADIENTS.length];
                 return (
                   <div
                     key={g.id}
-                    className="rounded-xl border border-border bg-card p-4 cursor-pointer hover:bg-accent/30 transition-colors"
+                    className="rounded-2xl p-4 cursor-pointer hover:scale-[1.02] transition-all shadow-md text-white relative overflow-hidden"
+                    style={{ background: gradient }}
                     onClick={() => setViewGroup(g)}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="absolute inset-0 bg-white/10 backdrop-blur-[1px]" />
+                    <div className="relative z-10 flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-foreground truncate">{g.name}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {g.type === "revision" ? "রিভিশন রুটিন" : "কাস্টমাইজড রুটিন"} • {formatDateLabel(g.createdAt)}
+                        <p className="font-bold text-white truncate text-base">{g.name}</p>
+                        <p className="text-xs text-white/80 mt-1">
+                          {g.type === "revision" ? "📚 রিভিশন রুটিন" : "✏️ কাস্টমাইজড রুটিন"} • {formatDateLabel(g.createdAt)}
                         </p>
-                        <p className="text-xs text-muted-foreground">{count} টি এন্ট্রি</p>
+                        <p className="text-xs text-white/70 mt-0.5">{count} টি এন্ট্রি</p>
                       </div>
                       <Button
                         size="icon"
                         variant="ghost"
+                        className="text-white/80 hover:text-white hover:bg-white/20"
                         onClick={(e) => { e.stopPropagation(); deleteGroup(g.id); toast.success("রুটিন মুছে ফেলা হয়েছে"); }}
                         aria-label="delete"
                       >
@@ -160,7 +179,9 @@ function RoutinePage() {
   );
 }
 
-/* ═══════════ 7-Day Table — Dates as ROWS, Time Slots as COLUMNS ═══════════ */
+/* ═══════════ 7-Day Table ═══════════ */
+const ROW_COLORS = ["bg-sky-50/60", "bg-white"];
+
 function RoutineTableDialog({
   group,
   routines,
@@ -173,7 +194,6 @@ function RoutineTableDialog({
   const allDates = routines.map((r) => r.dayISO).sort();
   const earliest = allDates[0] ?? todayISO();
   const latest = allDates[allDates.length - 1] ?? todayISO();
-
   const [weekOffset, setWeekOffset] = useState(0);
 
   const { weekDates, times, cellMap, hasNext, hasPrev } = useMemo(() => {
@@ -195,7 +215,6 @@ function RoutineTableDialog({
 
     const hasNext = addDays(startDate, 7) <= addDays(latest, 6);
     const hasPrev = weekOffset > 0;
-
     return { weekDates, times, cellMap, hasNext, hasPrev };
   }, [routines, weekOffset, earliest, latest]);
 
@@ -203,7 +222,9 @@ function RoutineTableDialog({
     <Dialog open onOpenChange={() => onClose()}>
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-auto p-4">
         <DialogHeader>
-          <DialogTitle className="text-foreground">{group.name}</DialogTitle>
+          <DialogTitle className="text-foreground flex items-center gap-2">
+            <Sparkles className="size-5 text-sky-500" /> {group.name}
+          </DialogTitle>
           <DialogDescription className="text-muted-foreground">৭ দিনের সময়সূচী</DialogDescription>
         </DialogHeader>
 
@@ -211,42 +232,42 @@ function RoutineTableDialog({
           <p className="text-center text-muted-foreground py-8">এই রুটিনে কোনো এন্ট্রি নেই।</p>
         ) : (
           <>
-            <div className="overflow-auto">
+            <div className="overflow-auto rounded-xl border border-sky-200">
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr>
-                    <th className="border-2 border-neutral-400 bg-neutral-100 px-2 py-1 text-left font-semibold text-foreground min-w-[90px]">
-                      তারিখ
+                    <th className="border border-sky-200 bg-gradient-to-r from-sky-100 to-indigo-100 px-2 py-2 text-left font-bold text-sky-800 min-w-[90px] rounded-tl-xl">
+                      📅 তারিখ
                     </th>
                     {times.map((t) => (
-                      <th key={t} className="border-2 border-neutral-400 bg-neutral-100 px-2 py-1 text-center font-semibold text-foreground min-w-[100px]">
-                        {formatTimeLabel(t)}
+                      <th key={t} className="border border-sky-200 bg-gradient-to-r from-sky-100 to-indigo-100 px-2 py-2 text-center font-bold text-sky-800 min-w-[100px]">
+                        🕐 {formatTimeLabel(t)}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {weekDates.map((d) => {
+                  {weekDates.map((d, rowIdx) => {
                     const isToday = d === todayISO();
                     return (
-                      <tr key={d} className={isToday ? "bg-primary/5" : ""}>
-                        <td className="border-2 border-neutral-400 px-2 py-1 font-semibold text-foreground whitespace-nowrap">
+                      <tr key={d} className={isToday ? "bg-amber-50" : ROW_COLORS[rowIdx % 2]}>
+                        <td className="border border-sky-200 px-2 py-1.5 font-semibold text-foreground whitespace-nowrap">
                           {formatDateLabel(d)}
-                          {isToday && <span className="ml-1 text-[10px] text-primary font-bold">(আজ)</span>}
+                          {isToday && <span className="ml-1 text-[10px] text-amber-600 font-bold">(আজ)</span>}
                         </td>
                         {times.map((t) => {
                           const cell = cellMap.get(`${d}|${t}`) ?? [];
                           return (
-                            <td key={t} className="border-2 border-neutral-400 px-1 py-1 align-top">
+                            <td key={t} className="border border-sky-200 px-1 py-1 align-top">
                               {cell.length === 0 ? (
                                 <span className="text-muted-foreground">—</span>
                               ) : (
                                 <div className="flex flex-wrap gap-0.5">
                                   {cell.map((c) => (
-                                    <span key={c.id} className="inline-block rounded border border-border bg-accent/20 px-1.5 py-0.5 text-[11px] leading-tight text-foreground">
+                                    <span key={c.id} className="inline-block rounded-lg bg-gradient-to-r from-sky-100 to-blue-100 border border-sky-200 px-1.5 py-0.5 text-[11px] leading-tight text-sky-900">
                                       <MathText>{c.subject}</MathText>
                                       {c.topic && (
-                                        <span className="block text-muted-foreground text-[10px] truncate max-w-[120px]">
+                                        <span className="block text-sky-600 text-[10px] truncate max-w-[120px]">
                                           <MathText>{c.topic}</MathText>
                                         </span>
                                       )}
@@ -265,10 +286,10 @@ function RoutineTableDialog({
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <Button variant="outline" size="sm" disabled={!hasPrev} onClick={() => setWeekOffset((o) => o - 1)}>
+              <Button variant="outline" size="sm" disabled={!hasPrev} onClick={() => setWeekOffset((o) => o - 1)} className="border-sky-300 text-sky-700 hover:bg-sky-50">
                 <ChevronLeft className="size-4" /> পূর্ববর্তী সপ্তাহ
               </Button>
-              <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => setWeekOffset((o) => o + 1)}>
+              <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => setWeekOffset((o) => o + 1)} className="border-sky-300 text-sky-700 hover:bg-sky-50">
                 পরবর্তী সপ্তাহ দেখুন <ChevronRight className="size-4" />
               </Button>
             </div>
@@ -282,16 +303,16 @@ function RoutineTableDialog({
 /* ═══════════ Create Routine Dialog ═══════════ */
 function CreateRoutineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const [mode, setMode] = useState<"pick" | "revision" | "custom">("pick");
-
   function close() { setMode("pick"); onOpenChange(false); }
-
   if (!open) return null;
 
   return (
     <Dialog open onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-foreground">নতুন রুটিন তৈরি করো</DialogTitle>
+          <DialogTitle className="text-foreground flex items-center gap-2">
+            <Sparkles className="size-5 text-indigo-500" /> নতুন রুটিন তৈরি করো
+          </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             {mode === "pick" ? "কোন ধরণের রুটিন তৈরি করতে চাও?" : mode === "revision" ? "সিলেবাস থেকে রিভিশন রুটিন তৈরি করো।" : "কাস্টমাইজড রুটিন — বিষয় ও অধ্যায় নির্বাচন করো।"}
           </DialogDescription>
@@ -299,18 +320,20 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
         {mode === "pick" && (
           <div className="space-y-3 py-2">
-            <Button variant="outline" className="w-full justify-start h-auto py-3" onClick={() => setMode("revision")}>
-              <div className="text-left">
-                <p className="font-semibold">রিভিশন রুটিন</p>
-                <p className="text-xs text-muted-foreground">সিলেবাস ট্র্যাকার থেকে পরীক্ষার রুটিন তৈরি</p>
-              </div>
-            </Button>
-            <Button variant="outline" className="w-full justify-start h-auto py-3" onClick={() => setMode("custom")}>
-              <div className="text-left">
-                <p className="font-semibold">কাস্টমাইজড রুটিন</p>
-                <p className="text-xs text-muted-foreground">নিজের পছন্দ মতো বিষয় ও সময় দাও</p>
-              </div>
-            </Button>
+            <button
+              className="w-full rounded-xl border-2 border-sky-200 bg-gradient-to-r from-sky-50 to-blue-50 p-4 text-left hover:border-sky-400 hover:shadow-md transition-all"
+              onClick={() => setMode("revision")}
+            >
+              <p className="font-bold text-sky-800 text-base">📚 রিভিশন রুটিন</p>
+              <p className="text-xs text-sky-600 mt-0.5">সিলেবাস ট্র্যাকার থেকে পরীক্ষার রুটিন তৈরি</p>
+            </button>
+            <button
+              className="w-full rounded-xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-4 text-left hover:border-emerald-400 hover:shadow-md transition-all"
+              onClick={() => setMode("custom")}
+            >
+              <p className="font-bold text-emerald-800 text-base">✏️ কাস্টমাইজড রুটিন</p>
+              <p className="text-xs text-emerald-600 mt-0.5">নিজের পছন্দ মতো বিষয় ও সময় দাও</p>
+            </button>
           </div>
         )}
 
@@ -318,52 +341,52 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         {mode === "custom" && <CustomForm onDone={close} />}
 
         <DialogFooter>
-          <Button variant="outline" onClick={close}>বাতিল</Button>
+          <Button variant="outline" onClick={close} className="border-gray-300">বাতিল</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-/* ═══════════ Revision Form — linked to Syllabus segment ═══════════ */
+/* ═══════════ Revision Form — linked to SavedSyllabus ═══════════ */
 function RevisionForm({ onDone }: { onDone: () => void }) {
-  const syllabusItems = useSyllabus();
+  const savedSyllabi = useSavedSyllabi();
   const [selectedSyllabusId, setSelectedSyllabusId] = useState("");
   const [daysRemaining, setDaysRemaining] = useState(14);
   const [studyHours, setStudyHours] = useState(4);
   const [startTime, setStartTime] = useState("18:00");
 
-  const selectedEntry = syllabusItems.find((s) => s.id === selectedSyllabusId);
+  const selectedSyllabus: SavedSyllabus | undefined = savedSyllabi.find((s) => s.id === selectedSyllabusId);
 
   function submit() {
-    if (!selectedEntry) {
-      toast.error("সিলেবাস নির্বাচন করো");
+    if (!selectedSyllabus) {
+      toast.error("পরীক্ষার সিলেবাস নির্বাচন করো");
       return;
     }
 
-    // Gather chapters: match subject name against catalog
+    // Gather chapters from the saved syllabus selections
     const chapters: { subject: string; topic: string }[] = [];
-    for (const subj of SCIENCE_SUBJECTS) {
-      // Match by name or by syllabus entry subject
-      if (subj.name === selectedEntry.subject || selectedEntry.subject.includes(subj.name)) {
-        for (const paper of subj.papers) {
-          for (const ch of paper.chapters) {
-            chapters.push({ subject: subj.name, topic: `${paper.name} — ${ch.name}` });
-          }
+    for (const sel of selectedSyllabus.selections) {
+      const subj = SCIENCE_SUBJECTS.find((s) => s.id === sel.subjectId);
+      if (!subj) continue;
+      const paper = subj.papers.find((p) => p.id === sel.paperId);
+      if (!paper) continue;
+      const displayName = subj.papers.length > 1 ? `${subj.name} ${paper.name}` : subj.name;
+      for (const chId of sel.chapterIds) {
+        const ch = paper.chapters.find((c) => c.id === chId);
+        if (ch) {
+          chapters.push({ subject: displayName, topic: ch.name });
         }
       }
     }
 
-    // If no catalog match, create simple entries from the syllabus entry
     if (chapters.length === 0) {
-      // Fallback: create entries for each day
-      for (let i = 0; i < Math.min(daysRemaining, 30); i++) {
-        chapters.push({ subject: selectedEntry.subject, topic: selectedEntry.topic || `Day ${i + 1}` });
-      }
+      toast.error("এই সিলেবাসে কোনো অধ্যায় পাওয়া যায়নি");
+      return;
     }
 
     const group = addGroup({
-      name: selectedEntry.subject + (selectedEntry.topic ? ` — ${selectedEntry.topic}` : ""),
+      name: selectedSyllabus.examName,
       type: "revision",
       createdAt: todayISO(),
     });
@@ -397,44 +420,84 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
   return (
     <div className="space-y-3">
       <div>
-        <Label>সিলেবাস নির্বাচন করো</Label>
-        {syllabusItems.length === 0 ? (
-          <p className="text-sm text-muted-foreground mt-1">
-            প্রথমে <Link to="/syllabus" className="text-primary underline">সিলেবাস ট্র্যাকার</Link> এ বিষয় যোগ করো।
-          </p>
+        <Label className="text-foreground font-semibold">সংরক্ষিত সিলেবাস নির্বাচন করো</Label>
+        {savedSyllabi.length === 0 ? (
+          <div className="mt-2 rounded-xl border-2 border-dashed border-amber-200 bg-amber-50/50 p-4 text-center">
+            <BookOpen className="mx-auto size-8 text-amber-400 mb-2" />
+            <p className="text-sm text-amber-700">
+              প্রথমে{" "}
+              <Link to="/syllabus" className="text-sky-600 underline font-semibold">
+                সিলেবাস ট্র্যাকার
+              </Link>{" "}
+              এ একটি সিলেবাস সংরক্ষণ করো।
+            </p>
+          </div>
         ) : (
           <Select value={selectedSyllabusId} onValueChange={setSelectedSyllabusId}>
-            <SelectTrigger><SelectValue placeholder="সিলেবাস নির্বাচন করো" /></SelectTrigger>
+            <SelectTrigger className="mt-1 border-sky-200 focus:ring-sky-400">
+              <SelectValue placeholder="পরীক্ষার নাম নির্বাচন করো" />
+            </SelectTrigger>
             <SelectContent>
-              {syllabusItems.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.subject}{s.topic ? ` — ${s.topic}` : ""} ({s.percent}%)
-                </SelectItem>
-              ))}
+              {savedSyllabi.map((s) => {
+                const totalChapters = s.selections.reduce((sum, sel) => sum + sel.chapterIds.length, 0);
+                return (
+                  <SelectItem key={s.id} value={s.id}>
+                    📝 {s.examName} ({totalChapters} টি অধ্যায়)
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         )}
+        {savedSyllabi.length > 0 && (
+          <p className="text-xs text-muted-foreground mt-1">
+            আরও সিলেবাস যোগ করতে{" "}
+            <Link to="/syllabus" className="text-sky-500 underline">সিলেবাস ট্র্যাকার</Link> ব্যবহার করো।
+          </p>
+        )}
       </div>
+
+      {selectedSyllabus && (
+        <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-3">
+          <p className="text-xs font-semibold text-sky-800 mb-1">নির্বাচিত বিষয়সমূহ:</p>
+          <div className="flex flex-wrap gap-1">
+            {selectedSyllabus.selections.map((sel) => {
+              const subj = SCIENCE_SUBJECTS.find((s) => s.id === sel.subjectId);
+              const paper = subj?.papers.find((p) => p.id === sel.paperId);
+              if (!subj) return null;
+              const label = subj.papers.length > 1 ? `${subj.emoji} ${subj.name} ${paper?.name ?? ""}` : `${subj.emoji} ${subj.name}`;
+              return (
+                <span key={`${sel.subjectId}-${sel.paperId}`} className="inline-block rounded-full bg-sky-200 text-sky-800 px-2 py-0.5 text-[11px] font-medium">
+                  {label} ({sel.chapterIds.length})
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label>পরীক্ষার আগে দিন বাকি</Label>
-          <Input type="number" min={1} max={365} value={daysRemaining} onChange={(e) => setDaysRemaining(Number(e.target.value) || 1)} />
+          <Label className="text-foreground">পরীক্ষার আগে দিন বাকি</Label>
+          <Input type="number" min={1} max={365} value={daysRemaining} onChange={(e) => setDaysRemaining(Number(e.target.value) || 1)} className="border-sky-200 focus:ring-sky-400" />
         </div>
         <div>
-          <Label>দৈনিক পড়ার ঘণ্টা</Label>
-          <Input type="number" min={1} max={16} value={studyHours} onChange={(e) => setStudyHours(Number(e.target.value) || 1)} />
+          <Label className="text-foreground">দৈনিক পড়ার ঘণ্টা</Label>
+          <Input type="number" min={1} max={16} value={studyHours} onChange={(e) => setStudyHours(Number(e.target.value) || 1)} className="border-sky-200 focus:ring-sky-400" />
         </div>
       </div>
       <div>
-        <Label>শুরুর সময়</Label>
-        <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+        <Label className="text-foreground">শুরুর সময়</Label>
+        <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="border-sky-200 focus:ring-sky-400" />
       </div>
-      <Button className="w-full" onClick={submit}>সংরক্ষণ করুন</Button>
+      <Button className="w-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white border-0 shadow-md hover:shadow-lg" onClick={submit}>
+        সংরক্ষণ করুন
+      </Button>
     </div>
   );
 }
 
-/* ═══════════ Custom Form — papers shown separately ═══════════ */
+/* ═══════════ Custom Form ═══════════ */
 function CustomForm({ onDone }: { onDone: () => void }) {
   const [selectedPaper, setSelectedPaper] = useState("");
   const [selectedChapters, setSelectedChapters] = useState<string[]>([]);
@@ -482,9 +545,11 @@ function CustomForm({ onDone }: { onDone: () => void }) {
   return (
     <div className="space-y-3">
       <div>
-        <Label>বিষয় (Subject — Paper)</Label>
+        <Label className="text-foreground font-semibold">বিষয় (Subject — Paper)</Label>
         <Select value={selectedPaper} onValueChange={(v) => { setSelectedPaper(v); setSelectedChapters([]); }}>
-          <SelectTrigger><SelectValue placeholder="বিষয় নির্বাচন করো" /></SelectTrigger>
+          <SelectTrigger className="mt-1 border-emerald-200 focus:ring-emerald-400">
+            <SelectValue placeholder="বিষয় নির্বাচন করো" />
+          </SelectTrigger>
           <SelectContent>
             {PAPER_OPTIONS.map((p) => (
               <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
@@ -495,11 +560,11 @@ function CustomForm({ onDone }: { onDone: () => void }) {
 
       {chapters.length > 0 && (
         <div>
-          <Label>অধ্যায় ও ইউনিট (Chapter & Unit)</Label>
-          <div className="max-h-48 overflow-y-auto rounded-md border border-border p-2 mt-1 space-y-1">
+          <Label className="text-foreground font-semibold">অধ্যায় ও ইউনিট (Chapter & Unit)</Label>
+          <div className="max-h-48 overflow-y-auto rounded-xl border-2 border-emerald-200 bg-emerald-50/30 p-2 mt-1 space-y-1">
             {chapters.map((ch) => (
-              <label key={ch.id} className="flex items-center gap-2 cursor-pointer rounded px-2 py-1 hover:bg-accent/30 text-sm">
-                <input type="checkbox" checked={selectedChapters.includes(ch.id)} onChange={() => toggleChapter(ch.id)} className="accent-primary" />
+              <label key={ch.id} className="flex items-center gap-2 cursor-pointer rounded-lg px-2 py-1.5 hover:bg-emerald-100/60 text-sm text-foreground">
+                <input type="checkbox" checked={selectedChapters.includes(ch.id)} onChange={() => toggleChapter(ch.id)} className="accent-emerald-500 h-4 w-4" />
                 <MathText>{ch.label}</MathText>
               </label>
             ))}
@@ -509,16 +574,18 @@ function CustomForm({ onDone }: { onDone: () => void }) {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <Label>তারিখ</Label>
-          <Input type="date" value={dayISO} onChange={(e) => setDayISO(e.target.value)} />
+          <Label className="text-foreground">তারিখ</Label>
+          <Input type="date" value={dayISO} onChange={(e) => setDayISO(e.target.value)} className="border-emerald-200 focus:ring-emerald-400" />
         </div>
         <div>
-          <Label>শুরুর সময়</Label>
-          <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <Label className="text-foreground">শুরুর সময়</Label>
+          <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="border-emerald-200 focus:ring-emerald-400" />
         </div>
       </div>
 
-      <Button className="w-full" onClick={submit}>সংরক্ষণ করুন</Button>
+      <Button className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-0 shadow-md hover:shadow-lg" onClick={submit}>
+        সংরক্ষণ করুন
+      </Button>
     </div>
   );
 }
