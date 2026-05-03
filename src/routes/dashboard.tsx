@@ -221,11 +221,7 @@ function Dashboard() {
         className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
       >
         <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            background: "color-mix(in oklab, var(--chart-4) 18%, transparent)",
-            color: "var(--chart-4)",
-          }}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white"
         >
           <HistoryIcon className="h-5 w-5" />
         </span>
