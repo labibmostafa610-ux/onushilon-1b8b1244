@@ -181,13 +181,12 @@ function Dashboard() {
         {/* Syllabus — right middle */}
         <Link
           to="/syllabus"
-          className="block rounded-2xl border-2 bg-card p-4 transition-colors hover:bg-accent/30"
-          style={{ borderColor: "color-mix(in oklab, var(--chart-3) 45%, transparent)" }}
+          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
           <SectionHeader
             icon={<BookCheck className="h-4 w-4" />}
             title="সিলেবাস"
-            tone="var(--chart-3)"
+            tone="oklch(0.65 0.18 160)"
           />
           <div className="mt-3 space-y-3">
             {syllabusQ.isLoading ? (
