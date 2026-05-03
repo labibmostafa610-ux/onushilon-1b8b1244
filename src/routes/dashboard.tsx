@@ -119,14 +119,14 @@ function Dashboard() {
       )}
 
       {/* Streak chip */}
-      <div className="mb-5 flex items-center justify-between rounded-2xl border border-border bg-card p-4">
+      <div className="mb-5 flex items-center justify-between rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4">
         <div>
-          <p className="text-xs text-muted-foreground">আজকের লক্ষ্য</p>
+          <p className="text-xs text-amber-600">আজকের লক্ষ্য</p>
           <p className="text-sm font-semibold text-foreground">৩টি কাজ শেষ করো</p>
         </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-warning/15 px-3 py-1.5">
-          <Flame className="h-4 w-4 text-warning" />
-          <span className="text-sm font-semibold text-warning">৭ দিন</span>
+        <div className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1.5 shadow-sm">
+          <Flame className="h-4 w-4 text-white" />
+          <span className="text-sm font-semibold text-white">৭ দিন</span>
         </div>
       </div>
 
