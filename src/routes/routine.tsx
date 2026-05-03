@@ -97,6 +97,18 @@ function slotKey(slot: TimeSlot) {
   return `${slot.start}-${slot.end}`;
 }
 
+function slotDurationMin(slot: TimeSlot): number {
+  const [sh, sm] = slot.start.split(":").map(Number);
+  const [eh, em] = slot.end.split(":").map(Number);
+  return (eh * 60 + em) - (sh * 60 + sm);
+}
+
+function addMinutesToTime(time: string, minutes: number): string {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + minutes;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function RoutinePage() {
   const groups = useRoutineGroups();
   const routines = useRoutines();
