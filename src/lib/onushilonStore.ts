@@ -147,6 +147,32 @@ export function deleteSyllabusEntry(id: string) {
   writeJSON(SYLLABUS_KEY, loadSyllabus().filter((s) => s.id !== id));
 }
 
+// ---------- Saved Syllabus ----------
+export function loadSavedSyllabi(): SavedSyllabus[] {
+  return readJSON<SavedSyllabus>(SAVED_SYLLABUS_KEY);
+}
+
+export function addSavedSyllabus(input: Omit<SavedSyllabus, "id">): SavedSyllabus {
+  const list = loadSavedSyllabi();
+  const item: SavedSyllabus = { id: uid(), ...input };
+  list.push(item);
+  writeJSON(SAVED_SYLLABUS_KEY, list);
+  return item;
+}
+
+export function updateSavedSyllabus(id: string, updates: Partial<Omit<SavedSyllabus, "id">>) {
+  const list = loadSavedSyllabi();
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], ...updates };
+    writeJSON(SAVED_SYLLABUS_KEY, list);
+  }
+}
+
+export function deleteSavedSyllabus(id: string) {
+  writeJSON(SAVED_SYLLABUS_KEY, loadSavedSyllabi().filter((s) => s.id !== id));
+}
+
 // ---------- Reactive helpers ----------
 import { useEffect, useState } from "react";
 
