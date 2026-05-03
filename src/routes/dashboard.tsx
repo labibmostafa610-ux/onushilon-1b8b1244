@@ -242,7 +242,7 @@ function Dashboard() {
           <SectionHeader
             icon={<Trophy className="h-4 w-4" />}
             title="সেরাদের তালিকা"
-            tone="var(--chart-1)"
+            tone="oklch(0.7 0.15 70)"
           />
         </div>
         <div className="space-y-2.5">
