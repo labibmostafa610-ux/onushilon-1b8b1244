@@ -238,3 +238,17 @@ export function formatDateLabelBn(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("bn-BD", { month: "long", day: "numeric", year: "numeric" });
 }
+
+export function useSavedSyllabi() {
+  const [items, setItems] = useState<SavedSyllabus[]>(() => loadSavedSyllabi());
+  useEffect(() => {
+    const on = () => setItems(loadSavedSyllabi());
+    window.addEventListener("onushilon:changed", on);
+    window.addEventListener("storage", on);
+    return () => {
+      window.removeEventListener("onushilon:changed", on);
+      window.removeEventListener("storage", on);
+    };
+  }, []);
+  return items;
+}
