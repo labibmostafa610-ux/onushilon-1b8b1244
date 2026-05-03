@@ -28,6 +28,19 @@ export type SyllabusEntry = {
   percent: number; // 0..100
 };
 
+export type SyllabusSelection = {
+  subjectId: string;
+  paperId: string;
+  chapterIds: string[];
+};
+
+export type SavedSyllabus = {
+  id: string;
+  examName: string;
+  createdAt: string; // ISO
+  selections: SyllabusSelection[];
+};
+
 const GROUP_KEY = "onushilon.routineGroups.v1";
 const ROUTINE_KEY = "onushilon.routines.v1";
 const SYLLABUS_KEY = "onushilon.syllabus.v1";
