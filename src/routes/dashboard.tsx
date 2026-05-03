@@ -236,8 +236,7 @@ function Dashboard() {
 
       {/* Leaderboard — bottom middle */}
       <section
-        className="rounded-2xl border-2 bg-card p-4"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-1) 45%, transparent)" }}
+        className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4"
       >
         <div className="mb-3 flex items-center justify-between">
           <SectionHeader
