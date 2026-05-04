@@ -511,7 +511,6 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     }
 
     const slotsPerDay = effectiveSlots.length;
-    const totalSlots = daysRemaining * slotsPerDay;
 
     const allChapters: { subject: string; topic: string; chapterId: string }[] = [];
     for (const s of subjects) {
