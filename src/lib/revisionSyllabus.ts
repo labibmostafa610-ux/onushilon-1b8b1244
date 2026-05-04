@@ -389,13 +389,16 @@ export function generateRoutine(
     const total = BASE_MIN_PER_CHAPTER;
 
     // Determine portion size: use the largest slot's capacity as the max portion.
-    // If total fits in one slot, portionTotal = 1.
-    // Otherwise split across multiple days/slots with each portion = largest available slot.
     const maxSlot = Math.max(0, ...slots.map((t) => slotMinutes(t)));
     const portionDur = total <= maxSlot
       ? total
       : Math.max(MIN_PORTION, Math.min(maxSlot, total));
-    const totalPortions = Math.max(1, Math.ceil(total / portionDur));
+    let totalPortions = Math.max(1, Math.ceil(total / portionDur));
+
+    // Cap portions: max 3 days for large chapters, max 2 for small
+    const maxParts = total <= SMALL_CHAPTER_THRESHOLD ? 2 : 3;
+    totalPortions = Math.min(totalPortions, maxParts);
+
     // Recalculate even portion duration so all portions are equal
     const evenPortionDur = Math.max(MIN_PORTION, Math.ceil(total / totalPortions));
 
@@ -410,10 +413,17 @@ export function generateRoutine(
         continue;
       }
 
+      // Rule: no same subject twice in one day
+      if (subjectsPlacedToday.has(ch.subjectId)) {
+        if (!advanceDay()) break;
+        continue;
+      }
+
       // Try to place next portion today
       const placed = placePortion(ch, evenPortionDur, portionsPlaced + 1, totalPortions);
       if (placed) {
         portionsPlaced += 1;
+        subjectsPlacedToday.add(ch.subjectId);
       } else {
         // No room today, advance to next day
         if (!advanceDay()) break;
