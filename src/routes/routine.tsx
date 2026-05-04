@@ -699,18 +699,11 @@ function CustomForm({ onDone }: { onDone: () => void }) {
     const displayName = subject.papers.length > 1 ? `${subject.name} ${paper.name}` : subject.name;
     const group = addGroup({ name: `দৈনিক রুটিন — ${displayName}`, type: "custom", createdAt: todayISO() });
 
-    const totalSlots = daysRemaining * slots.length;
-    const slotsPerChapter = new Array(selectedChapters.length).fill(0);
-    let rem = totalSlots;
-    for (let i = 0; i < selectedChapters.length; i++) { slotsPerChapter[i] = 1; rem--; }
-    let ri = 0;
-    while (rem > 0) { slotsPerChapter[ri % selectedChapters.length]++; rem--; ri++; }
-
     type SlotAssignment = { topic: string; partIndex: number; totalParts: number };
     const allAssignments: SlotAssignment[] = [];
     for (let i = 0; i < selectedChapters.length; i++) {
       const ch = chapters.find((c) => c.id === selectedChapters[i]);
-      const n = slotsPerChapter[i];
+      const n = chapterPartCount(selectedChapters[i], ch?.label ?? "");
       for (let p = 0; p < n; p++) {
         allAssignments.push({ topic: ch?.label ?? "", partIndex: p + 1, totalParts: n });
       }
@@ -722,7 +715,7 @@ function CustomForm({ onDone }: { onDone: () => void }) {
         const assignIdx = dayIdx * slots.length + slotIdx;
         if (assignIdx >= allAssignments.length) break;
         const a = allAssignments[assignIdx];
-        const topicLabel = a.totalParts > 1 ? `${a.topic} (${a.partIndex}/${a.totalParts})` : a.topic;
+        const topicLabel = a.totalParts > 1 ? `${a.topic} (${a.partIndex} of ${a.totalParts})` : a.topic;
         entries.push({
           groupId: group.id,
           subject: displayName,
