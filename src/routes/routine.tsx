@@ -589,7 +589,6 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         // Consume multiple queue entries if slot is long (>1 unit) and same chapter continues
         let consumed = 1;
         if (slotUnits > 1) {
-          // Check if next entries are same chapter continuation
           while (consumed < slotUnits && ptr + consumed < queue.length) {
             const next = queue[ptr + consumed];
             if (next.topic === unit.topic) {
@@ -599,7 +598,7 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         }
 
         const topicLabel = unit.totalParts > 1
-          ? `${unit.topic} (${unit.partIndex}${consumed > 1 ? `-${unit.partIndex + consumed - 1}` : ""}/${unit.totalParts})`
+          ? `${unit.topic} (${unit.partIndex} of ${unit.totalParts})`
           : unit.topic;
 
         entries.push({

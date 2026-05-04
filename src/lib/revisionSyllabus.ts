@@ -310,88 +310,115 @@ export function generateRoutine(
   let daySlots = slotsForDay();
   let chaptersPlacedToday = 0;
 
-  // Lesson portion sizing: try the chapter as one whole; if it doesn't fit
-  // in any remaining slot, split into 2, 3, … parts until each part fits.
-  const BASE_MIN_PER_CHAPTER = 90; // suggested study time per chapter
-  const MIN_PORTION = 25;          // never split a portion below 25 min
+  const BASE_MIN_PER_CHAPTER = 90;
+  const MIN_PORTION = 25;
 
-  function placeChapter(ch: RevisionChapter): boolean {
-    const total = BASE_MIN_PER_CHAPTER;
+  // Total available minutes per day across all slots
+  const totalDailyMin = slots.reduce((sum, t) => sum + slotMinutes(t), 0);
+
+  // Helper: place a single portion (of given duration) into today's slots.
+  // Returns true if placed, false if no room.
+  function placePortion(
+    ch: RevisionChapter,
+    portionMin: number,
+    portionIndex: number,
+    portionTotal: number,
+  ): boolean {
     const isScience = SCIENCE_SET.has(ch.subjectId);
 
-    // Find an order of slots that places science in morning first.
+    // Order slots: science → morning first, otherwise chronological
     const slotOrder = [...daySlots]
       .map((s, idx) => ({ s, idx }))
       .sort((a, b) => {
         if (isScience) {
           if (a.s.isMorning !== b.s.isMorning) return a.s.isMorning ? -1 : 1;
         }
-        return a.idx - b.idx; // chronological within tier
+        return a.idx - b.idx;
       });
 
-    // Try whole, then 1/2, 1/3, 1/4 portions
-    for (let parts = 1; parts <= 4; parts++) {
-      const portionMin = Math.max(MIN_PORTION, Math.ceil(total / parts));
-      // Need to fit `parts` consecutive portions across today's remaining slots.
-      // Try across slots in order; portions can span different slots same day.
-      const trial = slotOrder.map((x) => ({ idx: x.idx, remaining: x.s.remaining }));
-      const placements: { slotIdx: number; min: number }[] = [];
-      let remainingPortions = parts;
-      for (const t of trial) {
-        while (remainingPortions > 0 && t.remaining >= portionMin) {
-          placements.push({ slotIdx: t.idx, min: portionMin });
-          t.remaining -= portionMin;
-          remainingPortions -= 1;
-        }
-        if (remainingPortions === 0) break;
-      }
-      if (remainingPortions === 0) {
-        // Commit
-        placements.forEach((p, i) => {
-          const sl = daySlots[p.slotIdx];
-          const startMin =
-            toMin(sl.slot.startTime) + (slotMinutes(sl.slot) - sl.remaining);
-          tasks.push({
-            id: uid(),
-            chapterId: ch.chapterId,
-            subjectId: ch.subjectId,
-            date: dateAt(dayOffset),
-            slotId: sl.slot.id,
-            startTime: fromMin(startMin),
-            endTime: fromMin(startMin + p.min),
-            durationMin: p.min,
-            portionIndex: i + 1,
-            portionTotal: parts,
-            done: ch.completed,
-            doneAt: ch.completed ? new Date().toISOString() : undefined,
-          });
-          sl.remaining -= p.min;
+    for (const entry of slotOrder) {
+      const sl = daySlots[entry.idx];
+      if (sl.remaining >= portionMin) {
+        // Compute start strictly within the slot boundaries
+        const consumed = slotMinutes(sl.slot) - sl.remaining;
+        const startMin = toMin(sl.slot.startTime) + consumed;
+        const endMin = startMin + portionMin;
+        // Safety: clamp endTime to slot boundary (should never exceed due to remaining check)
+        const slotEndMin = toMin(sl.slot.endTime);
+        const clampedEnd = Math.min(endMin, slotEndMin);
+
+        tasks.push({
+          id: uid(),
+          chapterId: ch.chapterId,
+          subjectId: ch.subjectId,
+          date: dateAt(dayOffset),
+          slotId: sl.slot.id,
+          startTime: fromMin(startMin),
+          endTime: fromMin(clampedEnd),
+          durationMin: clampedEnd - startMin,
+          portionIndex,
+          portionTotal,
+          done: ch.completed,
+          doneAt: ch.completed ? new Date().toISOString() : undefined,
         });
+        sl.remaining -= portionMin;
         return true;
       }
     }
-    return false; // didn't fit today
+    return false;
+  }
+
+  // Advance to next day, reset slots
+  function advanceDay(): boolean {
+    dayOffset += 1;
+    if (dayOffset > 365) return false;
+    daySlots = slotsForDay();
+    chaptersPlacedToday = 0;
+    return true;
+  }
+
+  // Find the largest single slot remaining today
+  function largestSlotRemaining(): number {
+    return Math.max(0, ...daySlots.map((s) => s.remaining));
   }
 
   for (const ch of ordered) {
-    let placed = placeChapter(ch);
-    // Roll over to next day if today is full or pacing target reached.
-    while (
-      !placed ||
-      chaptersPlacedToday + 1 > chaptersPerDay ||
-      daySlots.every((s) => s.remaining < MIN_PORTION)
-    ) {
-      if (placed) chaptersPlacedToday += 1;
-      dayOffset += 1;
+    const total = BASE_MIN_PER_CHAPTER;
+
+    // Determine portion size: use the largest slot's capacity as the max portion.
+    // If total fits in one slot, portionTotal = 1.
+    // Otherwise split across multiple days/slots with each portion = largest available slot.
+    const maxSlot = Math.max(0, ...slots.map((t) => slotMinutes(t)));
+    const portionDur = total <= maxSlot
+      ? total
+      : Math.max(MIN_PORTION, Math.min(maxSlot, total));
+    const totalPortions = Math.max(1, Math.ceil(total / portionDur));
+    // Recalculate even portion duration so all portions are equal
+    const evenPortionDur = Math.max(MIN_PORTION, Math.ceil(total / totalPortions));
+
+    let portionsPlaced = 0;
+
+    while (portionsPlaced < totalPortions) {
       if (dayOffset > 365) break;
-      daySlots = slotsForDay();
-      chaptersPlacedToday = 0;
-      if (!placed) placed = placeChapter(ch);
-      if (placed && chaptersPerDay === 1) break;
-      if (!placed) continue;
-      break;
+
+      // Check pacing: if we've hit the daily chapter target, advance
+      if (chaptersPlacedToday >= chaptersPerDay && portionsPlaced === 0) {
+        if (!advanceDay()) break;
+        continue;
+      }
+
+      // Try to place next portion today
+      const placed = placePortion(ch, evenPortionDur, portionsPlaced + 1, totalPortions);
+      if (placed) {
+        portionsPlaced += 1;
+      } else {
+        // No room today, advance to next day
+        if (!advanceDay()) break;
+      }
     }
-    if (placed) chaptersPlacedToday += 1;
+
+    // Count this chapter as placed for pacing (even if multi-day)
+    if (portionsPlaced > 0) chaptersPlacedToday += 1;
     if (dayOffset > 365) break;
   }
 
