@@ -309,8 +309,10 @@ export function generateRoutine(
   let dayOffset = 0;
   let daySlots = slotsForDay();
   let chaptersPlacedToday = 0;
+  let subjectsPlacedToday = new Set<string>(); // track subjects per day
 
   const BASE_MIN_PER_CHAPTER = 90;
+  const SMALL_CHAPTER_THRESHOLD = 60; // chapters <= this get max 2 parts
   const MIN_PORTION = 25;
 
   // Total available minutes per day across all slots
