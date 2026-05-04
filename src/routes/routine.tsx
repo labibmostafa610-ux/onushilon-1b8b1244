@@ -109,6 +109,24 @@ function addMinutesToTime(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+const LARGE_REVISION_CHAPTER_IDS = new Set([
+  "phy_p1_c3", "phy_p1_c4", "phy_p1_c5", "phy_p2_c2", "phy_p2_c3", "phy_p2_c6", "phy_p2_c9",
+  "chem_p1_c3", "chem_p2_c2", "chem_p2_c3",
+  "hmath_p1_c4", "hmath_p1_c9", "hmath_p1_c10", "hmath_p2_c6", "hmath_p2_c8", "hmath_p2_c9",
+  "bio_p1_c1", "bio_p1_c9", "bio_p2_c3", "bio_p2_c4", "bio_p2_c8",
+  "ict_c4", "ict_c5",
+  "bn_p2_c1", "bn_p2_c2", "en_p1_c1", "en_p1_c3", "en_p2_c1", "en_p2_c3",
+]);
+
+function chapterPartCount(chapterId: string, topic: string): number {
+  const bigTopicHints = [
+    "নিউটনিয়ান", "চল তড়িৎ", "জ্যামিতিক", "পরমাণুর মডেল", "জৈব রসায়ন", "পরিমাণগত",
+    "অন্তরীকরণ", "যোগজীকরণ", "স্থিতিবিদ্যা", "সমতলে বস্তুকণার গতি", "মানব শারীরতত্ত্ব",
+    "প্রোগ্রামিং", "HTML", "Grammar", "Composition", "Seen Comprehension",
+  ];
+  return LARGE_REVISION_CHAPTER_IDS.has(chapterId) || bigTopicHints.some((hint) => topic.includes(hint)) ? 3 : 2;
+}
+
 function RoutinePage() {
   const groups = useRoutineGroups();
   const routines = useRoutines();
