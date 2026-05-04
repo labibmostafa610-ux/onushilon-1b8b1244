@@ -109,6 +109,24 @@ function addMinutesToTime(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+const LARGE_REVISION_CHAPTER_IDS = new Set([
+  "phy_p1_c3", "phy_p1_c4", "phy_p1_c5", "phy_p2_c2", "phy_p2_c3", "phy_p2_c6", "phy_p2_c9",
+  "chem_p1_c3", "chem_p2_c2", "chem_p2_c3",
+  "hmath_p1_c4", "hmath_p1_c9", "hmath_p1_c10", "hmath_p2_c6", "hmath_p2_c8", "hmath_p2_c9",
+  "bio_p1_c1", "bio_p1_c9", "bio_p2_c3", "bio_p2_c4", "bio_p2_c8",
+  "ict_c4", "ict_c5",
+  "bn_p2_c1", "bn_p2_c2", "en_p1_c1", "en_p1_c3", "en_p2_c1", "en_p2_c3",
+]);
+
+function chapterPartCount(chapterId: string, topic: string): number {
+  const bigTopicHints = [
+    "নিউটনিয়ান", "চল তড়িৎ", "জ্যামিতিক", "পরমাণুর মডেল", "জৈব রসায়ন", "পরিমাণগত",
+    "অন্তরীকরণ", "যোগজীকরণ", "স্থিতিবিদ্যা", "সমতলে বস্তুকণার গতি", "মানব শারীরতত্ত্ব",
+    "প্রোগ্রামিং", "HTML", "Grammar", "Composition", "Seen Comprehension",
+  ];
+  return LARGE_REVISION_CHAPTER_IDS.has(chapterId) || bigTopicHints.some((hint) => topic.includes(hint)) ? 3 : 2;
+}
+
 function RoutinePage() {
   const groups = useRoutineGroups();
   const routines = useRoutines();
@@ -448,7 +466,7 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     }
 
     // Gather chapters grouped by subject
-    const subjectMap = new Map<string, { subject: string; chapters: string[] }>();
+    const subjectMap = new Map<string, { subject: string; chapters: { id: string; name: string }[] }>();
     for (const sel of selectedSyllabus.selections) {
       const subj = SCIENCE_SUBJECTS.find((s) => s.id === sel.subjectId);
       if (!subj) continue;
@@ -460,9 +478,9 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         if (ch) {
           const existing = subjectMap.get(displayName);
           if (existing) {
-            existing.chapters.push(ch.name);
+            existing.chapters.push({ id: ch.id, name: ch.name });
           } else {
-            subjectMap.set(displayName, { subject: displayName, chapters: [ch.name] });
+            subjectMap.set(displayName, { subject: displayName, chapters: [{ id: ch.id, name: ch.name }] });
           }
         }
       }
@@ -493,25 +511,11 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     }
 
     const slotsPerDay = effectiveSlots.length;
-    const totalSlots = daysRemaining * slotsPerDay;
 
-    // Calculate total units needed: each chapter = 1 unit base, distribute extra proportionally
-    const allChapters: { subject: string; topic: string }[] = [];
+    const allChapters: { subject: string; topic: string; chapterId: string }[] = [];
     for (const s of subjects) {
       for (const ch of s.chapters) {
-        allChapters.push({ subject: s.subject, topic: ch });
-      }
-    }
-
-    // Each chapter gets totalSlots/totalChapters units (at least 1)
-    const unitsPerChapter = new Array(allChapters.length).fill(1);
-    let remaining = totalSlots - allChapters.length;
-    if (remaining > 0) {
-      let ri = 0;
-      while (remaining > 0) {
-        unitsPerChapter[ri % allChapters.length]++;
-        remaining--;
-        ri++;
+        allChapters.push({ subject: s.subject, topic: ch.name, chapterId: ch.id });
       }
     }
 
@@ -522,9 +526,10 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     for (const s of subjects) {
       const queue: UnitEntry[] = [];
       for (const ch of s.chapters) {
-        const n = unitsPerChapter[chIdx];
+        const chapter = allChapters[chIdx];
+        const n = chapterPartCount(chapter.chapterId, ch.name);
         for (let p = 0; p < n; p++) {
-          queue.push({ subject: s.subject, topic: ch, partIndex: p + 1, totalParts: n });
+          queue.push({ subject: s.subject, topic: ch.name, partIndex: p + 1, totalParts: n });
         }
         chIdx++;
       }
@@ -562,40 +567,12 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
             break;
           }
         }
-        // If all subjects used today or exhausted, pick any with remaining units
-        if (!picked) {
-          for (let attempt = 0; attempt < subjectOrder.length; attempt++) {
-            const candidate = subjectOrder[(subjectRotation + attempt) % subjectOrder.length];
-            const queue = subjectQueues.get(candidate)!;
-            const ptr = queuePointers.get(candidate)!;
-            if (ptr < queue.length) {
-              picked = candidate;
-              subjectRotation = (subjectRotation + attempt + 1) % subjectOrder.length;
-              break;
-            }
-          }
-        }
+        // Keep one subject only once per day; empty cells are better than repeating the same subject.
         if (!picked) continue; // all done
 
         const queue = subjectQueues.get(picked)!;
         const ptr = queuePointers.get(picked)!;
         const unit = queue[ptr];
-
-        // Check slot duration for proportional labeling
-        const slotDur = slotDurationMin(effectiveSlots[slotIdx]);
-        const baseUnit = 60; // 1 hour = 1 unit
-        const slotUnits = Math.max(1, Math.round(slotDur / baseUnit));
-
-        // Consume multiple queue entries if slot is long (>1 unit) and same chapter continues
-        let consumed = 1;
-        if (slotUnits > 1) {
-          while (consumed < slotUnits && ptr + consumed < queue.length) {
-            const next = queue[ptr + consumed];
-            if (next.topic === unit.topic) {
-              consumed++;
-            } else break;
-          }
-        }
 
         const topicLabel = unit.totalParts > 1
           ? `${unit.topic} (${unit.partIndex} of ${unit.totalParts})`
@@ -609,7 +586,7 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
           time: `${effectiveSlots[slotIdx].start}-${effectiveSlots[slotIdx].end}`,
         });
 
-        queuePointers.set(picked, ptr + consumed);
+        queuePointers.set(picked, ptr + 1);
         usedSubjectsToday.add(picked);
       }
     }
@@ -722,18 +699,11 @@ function CustomForm({ onDone }: { onDone: () => void }) {
     const displayName = subject.papers.length > 1 ? `${subject.name} ${paper.name}` : subject.name;
     const group = addGroup({ name: `দৈনিক রুটিন — ${displayName}`, type: "custom", createdAt: todayISO() });
 
-    const totalSlots = daysRemaining * slots.length;
-    const slotsPerChapter = new Array(selectedChapters.length).fill(0);
-    let rem = totalSlots;
-    for (let i = 0; i < selectedChapters.length; i++) { slotsPerChapter[i] = 1; rem--; }
-    let ri = 0;
-    while (rem > 0) { slotsPerChapter[ri % selectedChapters.length]++; rem--; ri++; }
-
     type SlotAssignment = { topic: string; partIndex: number; totalParts: number };
     const allAssignments: SlotAssignment[] = [];
     for (let i = 0; i < selectedChapters.length; i++) {
       const ch = chapters.find((c) => c.id === selectedChapters[i]);
-      const n = slotsPerChapter[i];
+      const n = chapterPartCount(selectedChapters[i], ch?.label ?? "");
       for (let p = 0; p < n; p++) {
         allAssignments.push({ topic: ch?.label ?? "", partIndex: p + 1, totalParts: n });
       }
@@ -745,7 +715,7 @@ function CustomForm({ onDone }: { onDone: () => void }) {
         const assignIdx = dayIdx * slots.length + slotIdx;
         if (assignIdx >= allAssignments.length) break;
         const a = allAssignments[assignIdx];
-        const topicLabel = a.totalParts > 1 ? `${a.topic} (${a.partIndex}/${a.totalParts})` : a.topic;
+        const topicLabel = a.totalParts > 1 ? `${a.topic} (${a.partIndex} of ${a.totalParts})` : a.topic;
         entries.push({
           groupId: group.id,
           subject: displayName,
