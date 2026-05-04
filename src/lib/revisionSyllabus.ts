@@ -376,6 +376,7 @@ export function generateRoutine(
     if (dayOffset > 365) return false;
     daySlots = slotsForDay();
     chaptersPlacedToday = 0;
+    subjectsPlacedToday = new Set<string>();
     return true;
   }
 
