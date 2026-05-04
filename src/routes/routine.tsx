@@ -513,23 +513,10 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     const slotsPerDay = effectiveSlots.length;
     const totalSlots = daysRemaining * slotsPerDay;
 
-    // Calculate total units needed: each chapter = 1 unit base, distribute extra proportionally
-    const allChapters: { subject: string; topic: string }[] = [];
+    const allChapters: { subject: string; topic: string; chapterId: string }[] = [];
     for (const s of subjects) {
       for (const ch of s.chapters) {
-        allChapters.push({ subject: s.subject, topic: ch });
-      }
-    }
-
-    // Each chapter gets totalSlots/totalChapters units (at least 1)
-    const unitsPerChapter = new Array(allChapters.length).fill(1);
-    let remaining = totalSlots - allChapters.length;
-    if (remaining > 0) {
-      let ri = 0;
-      while (remaining > 0) {
-        unitsPerChapter[ri % allChapters.length]++;
-        remaining--;
-        ri++;
+        allChapters.push({ subject: s.subject, topic: ch.name, chapterId: ch.id });
       }
     }
 
@@ -540,7 +527,8 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     for (const s of subjects) {
       const queue: UnitEntry[] = [];
       for (const ch of s.chapters) {
-        const n = unitsPerChapter[chIdx];
+        const chapter = allChapters[chIdx];
+        const n = chapterPartCount(chapter.chapterId, ch.name);
         for (let p = 0; p < n; p++) {
           queue.push({ subject: s.subject, topic: ch, partIndex: p + 1, totalParts: n });
         }
@@ -580,40 +568,12 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
             break;
           }
         }
-        // If all subjects used today or exhausted, pick any with remaining units
-        if (!picked) {
-          for (let attempt = 0; attempt < subjectOrder.length; attempt++) {
-            const candidate = subjectOrder[(subjectRotation + attempt) % subjectOrder.length];
-            const queue = subjectQueues.get(candidate)!;
-            const ptr = queuePointers.get(candidate)!;
-            if (ptr < queue.length) {
-              picked = candidate;
-              subjectRotation = (subjectRotation + attempt + 1) % subjectOrder.length;
-              break;
-            }
-          }
-        }
+        // Keep one subject only once per day; empty cells are better than repeating the same subject.
         if (!picked) continue; // all done
 
         const queue = subjectQueues.get(picked)!;
         const ptr = queuePointers.get(picked)!;
         const unit = queue[ptr];
-
-        // Check slot duration for proportional labeling
-        const slotDur = slotDurationMin(effectiveSlots[slotIdx]);
-        const baseUnit = 60; // 1 hour = 1 unit
-        const slotUnits = Math.max(1, Math.round(slotDur / baseUnit));
-
-        // Consume multiple queue entries if slot is long (>1 unit) and same chapter continues
-        let consumed = 1;
-        if (slotUnits > 1) {
-          while (consumed < slotUnits && ptr + consumed < queue.length) {
-            const next = queue[ptr + consumed];
-            if (next.topic === unit.topic) {
-              consumed++;
-            } else break;
-          }
-        }
 
         const topicLabel = unit.totalParts > 1
           ? `${unit.topic} (${unit.partIndex} of ${unit.totalParts})`
@@ -627,7 +587,7 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
           time: `${effectiveSlots[slotIdx].start}-${effectiveSlots[slotIdx].end}`,
         });
 
-        queuePointers.set(picked, ptr + consumed);
+        queuePointers.set(picked, ptr + 1);
         usedSubjectsToday.add(picked);
       }
     }
