@@ -466,7 +466,7 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
     }
 
     // Gather chapters grouped by subject
-    const subjectMap = new Map<string, { subject: string; chapters: string[] }>();
+    const subjectMap = new Map<string, { subject: string; chapters: { id: string; name: string }[] }>();
     for (const sel of selectedSyllabus.selections) {
       const subj = SCIENCE_SUBJECTS.find((s) => s.id === sel.subjectId);
       if (!subj) continue;
@@ -478,9 +478,9 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         if (ch) {
           const existing = subjectMap.get(displayName);
           if (existing) {
-            existing.chapters.push(ch.name);
+            existing.chapters.push({ id: ch.id, name: ch.name });
           } else {
-            subjectMap.set(displayName, { subject: displayName, chapters: [ch.name] });
+            subjectMap.set(displayName, { subject: displayName, chapters: [{ id: ch.id, name: ch.name }] });
           }
         }
       }
@@ -530,7 +530,7 @@ function RevisionForm({ onDone }: { onDone: () => void }) {
         const chapter = allChapters[chIdx];
         const n = chapterPartCount(chapter.chapterId, ch.name);
         for (let p = 0; p < n; p++) {
-          queue.push({ subject: s.subject, topic: ch, partIndex: p + 1, totalParts: n });
+          queue.push({ subject: s.subject, topic: ch.name, partIndex: p + 1, totalParts: n });
         }
         chIdx++;
       }
