@@ -101,11 +101,7 @@ function Dashboard() {
   const myRank = meQ.data;
 
   return (
-    <PageShell title="ড্যাশবোর্ড" fullWidth>
-      {/* Banner — full width */}
-      <div className="-mx-5 sm:-mx-8 mb-5">
-        <DashboardBanner />
-      </div>
+    <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
 
       {isAdmin && (
         <Link
