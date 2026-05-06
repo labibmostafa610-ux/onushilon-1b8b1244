@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { DashboardBanner } from "@/components/DashboardBanner";
 import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -105,6 +106,9 @@ function Dashboard() {
       <h2 className="mb-5 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 bg-clip-text text-3xl font-extrabold leading-tight text-transparent sm:text-4xl">
         শুভকামনা, {userName}!
       </h2>
+
+      {/* Banner */}
+      <DashboardBanner />
 
       {isAdmin && (
         <Link
