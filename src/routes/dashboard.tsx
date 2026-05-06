@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DashboardBanner } from "@/components/DashboardBanner";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useIsAdmin } from "@/components/RequireAdmin";
