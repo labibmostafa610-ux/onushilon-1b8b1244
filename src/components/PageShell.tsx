@@ -7,11 +7,11 @@ interface PageShellProps {
   children: ReactNode;
   title?: string;
   greeting?: string;
-  /** When true the main area spans the full viewport width (background edge-to-edge) while inner content cards stay centred at max-w-md. */
-  fullWidth?: boolean;
+  /** Full-width element rendered above the content area (e.g. banner). */
+  banner?: ReactNode;
 }
 
-export function PageShell({ children, title, greeting, fullWidth }: PageShellProps) {
+export function PageShell({ children, title, greeting, banner }: PageShellProps) {
   return (
     <div className="min-h-screen bg-background pb-28">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
@@ -25,11 +25,14 @@ export function PageShell({ children, title, greeting, fullWidth }: PageShellPro
           <ThemeToggle />
         </div>
       </header>
-      <main className={fullWidth ? "w-full px-5 sm:px-8 py-6" : "mx-auto max-w-md px-5 py-6"}>
+      <main className="py-6">
         {title && (
-          <h1 className={`mb-5 text-3xl font-bold text-foreground leading-tight ${fullWidth ? "mx-auto max-w-md" : ""}`}>{title}</h1>
+          <h1 className="mx-auto max-w-md px-5 mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
         )}
-        {fullWidth ? <div className="mx-auto max-w-md">{children}</div> : children}
+        {banner && <div className="w-full mb-5">{banner}</div>}
+        <div className="mx-auto max-w-md px-5">
+          {children}
+        </div>
       </main>
       <BottomNav />
     </div>
