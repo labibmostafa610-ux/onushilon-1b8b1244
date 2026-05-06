@@ -56,6 +56,10 @@ function subjectLabel(id: string) {
 
 function Dashboard() {
   const { user } = useAuth();
+  const isAdmin = useIsAdmin();
+
+  const routinesQ = useTodayRoutines();
+  const syllabusQ = useSyllabusProgress();
   const { top: topQ, me: meQ } = useLeaderboard(3);
 
   const routines = routinesQ.data ?? [];
