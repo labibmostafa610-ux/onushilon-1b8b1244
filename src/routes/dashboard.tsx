@@ -56,40 +56,7 @@ function subjectLabel(id: string) {
 
 function Dashboard() {
   const { user } = useAuth();
-  const [userName, setUserName] = useState("শিক্ষার্থী");
-  const isAdmin = useIsAdmin();
-
-  const routinesQ = useTodayRoutines();
-  const syllabusQ = useSyllabusProgress();
   const { top: topQ, me: meQ } = useLeaderboard(3);
-
-  useEffect(() => {
-    // Prefer profile name from Supabase, fall back to local cache.
-    let cancelled = false;
-    (async () => {
-      if (!user) return;
-      const { supabase } = await import("@/integrations/supabase/personal");
-      const { data } = await supabase
-        .from("profiles")
-        .select("full_name,name")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (cancelled) return;
-      const n = data?.full_name || data?.name;
-      if (n) setUserName(n);
-      else {
-        try {
-          const stored = JSON.parse(window.localStorage.getItem("anushilan-user") || "{}");
-          if (stored?.name) setUserName(stored.name);
-        } catch {
-          // ignore
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   const routines = routinesQ.data ?? [];
   const syllabus = (syllabusQ.data ?? []).map((s, idx) => ({
