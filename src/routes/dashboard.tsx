@@ -101,14 +101,11 @@ function Dashboard() {
   const myRank = meQ.data;
 
   return (
-    <PageShell title="ড্যাশবোর্ড">
-      {/* Dynamic prominent welcome */}
-      <h2 className="mb-5 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 bg-clip-text text-3xl font-extrabold leading-tight text-transparent sm:text-4xl">
-        শুভকামনা, {userName}!
-      </h2>
-
-      {/* Banner */}
-      <DashboardBanner />
+    <PageShell title="ড্যাশবোর্ড" fullWidth>
+      {/* Banner — full width */}
+      <div className="-mx-5 sm:-mx-8 mb-5">
+        <DashboardBanner />
+      </div>
 
       {isAdmin && (
         <Link
