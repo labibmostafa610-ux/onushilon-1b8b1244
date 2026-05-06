@@ -7,9 +7,11 @@ interface PageShellProps {
   children: ReactNode;
   title?: string;
   greeting?: string;
+  /** Full-width element rendered above the content area (e.g. banner). */
+  banner?: ReactNode;
 }
 
-export function PageShell({ children, title, greeting }: PageShellProps) {
+export function PageShell({ children, title, greeting, banner }: PageShellProps) {
   return (
     <div className="min-h-screen bg-background pb-28">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
@@ -23,11 +25,14 @@ export function PageShell({ children, title, greeting }: PageShellProps) {
           <ThemeToggle />
         </div>
       </header>
-      <main className="mx-auto max-w-md px-5 py-6">
+      <main className="py-6">
         {title && (
-          <h1 className="mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
+          <h1 className="mx-auto max-w-md px-5 mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
         )}
-        {children}
+        {banner && <div className="w-full mb-5">{banner}</div>}
+        <div className="mx-auto max-w-md px-5">
+          {children}
+        </div>
       </main>
       <BottomNav />
     </div>

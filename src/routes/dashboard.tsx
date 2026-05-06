@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DashboardBanner } from "@/components/DashboardBanner";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useIsAdmin } from "@/components/RequireAdmin";
@@ -56,40 +56,11 @@ function subjectLabel(id: string) {
 
 function Dashboard() {
   const { user } = useAuth();
-  const [userName, setUserName] = useState("শিক্ষার্থী");
   const isAdmin = useIsAdmin();
 
   const routinesQ = useTodayRoutines();
   const syllabusQ = useSyllabusProgress();
   const { top: topQ, me: meQ } = useLeaderboard(3);
-
-  useEffect(() => {
-    // Prefer profile name from Supabase, fall back to local cache.
-    let cancelled = false;
-    (async () => {
-      if (!user) return;
-      const { supabase } = await import("@/integrations/supabase/personal");
-      const { data } = await supabase
-        .from("profiles")
-        .select("full_name,name")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (cancelled) return;
-      const n = data?.full_name || data?.name;
-      if (n) setUserName(n);
-      else {
-        try {
-          const stored = JSON.parse(window.localStorage.getItem("anushilan-user") || "{}");
-          if (stored?.name) setUserName(stored.name);
-        } catch {
-          // ignore
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   const routines = routinesQ.data ?? [];
   const syllabus = (syllabusQ.data ?? []).map((s, idx) => ({
@@ -101,14 +72,7 @@ function Dashboard() {
   const myRank = meQ.data;
 
   return (
-    <PageShell title="ড্যাশবোর্ড">
-      {/* Dynamic prominent welcome */}
-      <h2 className="mb-5 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 bg-clip-text text-3xl font-extrabold leading-tight text-transparent sm:text-4xl">
-        শুভকামনা, {userName}!
-      </h2>
-
-      {/* Banner */}
-      <DashboardBanner />
+    <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
 
       {isAdmin && (
         <Link
