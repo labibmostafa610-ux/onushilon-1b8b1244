@@ -263,7 +263,7 @@ function TodayScheduleCompact() {
   return (
     <Link
       to="/routine"
-      className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
+      className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-3 transition-all hover:shadow-lg hover:scale-[1.01]"
     >
       <SectionHeader
         icon={<Clock className="h-4 w-4" />}
