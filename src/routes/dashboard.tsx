@@ -234,9 +234,9 @@ function SectionHeader({
   tone: string;
 }) {
   return (
-    <h2 className="flex items-center gap-2 text-[18px] font-bold text-foreground leading-tight">
+    <h2 className="flex items-center gap-1.5 text-[14px] font-bold text-foreground leading-tight">
       <span
-        className="flex h-7 w-7 items-center justify-center rounded-md"
+        className="flex h-6 w-6 items-center justify-center rounded-md"
         style={{
           background: `color-mix(in oklab, ${tone} 18%, transparent)`,
           color: tone,
