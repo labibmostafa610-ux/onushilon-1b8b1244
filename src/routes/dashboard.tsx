@@ -61,8 +61,8 @@ function Dashboard() {
 
   return (
     <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
-      {/* Top row: Schedule, Routine, Syllabus — 3 columns */}
-      <div className="mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Vertically stacked cards */}
+      <div className="space-y-4">
         {/* Today's Schedule — compact card */}
         <TodayScheduleCompact />
 
@@ -136,8 +136,8 @@ function Dashboard() {
         </Link>
       </div>
 
-      {/* Bottom row: History + Leaderboard — 2 columns */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* History + Leaderboard */}
+      <div className="space-y-4">
         {/* History */}
         <Link
           to="/history"

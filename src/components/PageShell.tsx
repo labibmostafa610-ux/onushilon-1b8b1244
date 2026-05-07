@@ -30,7 +30,7 @@ export function PageShell({ children, title, greeting, banner }: PageShellProps)
           <h1 className="mx-auto max-w-md px-5 mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
         )}
         {banner && <div className="w-full mb-5">{banner}</div>}
-        <div className="mx-auto max-w-screen-xl px-5">
+        <div className="mx-auto max-w-md px-5">
           {children}
         </div>
       </main>
