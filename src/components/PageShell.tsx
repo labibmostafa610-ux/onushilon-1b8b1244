@@ -26,11 +26,11 @@ export function PageShell({ children, title, greeting, banner }: PageShellProps)
         </div>
       </header>
       <main className="py-6">
-        {title && (
-          <h1 className="mx-auto max-w-md px-5 mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
-        )}
-        {banner && <div className="w-full mb-5">{banner}</div>}
         <div className="mx-auto max-w-md px-5">
+          {title && (
+            <h1 className="mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
+          )}
+          {banner && <div className="mb-5">{banner}</div>}
           {children}
         </div>
       </main>
