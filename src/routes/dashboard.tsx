@@ -61,38 +61,33 @@ function Dashboard() {
 
   return (
     <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
-      {/* Vertically stacked cards */}
-      <div className="space-y-4">
+      {/* 2-column grid */}
+      <div className="grid grid-cols-2 gap-3">
         {/* Today's Schedule — compact card */}
         <TodayScheduleCompact />
 
         {/* Routine */}
         <Link
           to="/routine"
-          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
+          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
             title="আজকের রুটিন"
             tone="oklch(0.65 0.18 230)"
           />
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-2 space-y-2">
             {routinesQ.isLoading ? (
-              <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+              <p className="text-[12px] text-muted-foreground">লোড হচ্ছে…</p>
             ) : routines.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">আজকের জন্য কোনো রুটিন নেই। ট্যাপ করো।</p>
+              <p className="text-[12px] text-muted-foreground">আজকের জন্য কোনো রুটিন নেই।</p>
             ) : (
-              routines.slice(0, 3).map((r) => (
-                <div key={r.id} className="rounded-lg border border-border/70 bg-background/50 p-2.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="text-[15px] font-semibold text-foreground truncate leading-tight">
-                      {r.subject_name}
-                    </p>
-                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
-                      {r.start_time}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-[12px] text-muted-foreground truncate">{r.topic_name}</p>
+              routines.slice(0, 2).map((r) => (
+                <div key={r.id} className="rounded-lg border border-border/70 bg-background/50 p-2">
+                  <p className="text-[13px] font-semibold text-foreground truncate leading-tight">
+                    {r.subject_name}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground truncate">{r.topic_name}</p>
                 </div>
               ))
             )}
@@ -102,28 +97,28 @@ function Dashboard() {
         {/* Syllabus */}
         <Link
           to="/syllabus"
-          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
+          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
           <SectionHeader
             icon={<BookCheck className="h-4 w-4" />}
             title="সিলেবাস"
             tone="oklch(0.65 0.18 160)"
           />
-          <div className="mt-3 space-y-3">
+          <div className="mt-2 space-y-2">
             {syllabusQ.isLoading ? (
-              <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+              <p className="text-[12px] text-muted-foreground">লোড হচ্ছে…</p>
             ) : syllabus.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-[12px] text-muted-foreground">
                 এখনো কোনো অধ্যায় যোগ করা হয়নি।
               </p>
             ) : (
               syllabus.slice(0, 3).map((s) => (
                 <div key={s.name}>
-                  <div className="mb-1 flex items-center justify-between">
-                    <p className="text-[14px] font-semibold text-foreground truncate">{s.name}</p>
-                    <p className="text-[12px] font-semibold text-muted-foreground">{s.pct}%</p>
+                  <div className="mb-0.5 flex items-center justify-between">
+                    <p className="text-[12px] font-semibold text-foreground truncate">{s.name}</p>
+                    <p className="text-[11px] font-semibold text-muted-foreground">{s.pct}%</p>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{ width: `${s.pct}%`, background: s.color }}
@@ -134,10 +129,26 @@ function Dashboard() {
             )}
           </div>
         </Link>
+
+        {/* History */}
+        <Link
+          to="/history"
+          className="flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
+            <HistoryIcon className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-bold text-foreground leading-tight">ইতিহাস</p>
+            <p className="text-[11px] text-muted-foreground leading-snug">
+              ফলাফল ও মেধাক্রম
+            </p>
+          </div>
+        </Link>
       </div>
 
-      {/* History + Leaderboard */}
-      <div className="space-y-4">
+      {/* Leaderboard - full width below grid */}
+      <div className="mt-3 space-y-4">
         {/* History */}
         <Link
           to="/history"
