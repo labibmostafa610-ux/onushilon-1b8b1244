@@ -3,24 +3,14 @@ import { DashboardBanner } from "@/components/DashboardBanner";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
-import { useIsAdmin } from "@/components/RequireAdmin";
-import { Trophy, Calendar, BookCheck, Sparkles, Flame, ChevronRight, History as HistoryIcon, Shield, Clock } from "lucide-react";
+import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
   useLeaderboard,
 } from "@/hooks/useDashboardData";
 import { useAuth } from "@/lib/auth";
-import { MathText } from "@/components/MathText";
-import { useRoutines, formatTimeLabel } from "@/lib/onushilonStore";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useRoutines } from "@/lib/onushilonStore";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -36,7 +26,6 @@ export const Route = createFileRoute("/dashboard")({
   ),
 });
 
-// Bengali subject labels keyed by subject_id stored in chapters table
 const SUBJECT_LABELS: Record<string, string> = {
   physics: "পদার্থবিজ্ঞান",
   chemistry: "রসায়ন",
@@ -56,7 +45,6 @@ function subjectLabel(id: string) {
 
 function Dashboard() {
   const { user } = useAuth();
-  const isAdmin = useIsAdmin();
 
   const routinesQ = useTodayRoutines();
   const syllabusQ = useSyllabusProgress();
@@ -73,47 +61,12 @@ function Dashboard() {
 
   return (
     <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
+      {/* Top row: Schedule, Routine, Syllabus — 3 columns */}
+      <div className="mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Today's Schedule — compact card */}
+        <TodayScheduleCompact />
 
-      {isAdmin && (
-        <Link
-          to="/admin"
-          className="mb-4 flex items-center justify-between rounded-2xl border border-brand/40 bg-brand/10 p-3 text-foreground hover:bg-brand/15"
-        >
-          <span className="flex items-center gap-2 text-[14px] font-semibold">
-            <Shield className="h-4 w-4 text-brand" /> Admin Console
-          </span>
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        </Link>
-      )}
-
-      {/* Streak chip */}
-      <div className="mb-5 flex items-center justify-between rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4">
-        <div>
-          <p className="text-xs text-amber-600">আজকের লক্ষ্য</p>
-          <p className="text-sm font-semibold text-foreground">৩টি কাজ শেষ করো</p>
-        </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1.5 shadow-sm">
-          <Flame className="h-4 w-4 text-white" />
-          <span className="text-sm font-semibold text-white">৭ দিন</span>
-        </div>
-      </div>
-
-      {/* AI Encouragement */}
-      <div className="mb-4 flex items-start gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 p-4">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 text-white">
-          <Sparkles className="h-4 w-4" />
-        </span>
-        <p className="text-sm text-foreground">
-          আজ লক্ষ্য রাখো ৩টি কাজ শেষ করার। তুমি পারবে! ✨
-        </p>
-      </div>
-
-      {/* Today's Revision Schedule */}
-      <TodayScheduleCard />
-
-
-      <div className="mb-5 grid grid-cols-2 gap-4">
-        {/* Routine — left middle */}
+        {/* Routine */}
         <Link
           to="/routine"
           className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
@@ -132,21 +85,21 @@ function Dashboard() {
               routines.slice(0, 3).map((r) => (
                 <div key={r.id} className="rounded-lg border border-border/70 bg-background/50 p-2.5">
                   <div className="flex items-center justify-between gap-1">
-                    <p className="text-[18px] font-semibold text-foreground truncate leading-tight">
+                    <p className="text-[15px] font-semibold text-foreground truncate leading-tight">
                       {r.subject_name}
                     </p>
                     <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
                       {r.start_time}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[13px] text-muted-foreground truncate">{r.topic_name}</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground truncate">{r.topic_name}</p>
                 </div>
               ))
             )}
           </div>
         </Link>
 
-        {/* Syllabus — right middle */}
+        {/* Syllabus */}
         <Link
           to="/syllabus"
           className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
@@ -167,7 +120,7 @@ function Dashboard() {
               syllabus.slice(0, 3).map((s) => (
                 <div key={s.name}>
                   <div className="mb-1 flex items-center justify-between">
-                    <p className="text-[15px] font-semibold text-foreground truncate">{s.name}</p>
+                    <p className="text-[14px] font-semibold text-foreground truncate">{s.name}</p>
                     <p className="text-[12px] font-semibold text-muted-foreground">{s.pct}%</p>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -183,80 +136,79 @@ function Dashboard() {
         </Link>
       </div>
 
-      {/* History segment — between Routine/Syllabus and Leaderboard */}
-      <Link
-        to="/history"
-        className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
-      >
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white"
+      {/* Bottom row: History + Leaderboard — 2 columns */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* History */}
+        <Link
+          to="/history"
+          className="flex items-center gap-3 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
         >
-          <HistoryIcon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold text-foreground leading-tight">ইতিহাস</p>
-          <p className="text-[12px] text-muted-foreground leading-snug">
-            পরীক্ষার ফলাফল ও মেধাক্রম দেখো
-          </p>
-        </div>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-      </Link>
-
-      {/* Leaderboard — bottom middle */}
-      <section
-        className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4"
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <SectionHeader
-            icon={<Trophy className="h-4 w-4" />}
-            title="সেরাদের তালিকা"
-            tone="oklch(0.7 0.15 70)"
-          />
-        </div>
-        <div className="space-y-2.5">
-          {topQ.isLoading ? (
-            <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
-          ) : leaderboard.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">
-              এখনো কোনো ফলাফল নেই। প্রথম পরীক্ষাটি দাও!
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
+            <HistoryIcon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[16px] font-bold text-foreground leading-tight">ইতিহাস</p>
+            <p className="text-[12px] text-muted-foreground leading-snug">
+              পরীক্ষার ফলাফল ও মেধাক্রম দেখো
             </p>
-          ) : (
-            leaderboard.map((u) => (
-              <div
-                key={u.user_id}
-                className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/50 p-3"
-              >
-                <div
-                  className={
-                    "flex h-10 w-10 items-center justify-center rounded-full text-base font-bold " +
-                    (u.rank === 1
-                      ? "bg-warning text-warning-foreground"
-                      : u.rank === 2
-                        ? "bg-muted text-foreground"
-                        : "bg-accent text-accent-foreground")
-                  }
-                >
-                  {u.rank}
-                </div>
-                <div className="flex-1">
-                  <p className="text-[18px] font-semibold text-foreground leading-tight">{u.name}</p>
-                  <p className="text-[13px] text-muted-foreground">
-                    {Number(u.total_points).toLocaleString("bn-BD")} পয়েন্ট
-                  </p>
-                </div>
-              </div>
-            ))
-          )}
-          <div className="mt-2 flex items-center justify-between rounded-xl border border-dashed border-brand/40 bg-accent/30 p-3">
-            <span className="text-[16px] font-medium text-foreground">তোমার র‍্যাঙ্ক</span>
-            <span className="text-[16px] font-bold text-brand">
-              {myRank && myRank.rank > 0
-                ? `#${Number(myRank.rank).toLocaleString("bn-BD")}`
-                : "—"}
-            </span>
           </div>
-        </div>
-      </section>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
+
+        {/* Leaderboard */}
+        <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4">
+          <div className="mb-3">
+            <SectionHeader
+              icon={<Trophy className="h-4 w-4" />}
+              title="সেরাদের তালিকা"
+              tone="oklch(0.7 0.15 70)"
+            />
+          </div>
+          <div className="space-y-2.5">
+            {topQ.isLoading ? (
+              <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+            ) : leaderboard.length === 0 ? (
+              <p className="text-[13px] text-muted-foreground">
+                এখনো কোনো ফলাফল নেই। প্রথম পরীক্ষাটি দাও!
+              </p>
+            ) : (
+              leaderboard.map((u) => (
+                <div
+                  key={u.user_id}
+                  className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/50 p-3"
+                >
+                  <div
+                    className={
+                      "flex h-10 w-10 items-center justify-center rounded-full text-base font-bold " +
+                      (u.rank === 1
+                        ? "bg-warning text-warning-foreground"
+                        : u.rank === 2
+                          ? "bg-muted text-foreground"
+                          : "bg-accent text-accent-foreground")
+                    }
+                  >
+                    {u.rank}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-[16px] font-semibold text-foreground leading-tight">{u.name}</p>
+                    <p className="text-[13px] text-muted-foreground">
+                      {Number(u.total_points).toLocaleString("bn-BD")} পয়েন্ট
+                    </p>
+                  </div>
+                </div>
+              ))
+            )}
+            <div className="mt-2 flex items-center justify-between rounded-xl border border-dashed border-brand/40 bg-accent/30 p-3">
+              <span className="text-[14px] font-medium text-foreground">তোমার র‍্যাঙ্ক</span>
+              <span className="text-[14px] font-bold text-brand">
+                {myRank && myRank.rank > 0
+                  ? `#${Number(myRank.rank).toLocaleString("bn-BD")}`
+                  : "—"}
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
     </PageShell>
   );
 }
@@ -271,7 +223,7 @@ function SectionHeader({
   tone: string;
 }) {
   return (
-    <h2 className="flex items-center gap-2 text-[20px] font-bold text-foreground leading-tight">
+    <h2 className="flex items-center gap-2 text-[18px] font-bold text-foreground leading-tight">
       <span
         className="flex h-7 w-7 items-center justify-center rounded-md"
         style={{
@@ -286,7 +238,7 @@ function SectionHeader({
   );
 }
 
-function TodayScheduleCard() {
+function TodayScheduleCompact() {
   const routines = useRoutines();
   const today = new Date().toISOString().slice(0, 10);
 
@@ -295,43 +247,32 @@ function TodayScheduleCard() {
     [routines, today],
   );
 
-  if (todayRoutines.length === 0) return null;
+  const count = todayRoutines.length;
 
   return (
-    <section className="mb-5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <SectionHeader
-          icon={<Clock className="h-4 w-4" />}
-          title="আজকের সময়সূচী"
-          tone="oklch(0.65 0.18 160)"
-        />
+    <Link
+      to="/routine"
+      className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
+    >
+      <SectionHeader
+        icon={<Clock className="h-4 w-4" />}
+        title="আজকের সময়সূচী"
+        tone="oklch(0.65 0.18 160)"
+      />
+      <div className="mt-3 flex items-center justify-between">
+        <div>
+          <p className="text-[28px] font-bold text-foreground leading-none">{count}</p>
+          <p className="text-[12px] text-muted-foreground mt-1">
+            {count === 0 ? "আজ কোনো ক্লাস নেই" : "টি ক্লাস আজ"}
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-muted-foreground" />
       </div>
-      <div className="overflow-auto rounded-xl border border-emerald-200">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-gradient-to-r from-emerald-100 to-teal-100 border-b border-emerald-200">
-              <TableHead className="text-emerald-800 font-bold">🕐 সময়</TableHead>
-              <TableHead className="text-emerald-800 font-bold">📖 বিষয়</TableHead>
-              <TableHead className="text-emerald-800 font-bold">📝 অধ্যায় / টপিক</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {todayRoutines.map((r, idx) => (
-              <TableRow key={r.id} className={idx % 2 === 0 ? "bg-white" : "bg-emerald-50/40"}>
-                <TableCell className="font-semibold text-foreground whitespace-nowrap">
-                  {formatTimeLabel(r.time)}
-                </TableCell>
-                <TableCell className="text-foreground font-medium">
-                  <MathText>{r.subject}</MathText>
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {r.topic ? <MathText>{r.topic}</MathText> : "—"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+      {count > 0 && (
+        <p className="mt-2 text-[12px] text-muted-foreground truncate">
+          পরবর্তী: {todayRoutines[0].subject}
+        </p>
+      )}
+    </Link>
   );
 }
