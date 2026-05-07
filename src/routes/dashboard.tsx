@@ -270,10 +270,10 @@ function TodayScheduleCompact() {
         title="আজকের সময়সূচী"
         tone="oklch(0.65 0.18 160)"
       />
-      <div className="mt-3 flex items-center justify-between">
+      <div className="mt-2 flex items-center justify-between">
         <div>
-          <p className="text-[28px] font-bold text-foreground leading-none">{count}</p>
-          <p className="text-[12px] text-muted-foreground mt-1">
+          <p className="text-[24px] font-bold text-foreground leading-none">{count}</p>
+          <p className="text-[11px] text-muted-foreground mt-1">
             {count === 0 ? "আজ কোনো ক্লাস নেই" : "টি ক্লাস আজ"}
           </p>
         </div>
