@@ -88,7 +88,7 @@ function PracticeChapterPage() {
       // shuffled subset across all chosen chapters.
       try {
         const res = await getRandomMcqs({ data: { chapterIds: picked, count: targetCount } });
-        const rows = res?.questions ?? [];
+        const rows = (res?.questions ?? []).filter((r: any) => hasRealOptionsRaw(r));
         let unseen = pickUnseenShuffled(
           rows.map((r: any) => ({ id: String(r.id), raw: r })),
           seenIds,
