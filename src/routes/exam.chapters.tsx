@@ -95,7 +95,7 @@ function ChaptersPage() {
       let questions: MCQ[] = [];
       try {
         const res = await getRandomMcqs({ data: { chapterIds: picked, count: Math.min(quota * 3, 1000) } });
-        const rows = res?.questions ?? [];
+        const rows = (res?.questions ?? []).filter((r: any) => hasRealOptionsRaw(r));
         let unseen = pickUnseenShuffled(
           rows.map((r: any) => ({ id: String(r.id), raw: r })),
           seenIds,
