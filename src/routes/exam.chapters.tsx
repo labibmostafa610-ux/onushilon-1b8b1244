@@ -149,8 +149,11 @@ function ChaptersPage() {
       // local bank can't fill the quota the user gets fewer questions rather
       // than placeholder/fake ones — this matches the "real data only" rule.
 
+      // Filter out any questions with placeholder/missing options
+      questions = filterPlaceholderQuestions(questions);
+
       if (questions.length === 0) {
-        toast.error("এই অধ্যায়ের জন্য এখনো কোনো প্রশ্ন আপলোড করা হয়নি।");
+        toast.error("এই অধ্যায়ের জন্য এখনো কোনো সঠিক প্রশ্ন আপলোড করা হয়নি।");
         return;
       }
 
