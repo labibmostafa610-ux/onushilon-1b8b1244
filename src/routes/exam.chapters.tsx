@@ -13,6 +13,7 @@ import { getRandomMcqs } from "@/server/mcq.functions";
 import { addSeenIds, clearSeenIds, getSeenIds, pickUnseenShuffled } from "@/lib/seenQuestions";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
+import { hasRealOptionsRaw, filterPlaceholderQuestions } from "@/lib/mcqUtils";
 
 interface SearchParams {
   subject: string;
