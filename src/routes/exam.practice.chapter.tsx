@@ -13,6 +13,7 @@ import { getRandomMcqs } from "@/server/mcq.functions";
 import { addSeenIds, clearSeenIds, getSeenIds, pickUnseenShuffled } from "@/lib/seenQuestions";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
+import { hasRealOptionsRaw, filterPlaceholderQuestions } from "@/lib/mcqUtils";
 
 interface SearchParams { subject: string; paper: string }
 
@@ -87,7 +88,7 @@ function PracticeChapterPage() {
       // shuffled subset across all chosen chapters.
       try {
         const res = await getRandomMcqs({ data: { chapterIds: picked, count: targetCount } });
-        const rows = res?.questions ?? [];
+        const rows = (res?.questions ?? []).filter((r: any) => hasRealOptionsRaw(r));
         let unseen = pickUnseenShuffled(
           rows.map((r: any) => ({ id: String(r.id), raw: r })),
           seenIds,
@@ -138,8 +139,11 @@ function PracticeChapterPage() {
         }
       }
 
+      // Filter out any questions with placeholder/missing options
+      questions = filterPlaceholderQuestions(questions);
+
       if (questions.length === 0) {
-        toast.error("এই অধ্যায়ের জন্য এখনো কোনো প্রশ্ন আপলোড করা হয়নি।");
+        toast.error("এই অধ্যায়ের জন্য এখনো কোনো সঠিক প্রশ্ন আপলোড করা হয়নি।");
         return;
       }
       if (didReset) {
