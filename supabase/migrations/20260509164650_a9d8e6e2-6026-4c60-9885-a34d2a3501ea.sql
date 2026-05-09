@@ -1,0 +1,1 @@
+DELETE FROM public.mcq_questions WHERE (subject_id = 'physics' AND paper_id = 'phy-2') OR subject_id = 'ict';
