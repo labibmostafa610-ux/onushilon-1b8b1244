@@ -63,6 +63,25 @@ function Dashboard() {
 
   return (
     <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
+      {/* Admin console — full-width bar right under banner */}
+      {isAdmin && (
+        <Link
+          to="/admin"
+          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
+            <Shield className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-foreground leading-tight">অ্যাডমিন কনসোল</p>
+            <p className="text-[12px] text-muted-foreground leading-snug">
+              MCQ আপলোড ও ম্যানেজমেন্ট
+            </p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
+
       {/* 2-column grid */}
       <div className="grid grid-cols-2 gap-3">
         {/* Today's Schedule — compact card */}
@@ -145,44 +164,12 @@ function Dashboard() {
             <p className="text-[11px] text-muted-foreground leading-snug">
               ফলাফল ও মেধাক্রম
             </p>
-        {isAdmin && (
-          <Link
-            to="/admin"
-            className="flex items-center gap-2 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01]"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
-              <Shield className="h-4 w-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-foreground leading-tight">অ্যাডমিন কনসোল</p>
-              <p className="text-[11px] text-muted-foreground leading-snug">
-                MCQ আপলোড ও ম্যানেজমেন্ট
-              </p>
-            </div>
-          </Link>
-        )}
-      </div>
+          </div>
         </Link>
       </div>
 
       {/* Leaderboard - full width below grid */}
       <div className="mt-3 space-y-4">
-        {/* History */}
-        <Link
-          to="/history"
-          className="flex items-center gap-3 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-4 transition-all hover:shadow-lg hover:scale-[1.01]"
-        >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
-            <HistoryIcon className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-bold text-foreground leading-tight">ইতিহাস</p>
-            <p className="text-[12px] text-muted-foreground leading-snug">
-              পরীক্ষার ফলাফল ও মেধাক্রম দেখো
-            </p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </Link>
 
         {/* Leaderboard */}
         <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4">
