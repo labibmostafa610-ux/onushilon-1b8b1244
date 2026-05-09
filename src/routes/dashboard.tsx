@@ -3,7 +3,7 @@ import { DashboardBanner } from "@/components/DashboardBanner";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock } from "lucide-react";
+import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock, Shield } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
@@ -11,6 +11,7 @@ import {
 } from "@/hooks/useDashboardData";
 import { useAuth } from "@/lib/auth";
 import { useRoutines } from "@/lib/onushilonStore";
+import { useIsAdmin } from "@/components/RequireAdmin";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -45,6 +46,7 @@ function subjectLabel(id: string) {
 
 function Dashboard() {
   const { user } = useAuth();
+  const isAdmin = useIsAdmin();
 
   const routinesQ = useTodayRoutines();
   const syllabusQ = useSyllabusProgress();
@@ -143,7 +145,23 @@ function Dashboard() {
             <p className="text-[11px] text-muted-foreground leading-snug">
               ফলাফল ও মেধাক্রম
             </p>
-          </div>
+        {isAdmin && (
+          <Link
+            to="/admin"
+            className="flex items-center gap-2 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
+              <Shield className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-bold text-foreground leading-tight">অ্যাডমিন কনসোল</p>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                MCQ আপলোড ও ম্যানেজমেন্ট
+              </p>
+            </div>
+          </Link>
+        )}
+      </div>
         </Link>
       </div>
 
