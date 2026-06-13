@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TeachersContentRouteImport } from './routes/teachers-content'
 import { Route as SyllabusRouteImport } from './routes/syllabus'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as SetupProfileRouteImport } from './routes/setup-profile'
@@ -38,6 +39,11 @@ import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
 import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
 import { Route as AdminMcqJsonRouteImport } from './routes/admin.mcq.json'
 
+const TeachersContentRoute = TeachersContentRouteImport.update({
+  id: '/teachers-content',
+  path: '/teachers-content',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SyllabusRoute = SyllabusRouteImport.update({
   id: '/syllabus',
   path: '/syllabus',
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/setup-profile': typeof SetupProfileRoute
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
+  '/teachers-content': typeof TeachersContentRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/setup-profile': typeof SetupProfileRoute
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
+  '/teachers-content': typeof TeachersContentRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/setup-profile': typeof SetupProfileRoute
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
+  '/teachers-content': typeof TeachersContentRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/setup-profile'
     | '/support'
     | '/syllabus'
+    | '/teachers-content'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/setup-profile'
     | '/support'
     | '/syllabus'
+    | '/teachers-content'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -344,6 +355,7 @@ export interface FileRouteTypes {
     | '/setup-profile'
     | '/support'
     | '/syllabus'
+    | '/teachers-content'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -375,10 +387,18 @@ export interface RootRouteChildren {
   SetupProfileRoute: typeof SetupProfileRoute
   SupportRoute: typeof SupportRoute
   SyllabusRoute: typeof SyllabusRoute
+  TeachersContentRoute: typeof TeachersContentRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/teachers-content': {
+      id: '/teachers-content'
+      path: '/teachers-content'
+      fullPath: '/teachers-content'
+      preLoaderRoute: typeof TeachersContentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/syllabus': {
       id: '/syllabus'
       path: '/syllabus'
@@ -648,6 +668,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupProfileRoute: SetupProfileRoute,
   SupportRoute: SupportRoute,
   SyllabusRoute: SyllabusRoute,
+  TeachersContentRoute: TeachersContentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

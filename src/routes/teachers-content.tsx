@@ -278,7 +278,7 @@ function TeachersContentPage() {
             ...s,
             score: newScore,
             timeSec: newTime,
-            status: shouldSubmit ? "submitted" : "live",
+            status: (shouldSubmit ? "submitted" : "live") as "submitted" | "live",
           };
         });
         // occasionally add a new student joining
