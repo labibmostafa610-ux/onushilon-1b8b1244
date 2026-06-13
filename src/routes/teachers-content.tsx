@@ -1,0 +1,1000 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState, useEffect, useRef } from "react";
+import {
+  Plus,
+  Sparkles,
+  Copy,
+  Check,
+  Play,
+  Square,
+  Pencil,
+  RefreshCcw,
+  Download,
+  Users,
+  Trophy,
+  ArrowLeft,
+  Loader2,
+  FileText,
+  ChevronDown,
+  X,
+} from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/teachers-content")({
+  head: () => ({
+    meta: [
+      { title: "Teachers Content — Onushilon" },
+      {
+        name: "description",
+        content: "Automated exam creation and live evaluation hub for teachers.",
+      },
+    ],
+  }),
+  component: TeachersContentPage,
+});
+
+// ───────────────────────── Types & mock data ─────────────────────────
+
+type Difficulty = "easy" | "medium" | "hard";
+type RoomStatus = "idle" | "configuring" | "active_live" | "completed";
+
+type MCQ = {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+};
+
+type StudentEntry = {
+  id: string;
+  studentId: string;
+  name: string;
+  score: number;
+  total: number;
+  timeSec: number;
+  status: "live" | "submitted";
+};
+
+const CLASSES = ["Class 9", "Class 10", "HSC 1st Year", "HSC 2nd Year"];
+const SUBJECTS = ["Physics", "Chemistry", "Math", "Higher Math", "Biology", "ICT", "English"];
+const CHAPTERS_BY_SUBJECT: Record<string, string[]> = {
+  Physics: ["Vectors", "Motion", "Newton's Laws", "Work & Energy", "Waves", "Electricity"],
+  Chemistry: ["Atomic Structure", "Chemical Bonding", "Thermodynamics", "Organic Chemistry"],
+  Math: ["Algebra", "Trigonometry", "Calculus", "Geometry", "Statistics"],
+  "Higher Math": ["Complex Numbers", "Matrices", "Vectors 3D", "Integration"],
+  Biology: ["Cell", "Genetics", "Evolution", "Human Physiology"],
+  ICT: ["Number Systems", "Networking", "HTML", "Database", "Programming"],
+  English: ["Grammar", "Comprehension", "Writing"],
+};
+
+const SAMPLE_STUDENT_NAMES = [
+  "Arif Hossain",
+  "Nusrat Jahan",
+  "Tahmid Rahman",
+  "Sumaiya Akter",
+  "Rafiul Islam",
+  "Mehedi Hasan",
+  "Fariha Khan",
+  "Sajid Karim",
+  "Lamia Chowdhury",
+  "Tanvir Ahmed",
+];
+
+// Deterministic-ish mock question generator
+function generateMockQuestions(opts: {
+  subject: string;
+  chapters: string[];
+  count: number;
+  difficulty: Difficulty;
+}): MCQ[] {
+  const { subject, chapters, count, difficulty } = opts;
+  const arr: MCQ[] = [];
+  const ch = chapters.length ? chapters : ["General"];
+  for (let i = 0; i < count; i++) {
+    const chapter = ch[i % ch.length];
+    const correctIndex = i % 4;
+    const options = [
+      `${chapter} answer A`,
+      `${chapter} answer B`,
+      `${chapter} answer C`,
+      `${chapter} answer D`,
+    ];
+    arr.push({
+      id: `q-${Date.now()}-${i}`,
+      question: `[${difficulty.toUpperCase()}] ${subject} • ${chapter} — Sample question ${i + 1}: Which of the following statements is correct?`,
+      options,
+      correctIndex,
+    });
+  }
+  return arr;
+}
+
+function genRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return `ONUSHILON-${s}`;
+}
+
+function formatTime(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m ${s.toString().padStart(2, "0")}s`;
+}
+
+// ───────────────────────── Page ─────────────────────────
+
+function TeachersContentPage() {
+  const [status, setStatus] = useState<RoomStatus>("idle");
+  const [roomCode, setRoomCode] = useState<string>("");
+
+  // form
+  const [classLevel, setClassLevel] = useState<string>("");
+  const [subject, setSubject] = useState<string>("");
+  const [chapters, setChapters] = useState<string[]>([]);
+  const [difficulty, setDifficulty] = useState<Difficulty>("medium");
+  const [totalQuestions, setTotalQuestions] = useState<number>(10);
+  const [timeLimit, setTimeLimit] = useState<number>(20);
+  const [generating, setGenerating] = useState(false);
+
+  // questions
+  const [questions, setQuestions] = useState<MCQ[]>([]);
+  const [published, setPublished] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // leaderboard
+  const [students, setStudents] = useState<StudentEntry[]>([]);
+  const simRef = useRef<number | null>(null);
+
+  // reset chapters when subject changes
+  useEffect(() => {
+    setChapters([]);
+  }, [subject]);
+
+  const availableChapters = subject ? (CHAPTERS_BY_SUBJECT[subject] ?? []) : [];
+
+  function openConfigurator() {
+    setStatus("configuring");
+    setQuestions([]);
+    setPublished(false);
+    setStudents([]);
+    if (!roomCode) setRoomCode(genRoomCode());
+  }
+
+  function handleGenerate() {
+    if (!subject || chapters.length === 0) {
+      toast.error("Select a subject and at least one chapter");
+      return;
+    }
+    setGenerating(true);
+    setTimeout(() => {
+      const qs = generateMockQuestions({
+        subject,
+        chapters,
+        count: Math.max(1, Math.min(50, totalQuestions)),
+        difficulty,
+      });
+      setQuestions(qs);
+      setGenerating(false);
+      if (!roomCode) setRoomCode(genRoomCode());
+      toast.success(`Generated ${qs.length} questions with Onushilon`);
+    }, 1100);
+  }
+
+  function regenerateQuestion(id: string) {
+    setQuestions((prev) =>
+      prev.map((q) => {
+        if (q.id !== id) return q;
+        const chapter = chapters[Math.floor(Math.random() * Math.max(1, chapters.length))] ?? "General";
+        const correctIndex = Math.floor(Math.random() * 4);
+        return {
+          ...q,
+          question: `[${difficulty.toUpperCase()}] ${subject} • ${chapter} — Regenerated question: Which option is correct?`,
+          options: [
+            `${chapter} option A'`,
+            `${chapter} option B'`,
+            `${chapter} option C'`,
+            `${chapter} option D'`,
+          ],
+          correctIndex,
+        };
+      }),
+    );
+    toast.success("Question regenerated");
+  }
+
+  function editQuestion(id: string) {
+    const q = questions.find((x) => x.id === id);
+    if (!q) return;
+    const next = window.prompt("Edit question text", q.question);
+    if (next === null) return;
+    setQuestions((prev) => prev.map((x) => (x.id === id ? { ...x, question: next } : x)));
+  }
+
+  function copyCode() {
+    if (!roomCode) return;
+    navigator.clipboard.writeText(roomCode).then(() => {
+      setCopied(true);
+      toast.success("Room code copied");
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
+  function togglePublish() {
+    if (!published) {
+      if (questions.length === 0) {
+        toast.error("Generate questions before publishing");
+        return;
+      }
+      setPublished(true);
+      setStatus("active_live");
+      toast.success(`Exam ${roomCode} is now LIVE`);
+      startSimulation();
+    } else {
+      setPublished(false);
+      stopSimulation();
+      setStatus("completed");
+      toast("Exam ended. Final results saved.", { icon: "🏆" });
+    }
+  }
+
+  // ── live student simulation ──
+  function startSimulation() {
+    stopSimulation();
+    // seed live students
+    const seeded: StudentEntry[] = SAMPLE_STUDENT_NAMES.slice(0, 6).map((name, i) => ({
+      id: `s-${i}-${Date.now()}`,
+      studentId: `STU-${1000 + i}`,
+      name,
+      score: 0,
+      total: questions.length,
+      timeSec: 0,
+      status: "live",
+    }));
+    setStudents(seeded);
+
+    simRef.current = window.setInterval(() => {
+      setStudents((prev) => {
+        const next = prev.map((s) => {
+          if (s.status === "submitted") return s;
+          // auto-evaluate: random correct guess increments
+          const gained = Math.random() < 0.55 ? 1 : 0;
+          const newScore = Math.min(s.total, s.score + gained);
+          const newTime = s.timeSec + 5;
+          const shouldSubmit = newScore >= s.total || Math.random() < 0.08;
+          return {
+            ...s,
+            score: newScore,
+            timeSec: newTime,
+            status: shouldSubmit ? "submitted" : "live",
+          };
+        });
+        // occasionally add a new student joining
+        if (Math.random() < 0.25 && next.length < SAMPLE_STUDENT_NAMES.length) {
+          const idx = next.length;
+          next.push({
+            id: `s-${idx}-${Date.now()}`,
+            studentId: `STU-${1000 + idx}`,
+            name: SAMPLE_STUDENT_NAMES[idx],
+            score: 0,
+            total: questions.length,
+            timeSec: 0,
+            status: "live",
+          });
+        }
+        // when all submitted -> trigger completion
+        if (next.length > 0 && next.every((s) => s.status === "submitted")) {
+          stopSimulation();
+          setPublished(false);
+          setStatus("completed");
+          toast.success("🏆 All students have submitted — exam complete!");
+        }
+        return next;
+      });
+    }, 1500);
+  }
+
+  function stopSimulation() {
+    if (simRef.current) {
+      window.clearInterval(simRef.current);
+      simRef.current = null;
+    }
+  }
+
+  useEffect(() => () => stopSimulation(), []);
+
+  const ranked = useMemo(() => {
+    return [...students].sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.timeSec - b.timeSec;
+    });
+  }, [students]);
+
+  const liveCount = students.filter((s) => s.status === "live").length;
+
+  function exportCSV() {
+    if (ranked.length === 0) {
+      toast.error("No results to export");
+      return;
+    }
+    const header = ["Rank", "Student Name", "Student ID", "Completed In", "Score", "Status"];
+    const rows = ranked.map((s, i) => [
+      String(i + 1),
+      s.name,
+      s.studentId,
+      formatTime(s.timeSec),
+      `${s.score}/${s.total}`,
+      s.status,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${roomCode || "exam"}-results.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Result sheet exported");
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Top header */}
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              to="/dashboard"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              aria-label="Back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-bold text-foreground sm:text-2xl">
+                Teachers Content
+              </h1>
+              <p className="truncate text-[12px] text-muted-foreground sm:text-[13px]">
+                Automated exam creation and live evaluation hub
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <Button
+              onClick={openConfigurator}
+              className="gap-1.5 bg-primary text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md hover:-translate-y-[1px]"
+              size="sm"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Create New Exam Room</span>
+              <span className="sm:hidden">New Room</span>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {status === "idle" ? (
+          <EmptyHero onStart={openConfigurator} />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[35%_minmax(0,1fr)]">
+              {/* Left: configuration */}
+              <ConfigCard
+                classLevel={classLevel}
+                setClassLevel={setClassLevel}
+                subject={subject}
+                setSubject={setSubject}
+                chapters={chapters}
+                setChapters={setChapters}
+                availableChapters={availableChapters}
+                difficulty={difficulty}
+                setDifficulty={setDifficulty}
+                totalQuestions={totalQuestions}
+                setTotalQuestions={setTotalQuestions}
+                timeLimit={timeLimit}
+                setTimeLimit={setTimeLimit}
+                generating={generating}
+                onGenerate={handleGenerate}
+              />
+
+              {/* Right: paper preview */}
+              <PaperPreview
+                questions={questions}
+                roomCode={roomCode}
+                published={published}
+                copied={copied}
+                onCopy={copyCode}
+                onTogglePublish={togglePublish}
+                onEdit={editQuestion}
+                onRegenerate={regenerateQuestion}
+                generating={generating}
+              />
+            </div>
+
+            {/* Bottom: live analytics */}
+            {(status === "active_live" || status === "completed") && (
+              <LiveAnalytics
+                ranked={ranked}
+                liveCount={liveCount}
+                onExport={exportCSV}
+                roomCode={roomCode}
+                completed={status === "completed"}
+              />
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+// ───────────────────────── Empty hero ─────────────────────────
+
+function EmptyHero({ onStart }: { onStart: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-border bg-card/40 px-6 py-20 text-center">
+      <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-lg">
+        <Sparkles className="h-8 w-8" />
+      </div>
+      <h2 className="text-2xl font-bold text-foreground">Build your first live exam room</h2>
+      <p className="mt-2 max-w-md text-[14px] text-muted-foreground">
+        Configure parameters, auto-generate questions with Onushilon, then publish a live room your
+        students can join.
+      </p>
+      <Button onClick={onStart} className="mt-6 gap-2 shadow-sm hover:-translate-y-[1px]">
+        <Plus className="h-4 w-4" />
+        Create New Exam Room
+      </Button>
+    </div>
+  );
+}
+
+// ───────────────────────── Configuration card ─────────────────────────
+
+function ConfigCard(props: {
+  classLevel: string;
+  setClassLevel: (v: string) => void;
+  subject: string;
+  setSubject: (v: string) => void;
+  chapters: string[];
+  setChapters: (v: string[]) => void;
+  availableChapters: string[];
+  difficulty: Difficulty;
+  setDifficulty: (v: Difficulty) => void;
+  totalQuestions: number;
+  setTotalQuestions: (v: number) => void;
+  timeLimit: number;
+  setTimeLimit: (v: number) => void;
+  generating: boolean;
+  onGenerate: () => void;
+}) {
+  const {
+    classLevel,
+    setClassLevel,
+    subject,
+    setSubject,
+    chapters,
+    setChapters,
+    availableChapters,
+    difficulty,
+    setDifficulty,
+    totalQuestions,
+    setTotalQuestions,
+    timeLimit,
+    setTimeLimit,
+    generating,
+    onGenerate,
+  } = props;
+
+  return (
+    <section className="h-fit rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <FileText className="h-4 w-4" />
+        </span>
+        <div>
+          <h3 className="text-[15px] font-semibold text-foreground">Exam Configuration</h3>
+          <p className="text-[12px] text-muted-foreground">Set the parameters of your exam paper</p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <Label className="text-[12px] font-medium text-foreground">Select Class</Label>
+          <Select value={classLevel} onValueChange={setClassLevel}>
+            <SelectTrigger>
+              <SelectValue placeholder="Choose class" />
+            </SelectTrigger>
+            <SelectContent>
+              {CLASSES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-[12px] font-medium text-foreground">Select Subject</Label>
+          <Select value={subject} onValueChange={setSubject}>
+            <SelectTrigger>
+              <SelectValue placeholder="Choose subject" />
+            </SelectTrigger>
+            <SelectContent>
+              {SUBJECTS.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-[12px] font-medium text-foreground">
+            Select Chapter(s) {chapters.length > 0 && (
+              <span className="text-muted-foreground">— {chapters.length} selected</span>
+            )}
+          </Label>
+          <MultiChapterSelect
+            options={availableChapters}
+            selected={chapters}
+            onChange={setChapters}
+            disabled={!subject}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-[12px] font-medium text-foreground">Difficulty Level</Label>
+          <div className="grid grid-cols-3 gap-2">
+            {(["easy", "medium", "hard"] as Difficulty[]).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDifficulty(d)}
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-[12px] font-medium capitalize transition-all",
+                  difficulty === d
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "border-border bg-background text-foreground hover:border-primary/40 hover:bg-accent",
+                )}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="text-[12px] font-medium text-foreground">Total Questions</Label>
+            <Input
+              type="number"
+              min={1}
+              max={50}
+              value={totalQuestions}
+              onChange={(e) => setTotalQuestions(Number(e.target.value) || 0)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[12px] font-medium text-foreground">Time Limit (min)</Label>
+            <Input
+              type="number"
+              min={1}
+              max={180}
+              value={timeLimit}
+              onChange={(e) => setTimeLimit(Number(e.target.value) || 0)}
+            />
+          </div>
+        </div>
+
+        <Button
+          onClick={onGenerate}
+          disabled={generating}
+          className="w-full gap-2 shadow-sm transition-all hover:-translate-y-[1px]"
+        >
+          {generating ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Generating…
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4" />
+              Generate Questions with Onushilon
+            </>
+          )}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function MultiChapterSelect({
+  options,
+  selected,
+  onChange,
+  disabled,
+}: {
+  options: string[];
+  selected: string[];
+  onChange: (v: string[]) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  function toggle(opt: string) {
+    if (selected.includes(opt)) onChange(selected.filter((x) => x !== opt));
+    else onChange([...selected, opt]);
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm transition-colors",
+          "focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        )}
+      >
+        <span className={cn("truncate", selected.length === 0 && "text-muted-foreground")}>
+          {selected.length === 0
+            ? disabled
+              ? "Pick a subject first"
+              : "Select chapters"
+            : selected.join(", ")}
+        </span>
+        <ChevronDown className="h-4 w-4 opacity-50" />
+      </button>
+      {selected.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {selected.map((s) => (
+            <span
+              key={s}
+              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+            >
+              {s}
+              <button type="button" onClick={() => toggle(s)} className="hover:text-primary/70">
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {open && !disabled && (
+        <div className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-popover p-1 shadow-md">
+          {options.length === 0 ? (
+            <p className="px-2 py-2 text-[12px] text-muted-foreground">No chapters available</p>
+          ) : (
+            options.map((opt) => {
+              const checked = selected.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => toggle(opt)}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm transition-colors",
+                    checked
+                      ? "bg-accent text-accent-foreground"
+                      : "hover:bg-accent hover:text-accent-foreground",
+                  )}
+                >
+                  <span>{opt}</span>
+                  {checked && <Check className="h-4 w-4 text-primary" />}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── Paper preview ─────────────────────────
+
+function PaperPreview(props: {
+  questions: MCQ[];
+  roomCode: string;
+  published: boolean;
+  copied: boolean;
+  onCopy: () => void;
+  onTogglePublish: () => void;
+  onEdit: (id: string) => void;
+  onRegenerate: (id: string) => void;
+  generating: boolean;
+}) {
+  const {
+    questions,
+    roomCode,
+    published,
+    copied,
+    onCopy,
+    onTogglePublish,
+    onEdit,
+    onRegenerate,
+    generating,
+  } = props;
+
+  return (
+    <section className="flex h-fit min-h-[500px] flex-col rounded-2xl border border-border bg-card shadow-sm">
+      {/* Sticky header */}
+      <div className="sticky top-[64px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-border bg-card/95 px-5 py-3 backdrop-blur">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex h-2 w-2 shrink-0 rounded-full",
+              published ? "animate-pulse bg-emerald-500" : "bg-muted-foreground/40",
+            )}
+          />
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+              Live Exam Room
+            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-[14px] font-mono font-semibold text-foreground">
+                {roomCode || "—"}
+              </p>
+              <button
+                type="button"
+                onClick={onCopy}
+                className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                aria-label="Copy code"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+        <Button
+          onClick={onTogglePublish}
+          variant={published ? "destructive" : "default"}
+          size="sm"
+          className="gap-1.5 shadow-sm"
+          disabled={questions.length === 0 && !published}
+        >
+          {published ? (
+            <>
+              <Square className="h-3.5 w-3.5" />
+              End Live Exam
+            </>
+          ) : (
+            <>
+              <Play className="h-3.5 w-3.5" />
+              Publish & Start Live Exam
+            </>
+          )}
+        </Button>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 p-5">
+        {generating ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
+            <p className="text-[14px] font-medium text-foreground">Generating questions…</p>
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              Onushilon is composing your paper
+            </p>
+          </div>
+        ) : questions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <FileText className="h-7 w-7" />
+            </div>
+            <p className="max-w-sm text-[14px] text-muted-foreground">
+              Configure exam details on the left to generate your question paper.
+            </p>
+          </div>
+        ) : (
+          <div className="max-h-[70vh] space-y-3 overflow-auto pr-1">
+            {questions.map((q, idx) => (
+              <article
+                key={q.id}
+                className="group rounded-xl border border-border bg-background p-4 transition-colors hover:border-primary/40"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-medium leading-snug text-foreground">
+                      <span className="mr-1.5 font-bold text-primary">{idx + 1}.</span>
+                      {q.question}
+                    </p>
+                    <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {q.options.map((opt, i) => (
+                        <div
+                          key={i}
+                          className={cn(
+                            "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[12px]",
+                            i === q.correctIndex
+                              ? "border-emerald-400/50 bg-emerald-500/5 text-foreground"
+                              : "border-border bg-card text-muted-foreground",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                              i === q.correctIndex
+                                ? "bg-emerald-500 text-white"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            {String.fromCharCode(65 + i)}
+                          </span>
+                          <span className="truncate">{opt}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <button
+                      onClick={() => onEdit(q.id)}
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      title="Edit"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => onRegenerate(q.id)}
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      title="Regenerate"
+                    >
+                      <RefreshCcw className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ───────────────────────── Live analytics ─────────────────────────
+
+function LiveAnalytics({
+  ranked,
+  liveCount,
+  onExport,
+  roomCode,
+  completed,
+}: {
+  ranked: StudentEntry[];
+  liveCount: number;
+  onExport: () => void;
+  roomCode: string;
+  completed: boolean;
+}) {
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <Trophy className="h-4 w-4" />
+          </span>
+          <div>
+            <h3 className="text-[15px] font-semibold text-foreground">
+              {completed ? "Final Results" : "Real-time Live Analytics & Results"}
+            </h3>
+            <p className="text-[12px] text-muted-foreground">
+              Room <span className="font-mono">{roomCode}</span>
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[12px]">
+            <Users className="h-3.5 w-3.5 text-emerald-500" />
+            <span className="text-muted-foreground">Live:</span>
+            <span className="font-semibold text-foreground">{liveCount}</span>
+          </div>
+          <Button onClick={onExport} size="sm" variant="outline" className="gap-1.5">
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th className="px-5 py-2.5 font-medium">Rank</th>
+              <th className="px-3 py-2.5 font-medium">Student Name</th>
+              <th className="px-3 py-2.5 font-medium">Student ID</th>
+              <th className="px-3 py-2.5 font-medium">Completed In</th>
+              <th className="px-3 py-2.5 font-medium">Score</th>
+              <th className="px-5 py-2.5 font-medium">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
+                  Waiting for students to join…
+                </td>
+              </tr>
+            ) : (
+              ranked.map((s, i) => (
+                <tr
+                  key={s.id}
+                  className="border-b border-border/60 transition-colors hover:bg-accent/40"
+                >
+                  <td className="px-5 py-2.5">
+                    <span
+                      className={cn(
+                        "inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold",
+                        i === 0
+                          ? "bg-amber-500 text-white"
+                          : i === 1
+                            ? "bg-slate-400 text-white"
+                            : i === 2
+                              ? "bg-orange-500 text-white"
+                              : "bg-muted text-foreground",
+                      )}
+                    >
+                      {i + 1}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 font-medium text-foreground">{s.name}</td>
+                  <td className="px-3 py-2.5 font-mono text-muted-foreground">{s.studentId}</td>
+                  <td className="px-3 py-2.5 text-muted-foreground">{formatTime(s.timeSec)}</td>
+                  <td className="px-3 py-2.5 font-semibold text-foreground">
+                    {s.score}/{s.total}
+                  </td>
+                  <td className="px-5 py-2.5">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        s.status === "live"
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          s.status === "live" ? "animate-pulse bg-emerald-500" : "bg-muted-foreground/60",
+                        )}
+                      />
+                      {s.status === "live" ? "Live" : "Submitted"}
+                    </span>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
