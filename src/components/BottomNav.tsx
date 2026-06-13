@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { Home, BookOpen, ClipboardList, User } from "lucide-react";
+import { Home, BookOpen, ClipboardList, GraduationCap, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
-  to: "/dashboard" | "/resources" | "/exam" | "/profile";
+  to: "/dashboard" | "/resources" | "/exam" | "/teachers-content" | "/profile";
   icon: typeof Home;
   label: string;
   // Solid color (active) and tinted bg (active pill)
@@ -32,6 +32,13 @@ const items: NavItem[] = [
     label: "পরীক্ষা",
     color: "#f97316", // orange-500
     bg: "rgba(249,115,22,0.15)",
+  },
+  {
+    to: "/teachers-content",
+    icon: GraduationCap,
+    label: "টিচার্স",
+    color: "#6366f1", // indigo-500
+    bg: "rgba(99,102,241,0.15)",
   },
   {
     to: "/profile",
