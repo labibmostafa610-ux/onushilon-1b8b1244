@@ -3,7 +3,7 @@ import { DashboardBanner } from "@/components/DashboardBanner";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock, Shield } from "lucide-react";
+import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock, Shield, GraduationCap } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
@@ -76,6 +76,25 @@ function Dashboard() {
             <p className="text-[15px] font-bold text-foreground leading-tight">অ্যাডমিন কনসোল</p>
             <p className="text-[12px] text-muted-foreground leading-snug">
               MCQ আপলোড ও ম্যানেজমেন্ট
+            </p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
+      )}
+
+      {/* Teachers Content — full-width bar */}
+      {isAdmin && (
+        <Link
+          to="/teachers-content"
+          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-400 text-white">
+            <GraduationCap className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-foreground leading-tight">Teachers Content</p>
+            <p className="text-[12px] text-muted-foreground leading-snug">
+              Automated exam creation & live evaluation
             </p>
           </div>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
