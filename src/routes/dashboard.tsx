@@ -137,7 +137,7 @@ function Dashboard() {
         {/* Syllabus */}
         <Link
           to="/syllabus"
-          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-emerald-500/30 dark:from-emerald-500/10 dark:to-teal-500/10"
+          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-emerald-500/50 dark:bg-slate-900 dark:bg-none"
         >
           <SectionHeader
             icon={<BookCheck className="h-4 w-4" />}
