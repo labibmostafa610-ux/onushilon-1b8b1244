@@ -849,7 +849,7 @@ function PaperPreview(props: {
           />
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              Live Exam Room
+              লাইভ এক্সাম রুম
             </p>
             <div className="flex items-center gap-1.5">
               <p className="truncate text-[14px] font-mono font-semibold text-foreground">
@@ -859,7 +859,7 @@ function PaperPreview(props: {
                 type="button"
                 onClick={onCopy}
                 className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                aria-label="Copy code"
+                aria-label="কোড কপি করো"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
@@ -876,12 +876,12 @@ function PaperPreview(props: {
           {published ? (
             <>
               <Square className="h-3.5 w-3.5" />
-              End Live Exam
+              লাইভ এক্সাম বন্ধ করো
             </>
           ) : (
             <>
               <Play className="h-3.5 w-3.5" />
-              Publish & Start Live Exam
+              পাবলিশ করে লাইভ শুরু করো
             </>
           )}
         </Button>
