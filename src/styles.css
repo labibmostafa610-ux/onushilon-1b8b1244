@@ -285,4 +285,21 @@
   }
   .glass-dialog input::placeholder,
   .glass-dialog textarea::placeholder { color: oklch(0.75 0.02 90) !important; }
+
+  .dark .dashboard-contrast-card {
+    background: oklch(0.09 0.012 260) !important;
+    background-image: none !important;
+    box-shadow: 0 14px 40px -24px color-mix(in oklab, white 18%, transparent);
+  }
+
+  .dark .dashboard-contrast-card .text-foreground,
+  .dark .dashboard-contrast-card h1,
+  .dark .dashboard-contrast-card h2,
+  .dark .dashboard-contrast-card p {
+    color: oklch(0.97 0.005 250) !important;
+  }
+
+  .dark .dashboard-contrast-card .text-muted-foreground {
+    color: oklch(0.78 0.012 250) !important;
+  }
 }
