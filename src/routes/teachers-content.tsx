@@ -456,10 +456,10 @@ function TeachersContentPage() {
             </Link>
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold text-foreground sm:text-2xl">
-                Teachers Content
+                শিক্ষকের বিষয়বস্তু
               </h1>
               <p className="truncate text-[12px] text-muted-foreground sm:text-[13px]">
-                Automated exam creation and live evaluation hub
+                স্বয়ংক্রিয় পরীক্ষা তৈরি ও লাইভ মূল্যায়ন কেন্দ্র
               </p>
             </div>
           </div>
@@ -471,8 +471,8 @@ function TeachersContentPage() {
               size="sm"
             >
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Create New Exam Room</span>
-              <span className="sm:hidden">New Room</span>
+              <span className="hidden sm:inline">নতুন এক্সাম রুম তৈরি করো</span>
+              <span className="sm:hidden">নতুন রুম</span>
             </Button>
           </div>
         </div>
