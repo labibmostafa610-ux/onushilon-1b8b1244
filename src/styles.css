@@ -45,6 +45,7 @@
   --color-chart-5: var(--chart-5);
   --color-maroon: var(--maroon);
   --color-maroon-foreground: var(--maroon-foreground);
+  --color-dashboard-card: var(--dashboard-card);
 }
 
 :root {
@@ -82,6 +83,7 @@
   --chart-5: oklch(0.65 0.18 25);
   --maroon: oklch(0.42 0.15 20);
   --maroon-foreground: oklch(0.99 0 0);
+  --dashboard-card: oklch(1 0 0);
 }
 
 .dark {
@@ -118,6 +120,7 @@
   --chart-5: oklch(0.72 0.18 25);
   --maroon: oklch(0.58 0.18 20);
   --maroon-foreground: oklch(0.1 0.01 260);
+  --dashboard-card: oklch(0.09 0.012 260);
 }
 
 @layer base {

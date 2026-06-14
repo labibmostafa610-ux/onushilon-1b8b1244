@@ -67,7 +67,7 @@ function Dashboard() {
       {isAdmin && (
         <Link
           to="/admin"
-          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-rose-500/70 dark:bg-[#0b0f19] dark:bg-none"
+          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-rose-500/70 dark:bg-dashboard-card dark:bg-none"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
             <Shield className="h-4 w-4" />
@@ -86,7 +86,7 @@ function Dashboard() {
       {isAdmin && (
         <Link
           to="/teachers-content"
-          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-indigo-500/70 dark:bg-[#0b0f19] dark:bg-none"
+          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-indigo-500/70 dark:bg-dashboard-card dark:bg-none"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-400 text-white">
             <GraduationCap className="h-4 w-4" />
@@ -109,7 +109,7 @@ function Dashboard() {
         {/* Routine */}
         <Link
           to="/routine"
-          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-sky-500/70 dark:bg-[#0b0f19] dark:bg-none"
+          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-sky-500/70 dark:bg-dashboard-card dark:bg-none"
         >
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
@@ -137,7 +137,7 @@ function Dashboard() {
         {/* Syllabus */}
         <Link
           to="/syllabus"
-          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-emerald-500/70 dark:bg-[#0b0f19] dark:bg-none"
+          className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-emerald-500/70 dark:bg-dashboard-card dark:bg-none"
         >
           <SectionHeader
             icon={<BookCheck className="h-4 w-4" />}
@@ -173,7 +173,7 @@ function Dashboard() {
         {/* History */}
         <Link
           to="/history"
-          className="flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-purple-500/70 dark:bg-[#0b0f19] dark:bg-none"
+          className="flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-purple-500/70 dark:bg-dashboard-card dark:bg-none"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
             <HistoryIcon className="h-4 w-4" />
@@ -191,7 +191,7 @@ function Dashboard() {
       <div className="mt-3 space-y-4">
 
         {/* Leaderboard */}
-        <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4 dark:border-amber-500/70 dark:bg-[#0b0f19] dark:bg-none">
+        <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4 dark:border-amber-500/70 dark:bg-dashboard-card dark:bg-none">
           <div className="mb-3">
             <SectionHeader
               icon={<Trophy className="h-4 w-4" />}
@@ -287,7 +287,7 @@ function TodayScheduleCompact() {
   return (
     <Link
       to="/routine"
-      className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-emerald-500/70 dark:bg-[#0b0f19] dark:bg-none"
+      className="block rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-emerald-500/70 dark:bg-dashboard-card dark:bg-none"
     >
       <SectionHeader
         icon={<Clock className="h-4 w-4" />}
