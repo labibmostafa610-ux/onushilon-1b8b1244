@@ -302,7 +302,7 @@ function TeachersContentPage() {
         };
       }),
     );
-    toast.success("Question regenerated");
+    toast.success("প্রশ্ন পুনরায় তৈরি হয়েছে");
   }
 
   function editQuestion(id: string) {
