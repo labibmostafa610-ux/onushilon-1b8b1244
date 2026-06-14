@@ -317,7 +317,7 @@ function TeachersContentPage() {
     if (!roomCode) return;
     navigator.clipboard.writeText(roomCode).then(() => {
       setCopied(true);
-      toast.success("Room code copied");
+      toast.success("রুম কোড কপি হয়েছে");
       setTimeout(() => setCopied(false), 1500);
     });
   }
