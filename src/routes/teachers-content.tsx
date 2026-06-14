@@ -600,17 +600,17 @@ function ConfigCard(props: {
           <FileText className="h-4 w-4" />
         </span>
         <div>
-          <h3 className="text-[15px] font-semibold text-foreground">Exam Configuration</h3>
-          <p className="text-[12px] text-muted-foreground">Set the parameters of your exam paper</p>
+          <h3 className="text-[15px] font-semibold text-foreground">পরীক্ষার কনফিগারেশন</h3>
+          <p className="text-[12px] text-muted-foreground">তোমার পরীক্ষার প্যারামিটার নির্ধারণ করো</p>
         </div>
       </div>
 
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium text-foreground">Select Class</Label>
+          <Label className="text-[12px] font-medium text-foreground">শ্রেণী নির্বাচন করো</Label>
           <Select value={classLevel} onValueChange={setClassLevel}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose class" />
+              <SelectValue placeholder="শ্রেণী বেছে নাও" />
             </SelectTrigger>
             <SelectContent>
               {CLASSES.map((c) => (
@@ -623,10 +623,10 @@ function ConfigCard(props: {
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium text-foreground">Select Subject</Label>
+          <Label className="text-[12px] font-medium text-foreground">বিষয় নির্বাচন করো</Label>
           <Select value={subject} onValueChange={setSubject}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose subject" />
+              <SelectValue placeholder="বিষয় বেছে নাও" />
             </SelectTrigger>
             <SelectContent>
               {SUBJECTS.map((s) => (
@@ -640,8 +640,8 @@ function ConfigCard(props: {
 
         <div className="space-y-1.5">
           <Label className="text-[12px] font-medium text-foreground">
-            Select Chapter(s) {chapters.length > 0 && (
-              <span className="text-muted-foreground">— {chapters.length} selected</span>
+            অধ্যায় নির্বাচন করো {chapters.length > 0 && (
+              <span className="text-muted-foreground">— {chapters.length} টি নির্বাচিত</span>
             )}
           </Label>
           <MultiChapterSelect
@@ -653,7 +653,7 @@ function ConfigCard(props: {
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium text-foreground">Difficulty Level</Label>
+          <Label className="text-[12px] font-medium text-foreground">কঠিনতা স্তর</Label>
           <div className="grid grid-cols-3 gap-2">
             {(["easy", "medium", "hard"] as Difficulty[]).map((d) => (
               <button
@@ -661,13 +661,13 @@ function ConfigCard(props: {
                 type="button"
                 onClick={() => setDifficulty(d)}
                 className={cn(
-                  "rounded-lg border px-3 py-2 text-[12px] font-medium capitalize transition-all",
+                  "rounded-lg border px-3 py-2 text-[12px] font-medium transition-all",
                   difficulty === d
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "border-border bg-background text-foreground hover:border-primary/40 hover:bg-accent",
                 )}
               >
-                {d}
+                {d === "easy" ? "সহজ" : d === "medium" ? "মাঝারি" : "কঠিন"}
               </button>
             ))}
           </div>
@@ -675,7 +675,7 @@ function ConfigCard(props: {
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium text-foreground">Total Questions</Label>
+            <Label className="text-[12px] font-medium text-foreground">মোট প্রশ্ন</Label>
             <Input
               type="number"
               min={1}
@@ -685,7 +685,7 @@ function ConfigCard(props: {
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium text-foreground">Time Limit (min)</Label>
+            <Label className="text-[12px] font-medium text-foreground">সময়সীমা (মিনিট)</Label>
             <Input
               type="number"
               min={1}
@@ -704,12 +704,12 @@ function ConfigCard(props: {
           {generating ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Generating…
+              তৈরি হচ্ছে…
             </>
           ) : (
             <>
               <Sparkles className="h-4 w-4" />
-              Generate Questions with Onushilon
+              অনুশীলন দিয়ে প্রশ্ন তৈরি করো
             </>
           )}
         </Button>
