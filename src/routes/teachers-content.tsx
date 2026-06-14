@@ -325,18 +325,18 @@ function TeachersContentPage() {
   function togglePublish() {
     if (!published) {
       if (questions.length === 0) {
-        toast.error("Generate questions before publishing");
+        toast.error("পাবলিশ করার আগে প্রশ্ন তৈরি করো");
         return;
       }
       setPublished(true);
       setStatus("active_live");
-      toast.success(`Exam ${roomCode} is now LIVE`);
+      toast.success(`পরীক্ষা ${roomCode} এখন লাইভ`);
       startSimulation();
     } else {
       setPublished(false);
       stopSimulation();
       setStatus("completed");
-      toast("Exam ended. Final results saved.", { icon: "🏆" });
+      toast("পরীক্ষা শেষ। চূড়ান্ত ফলাফল সংরক্ষিত।", { icon: "🏆" });
     }
   }
 
