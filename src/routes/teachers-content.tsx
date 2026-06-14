@@ -279,7 +279,7 @@ function TeachersContentPage() {
       setQuestions(qs);
       setGenerating(false);
       if (!roomCode) setRoomCode(genRoomCode());
-      toast.success(`Generated ${qs.length} questions with Onushilon`);
+      toast.success(`অনুশীলন দিয়ে ${qs.length} টি প্রশ্ন তৈরি হয়েছে`);
     }, 1100);
   }
 
