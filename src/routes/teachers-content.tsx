@@ -1077,7 +1077,7 @@ function LiveAnalytics({
                           s.status === "live" ? "animate-pulse bg-emerald-500" : "bg-muted-foreground/60",
                         )}
                       />
-                      {s.status === "live" ? "Live" : "Submitted"}
+                      {s.status === "live" ? "লাইভ" : "জমা দিয়েছে"}
                     </span>
                   </td>
                 </tr>
