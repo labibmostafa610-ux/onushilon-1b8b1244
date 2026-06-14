@@ -173,7 +173,7 @@ function Dashboard() {
         {/* History */}
         <Link
           to="/history"
-          className="flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-purple-500/30 dark:from-purple-500/10 dark:to-fuchsia-500/10"
+          className="flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-purple-500/50 dark:bg-slate-900 dark:bg-none"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
             <HistoryIcon className="h-4 w-4" />
