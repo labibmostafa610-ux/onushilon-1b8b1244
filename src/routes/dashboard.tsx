@@ -67,7 +67,7 @@ function Dashboard() {
       {isAdmin && (
         <Link
           to="/admin"
-          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-rose-500/30 dark:from-rose-500/10 dark:to-orange-500/10"
+          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-rose-500/50 dark:bg-slate-900 dark:bg-none"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
             <Shield className="h-4 w-4" />
@@ -86,7 +86,7 @@ function Dashboard() {
       {isAdmin && (
         <Link
           to="/teachers-content"
-          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-indigo-500/30 dark:from-indigo-500/10 dark:to-violet-500/10"
+          className="mb-3 flex items-center gap-3 rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-indigo-500/50 dark:bg-slate-900 dark:bg-none"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-400 text-white">
             <GraduationCap className="h-4 w-4" />
