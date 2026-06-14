@@ -892,9 +892,9 @@ function PaperPreview(props: {
         {generating ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
-            <p className="text-[14px] font-medium text-foreground">Generating questions…</p>
+            <p className="text-[14px] font-medium text-foreground">প্রশ্ন তৈরি হচ্ছে…</p>
             <p className="mt-1 text-[12px] text-muted-foreground">
-              Onushilon is composing your paper
+              অনুশীলন তোমার পেপার তৈরি করছে
             </p>
           </div>
         ) : questions.length === 0 ? (
@@ -903,7 +903,7 @@ function PaperPreview(props: {
               <FileText className="h-7 w-7" />
             </div>
             <p className="max-w-sm text-[14px] text-muted-foreground">
-              Configure exam details on the left to generate your question paper.
+              বাঁ পাশে পরীক্ষার বিস্তারিত কনফিগার করে প্রশ্নপত্র তৈরি করো।
             </p>
           </div>
         ) : (
