@@ -109,7 +109,7 @@ function Dashboard() {
         {/* Routine */}
         <Link
           to="/routine"
-          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-sky-500/30 dark:from-sky-500/10 dark:to-blue-500/10"
+          className="block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-sky-500/50 dark:bg-slate-900 dark:bg-none"
         >
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
