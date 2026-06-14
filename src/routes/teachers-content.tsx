@@ -543,14 +543,14 @@ function EmptyHero({ onStart }: { onStart: () => void }) {
       <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-lg">
         <Sparkles className="h-8 w-8" />
       </div>
-      <h2 className="text-2xl font-bold text-foreground">Build your first live exam room</h2>
+      <h2 className="text-2xl font-bold text-foreground">তোমার প্রথম লাইভ এক্সাম রুম তৈরি করো</h2>
       <p className="mt-2 max-w-md text-[14px] text-muted-foreground">
-        Configure parameters, auto-generate questions with Onushilon, then publish a live room your
-        students can join.
+        প্যারামিটার সেট করো, অনুশীলন দিয়ে স্বয়ংক্রিয়ভাবে প্রশ্ন তৈরি করো, তারপর একটি লাইভ রুম
+        পাবলিশ করো যেখানে তোমার শিক্ষার্থীরা যোগ দিতে পারবে।
       </p>
       <Button onClick={onStart} className="mt-6 gap-2 shadow-sm hover:-translate-y-[1px]">
         <Plus className="h-4 w-4" />
-        Create New Exam Room
+        নতুন এক্সাম রুম তৈরি করো
       </Button>
     </div>
   );
