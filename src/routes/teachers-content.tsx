@@ -995,22 +995,22 @@ function LiveAnalytics({
           </span>
           <div>
             <h3 className="text-[15px] font-semibold text-foreground">
-              {completed ? "Final Results" : "Real-time Live Analytics & Results"}
+              {completed ? "চূড়ান্ত ফলাফল" : "রিয়েল-টাইম লাইভ অ্যানালিটিক্স ও ফলাফল"}
             </h3>
             <p className="text-[12px] text-muted-foreground">
-              Room <span className="font-mono">{roomCode}</span>
+              রুম <span className="font-mono">{roomCode}</span>
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[12px]">
             <Users className="h-3.5 w-3.5 text-emerald-500" />
-            <span className="text-muted-foreground">Live:</span>
+            <span className="text-muted-foreground">লাইভ:</span>
             <span className="font-semibold text-foreground">{liveCount}</span>
           </div>
           <Button onClick={onExport} size="sm" variant="outline" className="gap-1.5">
             <Download className="h-3.5 w-3.5" />
-            Export CSV
+            CSV এক্সপোর্ট
           </Button>
         </div>
       </div>
@@ -1019,19 +1019,19 @@ function LiveAnalytics({
         <table className="w-full text-[13px]">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th className="px-5 py-2.5 font-medium">Rank</th>
-              <th className="px-3 py-2.5 font-medium">Student Name</th>
-              <th className="px-3 py-2.5 font-medium">Student ID</th>
-              <th className="px-3 py-2.5 font-medium">Completed In</th>
-              <th className="px-3 py-2.5 font-medium">Score</th>
-              <th className="px-5 py-2.5 font-medium">Status</th>
+              <th className="px-5 py-2.5 font-medium">র‍্যাঙ্ক</th>
+              <th className="px-3 py-2.5 font-medium">শিক্ষার্থীর নাম</th>
+              <th className="px-3 py-2.5 font-medium">স্টুডেন্ট আইডি</th>
+              <th className="px-3 py-2.5 font-medium">সময় লেগেছে</th>
+              <th className="px-3 py-2.5 font-medium">স্কোর</th>
+              <th className="px-5 py-2.5 font-medium">স্ট্যাটাস</th>
             </tr>
           </thead>
           <tbody>
             {ranked.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
-                  Waiting for students to join…
+                  শিক্ষার্থীদের যোগ দেওয়ার অপেক্ষায়…
                 </td>
               </tr>
             ) : (
