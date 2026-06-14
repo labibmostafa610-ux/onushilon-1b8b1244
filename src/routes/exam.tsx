@@ -80,6 +80,73 @@ function ExamPage() {
   );
 }
 
+function JoinLiveRoomCard() {
+  const [code, setCode] = useState("");
+  const navigate = useNavigate();
+
+  const handleJoin = () => {
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
+      toast.error("রুম কোড দিন");
+      return;
+    }
+    if (!/^ONUSHILON-[A-Z0-9]{4}$/.test(trimmed)) {
+      toast.error("সঠিক রুম কোড দিন (যেমন: ONUSHILON-CA95)");
+      return;
+    }
+    toast.success(`রুম ${trimmed}-এ যোগ দেওয়া হচ্ছে…`);
+    // Simulated join — route to mock test selection for now
+    setTimeout(() => navigate({ to: "/exam/select" }), 600);
+  };
+
+  return (
+    <section
+      className="mb-5 overflow-hidden rounded-2xl border-2 p-4 shadow-lg"
+      style={{
+        borderColor: "color-mix(in oklab, var(--brand) 55%, transparent)",
+        background:
+          "linear-gradient(135deg, color-mix(in oklab, var(--brand) 14%, var(--card)), color-mix(in oklab, var(--maroon) 10%, var(--card)))",
+      }}
+    >
+      <div className="mb-3 flex items-center gap-2">
+        <span
+          className="flex h-9 w-9 items-center justify-center rounded-xl"
+          style={{ background: "var(--brand)", color: "var(--brand-foreground)" }}
+        >
+          <Radio className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[18px] font-bold text-foreground leading-tight">
+            লাইভ এক্সাম রুমে যোগ দিন
+          </h2>
+          <p className="text-[12px] text-muted-foreground leading-snug">
+            শিক্ষকের দেওয়া রুম কোড দিয়ে সরাসরি পরীক্ষায় অংশ নাও
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleJoin();
+          }}
+          placeholder="রুম কোড দিন (যেমন: ONUSHILON-CA95)"
+          className="h-11 flex-1 bg-background/70 text-[14px] uppercase tracking-wide"
+        />
+        <Button
+          onClick={handleJoin}
+          className="h-11 gap-1.5 px-5 font-semibold shadow-md transition-all hover:-translate-y-[1px]"
+          style={{ background: "var(--brand)", color: "var(--brand-foreground)" }}
+        >
+          <LogIn className="h-4 w-4" />
+          পরীক্ষায় অংশ নিন
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function BigCard({
   icon,
   title,
