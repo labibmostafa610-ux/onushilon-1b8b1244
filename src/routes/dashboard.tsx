@@ -3,7 +3,7 @@ import { DashboardBanner } from "@/components/DashboardBanner";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock, Shield, GraduationCap } from "lucide-react";
+import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock, Shield } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,

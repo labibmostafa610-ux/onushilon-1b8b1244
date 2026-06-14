@@ -1,7 +1,11 @@
 import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { PageTransition } from "@/components/PageTransition";
-import { FileText, ClipboardList, GraduationCap, Cog, Stethoscope, ChevronRight } from "lucide-react";
+import { FileText, ClipboardList, GraduationCap, Cog, Stethoscope, ChevronRight, Radio, LogIn } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/exam")({
   head: () => ({
@@ -26,6 +30,9 @@ function ExamPage() {
   return (
     <PageShell title="পরীক্ষা কেন্দ্র">
       <PageTransition>
+      {/* Join Live Exam Room — premium card */}
+      <JoinLiveRoomCard />
+
       {/* Board Standard */}
       <section
         className="mb-5 rounded-2xl border-2 bg-card p-4"
