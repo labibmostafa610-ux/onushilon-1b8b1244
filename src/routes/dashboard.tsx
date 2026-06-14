@@ -191,7 +191,7 @@ function Dashboard() {
       <div className="mt-3 space-y-4">
 
         {/* Leaderboard */}
-        <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4 dark:border-amber-500/30 dark:from-amber-500/10 dark:to-orange-500/10">
+        <section className="rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4 dark:border-amber-500/50 dark:bg-slate-900 dark:bg-none">
           <div className="mb-3">
             <SectionHeader
               icon={<Trophy className="h-4 w-4" />}
