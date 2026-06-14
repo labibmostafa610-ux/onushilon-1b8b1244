@@ -308,7 +308,7 @@ function TeachersContentPage() {
   function editQuestion(id: string) {
     const q = questions.find((x) => x.id === id);
     if (!q) return;
-    const next = window.prompt("Edit question text", q.question);
+    const next = window.prompt("প্রশ্ন এডিট করো", q.question);
     if (next === null) return;
     setQuestions((prev) => prev.map((x) => (x.id === id ? { ...x, question: next } : x)));
   }
