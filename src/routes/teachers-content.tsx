@@ -36,10 +36,10 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/teachers-content")({
   head: () => ({
     meta: [
-      { title: "Teachers Content — Onushilon" },
+      { title: "শিক্ষকের বিষয়বস্তু — অনুশীলন" },
       {
         name: "description",
-        content: "Automated exam creation and live evaluation hub for teachers.",
+        content: "শিক্ষকদের জন্য স্বয়ংক্রিয় পরীক্ষা তৈরি ও লাইভ মূল্যায়ন কেন্দ্র।",
       },
     ],
   }),
