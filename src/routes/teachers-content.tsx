@@ -36,10 +36,10 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/teachers-content")({
   head: () => ({
     meta: [
-      { title: "Teachers Content — Onushilon" },
+      { title: "শিক্ষকের বিষয়বস্তু — অনুশীলন" },
       {
         name: "description",
-        content: "Automated exam creation and live evaluation hub for teachers.",
+        content: "শিক্ষকদের জন্য স্বয়ংক্রিয় পরীক্ষা তৈরি ও লাইভ মূল্যায়ন কেন্দ্র।",
       },
     ],
   }),
@@ -279,7 +279,7 @@ function TeachersContentPage() {
       setQuestions(qs);
       setGenerating(false);
       if (!roomCode) setRoomCode(genRoomCode());
-      toast.success(`Generated ${qs.length} questions with Onushilon`);
+      toast.success(`অনুশীলন দিয়ে ${qs.length} টি প্রশ্ন তৈরি হয়েছে`);
     }, 1100);
   }
 
@@ -302,13 +302,13 @@ function TeachersContentPage() {
         };
       }),
     );
-    toast.success("Question regenerated");
+    toast.success("প্রশ্ন পুনরায় তৈরি হয়েছে");
   }
 
   function editQuestion(id: string) {
     const q = questions.find((x) => x.id === id);
     if (!q) return;
-    const next = window.prompt("Edit question text", q.question);
+    const next = window.prompt("প্রশ্ন এডিট করো", q.question);
     if (next === null) return;
     setQuestions((prev) => prev.map((x) => (x.id === id ? { ...x, question: next } : x)));
   }
@@ -317,7 +317,7 @@ function TeachersContentPage() {
     if (!roomCode) return;
     navigator.clipboard.writeText(roomCode).then(() => {
       setCopied(true);
-      toast.success("Room code copied");
+      toast.success("রুম কোড কপি হয়েছে");
       setTimeout(() => setCopied(false), 1500);
     });
   }
@@ -325,18 +325,18 @@ function TeachersContentPage() {
   function togglePublish() {
     if (!published) {
       if (questions.length === 0) {
-        toast.error("Generate questions before publishing");
+        toast.error("পাবলিশ করার আগে প্রশ্ন তৈরি করো");
         return;
       }
       setPublished(true);
       setStatus("active_live");
-      toast.success(`Exam ${roomCode} is now LIVE`);
+      toast.success(`পরীক্ষা ${roomCode} এখন লাইভ`);
       startSimulation();
     } else {
       setPublished(false);
       stopSimulation();
       setStatus("completed");
-      toast("Exam ended. Final results saved.", { icon: "🏆" });
+      toast("পরীক্ষা শেষ। চূড়ান্ত ফলাফল সংরক্ষিত।", { icon: "🏆" });
     }
   }
 
@@ -456,10 +456,10 @@ function TeachersContentPage() {
             </Link>
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold text-foreground sm:text-2xl">
-                Teachers Content
+                শিক্ষকের বিষয়বস্তু
               </h1>
               <p className="truncate text-[12px] text-muted-foreground sm:text-[13px]">
-                Automated exam creation and live evaluation hub
+                স্বয়ংক্রিয় পরীক্ষা তৈরি ও লাইভ মূল্যায়ন কেন্দ্র
               </p>
             </div>
           </div>
@@ -471,8 +471,8 @@ function TeachersContentPage() {
               size="sm"
             >
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Create New Exam Room</span>
-              <span className="sm:hidden">New Room</span>
+              <span className="hidden sm:inline">নতুন এক্সাম রুম তৈরি করো</span>
+              <span className="sm:hidden">নতুন রুম</span>
             </Button>
           </div>
         </div>
@@ -543,14 +543,14 @@ function EmptyHero({ onStart }: { onStart: () => void }) {
       <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-lg">
         <Sparkles className="h-8 w-8" />
       </div>
-      <h2 className="text-2xl font-bold text-foreground">Build your first live exam room</h2>
+      <h2 className="text-2xl font-bold text-foreground">তোমার প্রথম লাইভ এক্সাম রুম তৈরি করো</h2>
       <p className="mt-2 max-w-md text-[14px] text-muted-foreground">
-        Configure parameters, auto-generate questions with Onushilon, then publish a live room your
-        students can join.
+        প্যারামিটার সেট করো, অনুশীলন দিয়ে স্বয়ংক্রিয়ভাবে প্রশ্ন তৈরি করো, তারপর একটি লাইভ রুম
+        পাবলিশ করো যেখানে তোমার শিক্ষার্থীরা যোগ দিতে পারবে।
       </p>
       <Button onClick={onStart} className="mt-6 gap-2 shadow-sm hover:-translate-y-[1px]">
         <Plus className="h-4 w-4" />
-        Create New Exam Room
+        নতুন এক্সাম রুম তৈরি করো
       </Button>
     </div>
   );
@@ -600,17 +600,17 @@ function ConfigCard(props: {
           <FileText className="h-4 w-4" />
         </span>
         <div>
-          <h3 className="text-[15px] font-semibold text-foreground">Exam Configuration</h3>
-          <p className="text-[12px] text-muted-foreground">Set the parameters of your exam paper</p>
+          <h3 className="text-[15px] font-semibold text-foreground">পরীক্ষার কনফিগারেশন</h3>
+          <p className="text-[12px] text-muted-foreground">তোমার পরীক্ষার প্যারামিটার নির্ধারণ করো</p>
         </div>
       </div>
 
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium text-foreground">Select Class</Label>
+          <Label className="text-[12px] font-medium text-foreground">শ্রেণী নির্বাচন করো</Label>
           <Select value={classLevel} onValueChange={setClassLevel}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose class" />
+              <SelectValue placeholder="শ্রেণী বেছে নাও" />
             </SelectTrigger>
             <SelectContent>
               {CLASSES.map((c) => (
@@ -623,10 +623,10 @@ function ConfigCard(props: {
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium text-foreground">Select Subject</Label>
+          <Label className="text-[12px] font-medium text-foreground">বিষয় নির্বাচন করো</Label>
           <Select value={subject} onValueChange={setSubject}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose subject" />
+              <SelectValue placeholder="বিষয় বেছে নাও" />
             </SelectTrigger>
             <SelectContent>
               {SUBJECTS.map((s) => (
@@ -640,8 +640,8 @@ function ConfigCard(props: {
 
         <div className="space-y-1.5">
           <Label className="text-[12px] font-medium text-foreground">
-            Select Chapter(s) {chapters.length > 0 && (
-              <span className="text-muted-foreground">— {chapters.length} selected</span>
+            অধ্যায় নির্বাচন করো {chapters.length > 0 && (
+              <span className="text-muted-foreground">— {chapters.length} টি নির্বাচিত</span>
             )}
           </Label>
           <MultiChapterSelect
@@ -653,7 +653,7 @@ function ConfigCard(props: {
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-[12px] font-medium text-foreground">Difficulty Level</Label>
+          <Label className="text-[12px] font-medium text-foreground">কঠিনতা স্তর</Label>
           <div className="grid grid-cols-3 gap-2">
             {(["easy", "medium", "hard"] as Difficulty[]).map((d) => (
               <button
@@ -661,13 +661,13 @@ function ConfigCard(props: {
                 type="button"
                 onClick={() => setDifficulty(d)}
                 className={cn(
-                  "rounded-lg border px-3 py-2 text-[12px] font-medium capitalize transition-all",
+                  "rounded-lg border px-3 py-2 text-[12px] font-medium transition-all",
                   difficulty === d
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "border-border bg-background text-foreground hover:border-primary/40 hover:bg-accent",
                 )}
               >
-                {d}
+                {d === "easy" ? "সহজ" : d === "medium" ? "মাঝারি" : "কঠিন"}
               </button>
             ))}
           </div>
@@ -675,7 +675,7 @@ function ConfigCard(props: {
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium text-foreground">Total Questions</Label>
+            <Label className="text-[12px] font-medium text-foreground">মোট প্রশ্ন</Label>
             <Input
               type="number"
               min={1}
@@ -685,7 +685,7 @@ function ConfigCard(props: {
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium text-foreground">Time Limit (min)</Label>
+            <Label className="text-[12px] font-medium text-foreground">সময়সীমা (মিনিট)</Label>
             <Input
               type="number"
               min={1}
@@ -704,12 +704,12 @@ function ConfigCard(props: {
           {generating ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Generating…
+              তৈরি হচ্ছে…
             </>
           ) : (
             <>
               <Sparkles className="h-4 w-4" />
-              Generate Questions with Onushilon
+              অনুশীলন দিয়ে প্রশ্ন তৈরি করো
             </>
           )}
         </Button>
@@ -849,7 +849,7 @@ function PaperPreview(props: {
           />
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              Live Exam Room
+              লাইভ এক্সাম রুম
             </p>
             <div className="flex items-center gap-1.5">
               <p className="truncate text-[14px] font-mono font-semibold text-foreground">
@@ -859,7 +859,7 @@ function PaperPreview(props: {
                 type="button"
                 onClick={onCopy}
                 className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                aria-label="Copy code"
+                aria-label="কোড কপি করো"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
@@ -876,12 +876,12 @@ function PaperPreview(props: {
           {published ? (
             <>
               <Square className="h-3.5 w-3.5" />
-              End Live Exam
+              লাইভ এক্সাম বন্ধ করো
             </>
           ) : (
             <>
               <Play className="h-3.5 w-3.5" />
-              Publish & Start Live Exam
+              পাবলিশ করে লাইভ শুরু করো
             </>
           )}
         </Button>
@@ -892,9 +892,9 @@ function PaperPreview(props: {
         {generating ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
-            <p className="text-[14px] font-medium text-foreground">Generating questions…</p>
+            <p className="text-[14px] font-medium text-foreground">প্রশ্ন তৈরি হচ্ছে…</p>
             <p className="mt-1 text-[12px] text-muted-foreground">
-              Onushilon is composing your paper
+              অনুশীলন তোমার পেপার তৈরি করছে
             </p>
           </div>
         ) : questions.length === 0 ? (
@@ -903,7 +903,7 @@ function PaperPreview(props: {
               <FileText className="h-7 w-7" />
             </div>
             <p className="max-w-sm text-[14px] text-muted-foreground">
-              Configure exam details on the left to generate your question paper.
+              বাঁ পাশে পরীক্ষার বিস্তারিত কনফিগার করে প্রশ্নপত্র তৈরি করো।
             </p>
           </div>
         ) : (
@@ -995,22 +995,22 @@ function LiveAnalytics({
           </span>
           <div>
             <h3 className="text-[15px] font-semibold text-foreground">
-              {completed ? "Final Results" : "Real-time Live Analytics & Results"}
+              {completed ? "চূড়ান্ত ফলাফল" : "রিয়েল-টাইম লাইভ অ্যানালিটিক্স ও ফলাফল"}
             </h3>
             <p className="text-[12px] text-muted-foreground">
-              Room <span className="font-mono">{roomCode}</span>
+              রুম <span className="font-mono">{roomCode}</span>
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[12px]">
             <Users className="h-3.5 w-3.5 text-emerald-500" />
-            <span className="text-muted-foreground">Live:</span>
+            <span className="text-muted-foreground">লাইভ:</span>
             <span className="font-semibold text-foreground">{liveCount}</span>
           </div>
           <Button onClick={onExport} size="sm" variant="outline" className="gap-1.5">
             <Download className="h-3.5 w-3.5" />
-            Export CSV
+            CSV এক্সপোর্ট
           </Button>
         </div>
       </div>
@@ -1019,19 +1019,19 @@ function LiveAnalytics({
         <table className="w-full text-[13px]">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th className="px-5 py-2.5 font-medium">Rank</th>
-              <th className="px-3 py-2.5 font-medium">Student Name</th>
-              <th className="px-3 py-2.5 font-medium">Student ID</th>
-              <th className="px-3 py-2.5 font-medium">Completed In</th>
-              <th className="px-3 py-2.5 font-medium">Score</th>
-              <th className="px-5 py-2.5 font-medium">Status</th>
+              <th className="px-5 py-2.5 font-medium">র‍্যাঙ্ক</th>
+              <th className="px-3 py-2.5 font-medium">শিক্ষার্থীর নাম</th>
+              <th className="px-3 py-2.5 font-medium">স্টুডেন্ট আইডি</th>
+              <th className="px-3 py-2.5 font-medium">সময় লেগেছে</th>
+              <th className="px-3 py-2.5 font-medium">স্কোর</th>
+              <th className="px-5 py-2.5 font-medium">স্ট্যাটাস</th>
             </tr>
           </thead>
           <tbody>
             {ranked.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-5 py-8 text-center text-muted-foreground">
-                  Waiting for students to join…
+                  শিক্ষার্থীদের যোগ দেওয়ার অপেক্ষায়…
                 </td>
               </tr>
             ) : (
@@ -1077,7 +1077,7 @@ function LiveAnalytics({
                           s.status === "live" ? "animate-pulse bg-emerald-500" : "bg-muted-foreground/60",
                         )}
                       />
-                      {s.status === "live" ? "Live" : "Submitted"}
+                      {s.status === "live" ? "লাইভ" : "জমা দিয়েছে"}
                     </span>
                   </td>
                 </tr>
