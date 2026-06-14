@@ -36,7 +36,7 @@ const items: NavItem[] = [
   {
     to: "/teachers-content",
     icon: GraduationCap,
-    label: "টিচার্স",
+    label: "শিক্ষকের বিষয়বস্তু",
     color: "#6366f1", // indigo-500
     bg: "rgba(99,102,241,0.15)",
   },
@@ -51,19 +51,20 @@ const items: NavItem[] = [
 
 export function BottomNav() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/90 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-md items-center justify-around px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
+      <div className="mx-auto grid w-full max-w-md grid-cols-5 items-start gap-0 px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {items.map(({ to, icon: Icon, label, color, bg }) => (
           <Link
             key={to}
             to={to}
-            className="group flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 transition-colors"
+            aria-label={label}
+            className="group flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 transition-colors"
           >
             {({ isActive }) => (
               <>
                 <span
                   className={cn(
-                    "flex h-12 w-12 items-center justify-center rounded-2xl transition-all",
+                    "flex h-11 w-11 items-center justify-center rounded-2xl transition-all",
                   )}
                   style={{
                     background: isActive ? bg : "transparent",
@@ -82,7 +83,7 @@ export function BottomNav() {
                 </span>
                 <span
                   className={cn(
-                    "text-[12px] font-semibold transition-colors",
+                    "max-w-[4.5rem] text-center text-[10px] font-semibold leading-[1.1] transition-colors",
                   )}
                   style={{
                     color: isActive ? color : "var(--muted-foreground)",
