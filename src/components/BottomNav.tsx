@@ -36,7 +36,7 @@ const items: NavItem[] = [
   {
     to: "/teachers-content",
     icon: GraduationCap,
-    label: "শিক্ষক",
+    label: "শিক্ষকের বিষয়বস্তু",
     color: "#6366f1", // indigo-500
     bg: "rgba(99,102,241,0.15)",
   },
