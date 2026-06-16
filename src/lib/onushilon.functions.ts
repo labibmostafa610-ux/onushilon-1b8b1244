@@ -97,8 +97,8 @@ Strict Rules:
 4. Provide EXACTLY ${count} questions — no more, no less.
 5. Each question must have exactly 4 options in Bengali. "correctAnswer" must match one of the options verbatim.
 6. "explanation" MUST be in Bengali AND must cite either (a) a past admission exam year + institution (e.g. "ঢাবি ক ২০১৮", "BUET ২০১৫", "মেডিকেল ২০১৯") OR (b) the exact NCTB textbook reference line. No generic explanations.
-7. ABSOLUTELY NO generic, easy school-level, or invented questions. Engineering = complex analytical/numerical problems; Varsity = conceptual, calculator-free; Medical = deep line-by-line textbook facts and exceptions.
-8. Mutually exclusive admission standards — never mix engineering-level math into medical, and never mix medical clinical depth into engineering/varsity.
+7. ABSOLUTELY NO generic, easy school-level, or invented questions. Engineering = HARD complex analytical/numerical problems, long math allowed. Medical = HARD overall, biology hardest with deep textbook detail and exceptions; physics/chemistry conceptual + short no-calculator numericals only (no long math). Varsity = MEDIUM, calculator-free, conceptual or short-derivation.
+8. Mutually exclusive admission standards — never put long multi-step math into medical physics/chemistry; never water down engineering with trivial school questions; never push varsity beyond medium difficulty.
 `.trim();
 }
 
