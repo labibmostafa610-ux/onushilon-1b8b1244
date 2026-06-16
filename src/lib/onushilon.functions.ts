@@ -135,21 +135,23 @@ async function fetchBatch(args: {
   const minN = Math.max(1, Math.floor(count * 0.8));
   const maxN = Math.ceil(count * 1.2);
 
-  try {
-    const { experimental_output } = await generateText({
-      model,
-      system,
-      prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return strictly valid JSON.`,
-      experimental_output: Output.object({ schema: flexibleSchema(minN, maxN) }),
-    });
-    return experimental_output.questions.slice(0, count);
-  } catch (err: any) {
-    const status = err?.statusCode ?? err?.status;
-    if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
-    if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
-    console.error("[onushilon] batch failed", err);
-    throw new Error("Failed to fetch Onushilon questions.");
-  }
+  return withRetry(async () => {
+    try {
+      const { experimental_output } = await generateText({
+        model,
+        system,
+        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return strictly valid JSON.`,
+        experimental_output: Output.object({ schema: flexibleSchema(minN, maxN) }),
+      });
+      return experimental_output.questions.slice(0, count);
+    } catch (err: any) {
+      const status = err?.statusCode ?? err?.status;
+      if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
+      if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
+      console.error("[onushilon] batch failed", err);
+      throw new Error("Failed to fetch Onushilon questions.");
+    }
+  });
 }
 
 // ── Legacy: chapter-targeted fetch (used by Live Room) ────────────────────
