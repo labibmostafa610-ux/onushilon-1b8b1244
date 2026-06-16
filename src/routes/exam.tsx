@@ -120,9 +120,9 @@ function ExamPage() {
           <span className="text-[18px] text-muted-foreground">প্রস্তুতি প্রোগ্রাম</span>
         </div>
         <div className="space-y-2.5">
-          <AdmissionRow icon={<GraduationCap className="h-6 w-6" />} title="ভার্সিটি" desc="ঢাবি, রাবি, জাবি ও সমমান" />
-          <AdmissionRow icon={<Cog className="h-6 w-6" />} title="ইঞ্জিনিয়ারিং" desc="বুয়েট, কুয়েট, রুয়েট, চুয়েট" />
-          <AdmissionRow icon={<Stethoscope className="h-6 w-6" />} title="মেডিকেল" desc="MBBS, BDS ভর্তি প্রস্তুতি" />
+          <AdmissionRow icon={<GraduationCap className="h-6 w-6" />} title="ভার্সিটি" desc="ঢাবি, রাবি, জাবি ও সমমান" loading={admLoading === "varsity"} onClick={() => startAdmissionExam("varsity")} />
+          <AdmissionRow icon={<Cog className="h-6 w-6" />} title="ইঞ্জিনিয়ারিং" desc="বুয়েট, কুয়েট, রুয়েট, চুয়েট" loading={admLoading === "engineering"} onClick={() => startAdmissionExam("engineering")} />
+          <AdmissionRow icon={<Stethoscope className="h-6 w-6" />} title="মেডিকেল" desc="MBBS, BDS ভর্তি প্রস্তুতি" loading={admLoading === "medical"} onClick={() => startAdmissionExam("medical")} />
         </div>
       </section>
       </PageTransition>
