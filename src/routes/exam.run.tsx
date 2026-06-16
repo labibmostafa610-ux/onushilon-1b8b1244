@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MCQ } from "@/data/mockTestData";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -138,7 +139,7 @@ function RunExamPage() {
     );
   }
 
-  function pickAnswer(qIdx: number, optionIdx: number) {
+  const pickAnswer = useCallback((qIdx: number, optionIdx: number) => {
     setExam((prev) => {
       if (!prev) return prev;
       // Lock: once an answer exists for this question, ignore further clicks.
@@ -148,10 +149,16 @@ function RunExamPage() {
         ...prev,
         answers: { ...prev.answers, [qIdx]: optionIdx },
       };
-      saveExam(next);
+      // Defer the sessionStorage write so it doesn't block the paint
+      // that shows the active/selected color on the option.
+      if (typeof window !== "undefined") {
+        const w = window as any;
+        const schedule = w.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 0));
+        schedule(() => saveExam(next));
+      }
       return next;
     });
-  }
+  }, []);
 
   const answeredCount = Object.values(exam.answers).filter((v) => v !== null && v !== undefined)
     .length;
@@ -199,85 +206,15 @@ function RunExamPage() {
 
       <main className="mx-auto max-w-md px-5 py-5">
         <div className="space-y-5">
-          {exam.questions.map((q, qIdx) => {
-            const chosen = exam.answers[qIdx];
-            return (
-              <article
-                key={q.id}
-                className="rounded-2xl border border-border bg-card p-4 shadow-sm"
-              >
-                <div className="mb-3 flex items-start gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-brand-foreground">
-                    {qIdx + 1}
-                  </span>
-                  <MathText as="p" className="text-[16px] font-semibold text-foreground leading-snug">
-                    {q.question}
-                  </MathText>
-                </div>
-                {(q as any).image_url && (
-                  <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
-                    <img
-                      src={(q as any).image_url}
-                      alt={(q as any).image_description ?? "Question figure"}
-                      loading="lazy"
-                      className="mx-auto block max-h-72 w-auto object-contain"
-                    />
-                  </div>
-                )}
-                {(q as any).image_description && !(q as any).image_url && (
-                  <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[13.5px] leading-relaxed text-amber-900 dark:text-amber-200">
-                    <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                      📐 চিত্রের বিবরণ (Diagram Note)
-                    </div>
-                    {(q as any).image_description}
-                  </div>
-                )}
-                <div className="space-y-2">
-                  {q.options.map((opt, oIdx) => {
-                    const active = chosen === oIdx;
-                    const locked = chosen !== null && chosen !== undefined;
-                    const dim = locked && !active;
-                    return (
-                      <button
-                        key={oIdx}
-                        type="button"
-                        onClick={() => pickAnswer(qIdx, oIdx)}
-                        disabled={locked}
-                        aria-disabled={locked}
-                        className={
-                          "flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition-all " +
-                          (active
-                            ? "border-brand bg-accent/50"
-                            : "border-border bg-background/40 hover:bg-accent/20") +
-                          (locked ? " cursor-not-allowed" : "") +
-                          (dim ? " opacity-50" : "")
-                        }
-                      >
-                        <span
-                          className={
-                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold " +
-                            (active
-                              ? "bg-brand text-brand-foreground"
-                              : "bg-muted text-muted-foreground")
-                          }
-                        >
-                          {OPTION_LABELS[oIdx]}
-                        </span>
-                        <MathText className="flex-1 text-[15px] text-foreground leading-snug">
-                          {opt}
-                        </MathText>
-                      </button>
-                    );
-                  })}
-                </div>
-                {chosen !== null && chosen !== undefined && (
-                  <p className="mt-2 text-[11px] text-muted-foreground">
-                    🔒 উত্তর লক হয়ে গেছে — পরিবর্তন করা যাবে না।
-                  </p>
-                )}
-              </article>
-            );
-          })}
+          {exam.questions.map((q, qIdx) => (
+            <QuestionCard
+              key={q.id}
+              q={q}
+              qIdx={qIdx}
+              chosen={exam.answers[qIdx] ?? null}
+              onPick={pickAnswer}
+            />
+          ))}
         </div>
       </main>
 
@@ -319,3 +256,88 @@ function RunExamPage() {
     </div>
   );
 }
+
+interface QuestionCardProps {
+  q: MCQ;
+  qIdx: number;
+  chosen: number | null;
+  onPick: (qIdx: number, optionIdx: number) => void;
+}
+
+const QuestionCard = memo(function QuestionCard({ q, qIdx, chosen, onPick }: QuestionCardProps) {
+  const locked = chosen !== null && chosen !== undefined;
+  const imageUrl = (q as any).image_url as string | undefined;
+  const imageDesc = (q as any).image_description as string | undefined;
+  return (
+    <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="mb-3 flex items-start gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-brand-foreground">
+          {qIdx + 1}
+        </span>
+        <MathText as="p" className="text-[16px] font-semibold text-foreground leading-snug">
+          {q.question}
+        </MathText>
+      </div>
+      {imageUrl && (
+        <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
+          <img
+            src={imageUrl}
+            alt={imageDesc ?? "Question figure"}
+            loading="lazy"
+            className="mx-auto block max-h-72 w-auto object-contain"
+          />
+        </div>
+      )}
+      {imageDesc && !imageUrl && (
+        <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[13.5px] leading-relaxed text-amber-900 dark:text-amber-200">
+          <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+            📐 চিত্রের বিবরণ (Diagram Note)
+          </div>
+          {imageDesc}
+        </div>
+      )}
+      <div className="space-y-2">
+        {q.options.map((opt, oIdx) => {
+          const active = chosen === oIdx;
+          const dim = locked && !active;
+          return (
+            <button
+              key={oIdx}
+              type="button"
+              onClick={() => onPick(qIdx, oIdx)}
+              disabled={locked}
+              aria-disabled={locked}
+              className={
+                "flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors " +
+                (active
+                  ? "border-brand bg-accent/50"
+                  : "border-border bg-background/40 hover:bg-accent/20") +
+                (locked ? " cursor-not-allowed" : "") +
+                (dim ? " opacity-50" : "")
+              }
+            >
+              <span
+                className={
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold " +
+                  (active
+                    ? "bg-brand text-brand-foreground"
+                    : "bg-muted text-muted-foreground")
+                }
+              >
+                {OPTION_LABELS[oIdx]}
+              </span>
+              <MathText className="flex-1 text-[15px] text-foreground leading-snug">
+                {opt}
+              </MathText>
+            </button>
+          );
+        })}
+      </div>
+      {locked && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          🔒 উত্তর লক হয়ে গেছে — পরিবর্তন করা যাবে না।
+        </p>
+      )}
+    </article>
+  );
+});
