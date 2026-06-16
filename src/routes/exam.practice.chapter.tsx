@@ -84,7 +84,38 @@ function PracticeChapterPage() {
       // upper bound of 1000 rows; we cap here to be safe.
       const targetCount = Math.min(picked.length * PER_CHAPTER_QUOTA, 1000);
 
-      // 1) Primary source: Supabase DB (approved MCQs) via server fn.
+      // AI-generated subjects (no uploaded question bank): ICT, Physics 2nd Paper.
+      const useAi =
+        subject.id === "ict" || (subject.id === "physics" && paper.id === "phy-2");
+
+      if (useAi) {
+        try {
+          const chapterNames = paper.chapters.filter((c) => picked.includes(c.id)).map((c) => c.name);
+          const aiCount = Math.min(Math.max(picked.length * 10, 20), 50);
+          const aiQs = await generateAcademicQuestions({
+            data: {
+              subjectName: subject.name,
+              paperName: paper.name,
+              chapterNames,
+              count: aiCount,
+            },
+          });
+          questions = aiQs.map((q, i) => {
+            const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+            return {
+              id: `ai-${subject.id}-${paper.id}-${Date.now()}-${i}`,
+              question: q.question,
+              options: q.options as [string, string, string, string],
+              correctIndex: Math.min(3, idx) as 0 | 1 | 2 | 3,
+              explanation: q.explanation ?? "",
+            };
+          });
+        } catch (e) {
+          console.error("AI MCQ fetch failed", e);
+          toast.error("AI থেকে প্রশ্ন আনা যায়নি। আবার চেষ্টা করো।");
+          return;
+        }
+      } else {
       // Ask for the full target — the RPC orders by random() so we get a
       // shuffled subset across all chosen chapters.
       try {
