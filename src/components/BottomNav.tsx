@@ -31,7 +31,7 @@ export function BottomNav() {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
-      <div className="mx-auto flex w-full max-w-xl items-start gap-0 px-0.5 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto grid w-full max-w-md grid-cols-5 items-start px-0 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {items.map(({ to, icon: Icon, label, ariaLabel, color, bg }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
           return (
@@ -40,19 +40,19 @@ export function BottomNav() {
               to={to}
               aria-label={ariaLabel ?? label}
               aria-current={isActive ? "page" : undefined}
-              className="group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 transition-colors"
+              className="group flex min-w-0 flex-col items-center gap-1 rounded-xl px-0 py-1.5 transition-colors"
             >
               <span
-                className={cn("flex h-10 w-10 items-center justify-center rounded-2xl transition-all")}
+                className={cn("flex h-9 w-9 items-center justify-center rounded-2xl transition-all")}
                 style={{ background: isActive ? bg : "transparent" }}
               >
                 <Icon
-                  className={cn("transition-all", isActive ? "h-6 w-6" : "h-5 w-5")}
+                  className={cn("transition-all", isActive ? "h-5 w-5" : "h-[18px] w-[18px]")}
                   style={{ color, strokeWidth: isActive ? 2.5 : 2.25 }}
                 />
               </span>
               <span
-                className="max-w-[3.9rem] text-center text-[9px] font-semibold leading-[1.1] transition-colors sm:text-[10px]"
+                className="w-full text-center text-[8.5px] font-semibold leading-[1.1] transition-colors sm:text-[10px]"
                 style={{ color: isActive ? color : "var(--muted-foreground)" }}
               >
                 {label}
