@@ -68,10 +68,22 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFoundComponent,
 });
 
+const themeInitScript = `
+try {
+  var theme = localStorage.getItem("anushilan-theme");
+  if (theme !== "light") document.documentElement.classList.add("dark");
+  document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
+} catch (_) {
+  document.documentElement.classList.add("dark");
+  document.documentElement.style.colorScheme = "dark";
+}
+`;
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />
       </head>
       <body>
