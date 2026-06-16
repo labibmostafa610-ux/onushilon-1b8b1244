@@ -28,8 +28,54 @@ function ExamLayout() {
 
 function ExamPage() {
   const navigate = useNavigate();
+  const [admLoading, setAdmLoading] = useState<AdmissionType | null>(null);
+  const fetchQuestions = useServerFn(generateOnushilonQuestions);
   const openMockTest = () => navigate({ to: "/exam/select" });
   const openPractice = () => navigate({ to: "/exam/practice/subject" });
+
+  const startAdmissionExam = async (admissionType: AdmissionType) => {
+    if (admLoading) return;
+    setAdmLoading(admissionType);
+    const cfg =
+      admissionType === "medical"
+        ? { admissionType, subject: "জীববিজ্ঞান", paper: "১ম পত্র", chapter: "কোষ ও এর গঠন" }
+        : admissionType === "engineering"
+          ? { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" }
+          : { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" };
+    const tId = toast.loading("প্রশ্ন আনা হচ্ছে…");
+    try {
+      const questions = await fetchQuestions({ data: cfg });
+      if (!questions?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
+      const mcqs: MCQ[] = questions.map((q, i) => {
+        const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+        return {
+          id: `adm-${admissionType}-${i + 1}`,
+          question: q.question,
+          options: [q.options[0] ?? "", q.options[1] ?? "", q.options[2] ?? "", q.options[3] ?? ""] as [string, string, string, string],
+          correctIndex: (Math.min(3, idx) as 0 | 1 | 2 | 3),
+          explanation: q.explanation,
+        };
+      });
+      saveExam({
+        subjectId: `adm-${admissionType}`,
+        subjectName: cfg.subject,
+        paperId: cfg.paper,
+        paperName: cfg.paper,
+        chapterIds: [cfg.chapter],
+        chapterNames: [cfg.chapter],
+        questions: mcqs,
+        answers: {},
+        startedAt: Date.now(),
+        durationSec: mcqs.length * 60,
+      });
+      toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
+      navigate({ to: "/exam/run" });
+    } catch (err: any) {
+      toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
+    } finally {
+      setAdmLoading(null);
+    }
+  };
 
   return (
     <PageShell title="পরীক্ষা কেন্দ্র">
