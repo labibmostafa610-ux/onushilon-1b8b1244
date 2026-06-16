@@ -145,11 +145,17 @@ async function fetchBatch(args: {
       });
       return experimental_output.questions.slice(0, count);
     } catch (err: any) {
-      const status = err?.statusCode ?? err?.status;
+      const status = err?.statusCode ?? err?.status ?? err?.cause?.statusCode;
       if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
       if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
-      console.error("[onushilon] batch failed", err);
-      throw new Error("Failed to fetch Onushilon questions.");
+      const detail =
+        err?.responseBody ??
+        err?.data ??
+        err?.cause?.responseBody ??
+        err?.message ??
+        String(err);
+      console.error("[onushilon] batch failed", { status, name: err?.name, detail });
+      throw new Error(`Onushilon fetch failed (${status ?? "no-status"}): ${typeof detail === "string" ? detail.slice(0, 400) : JSON.stringify(detail).slice(0, 400)}`);
     }
   });
 }
