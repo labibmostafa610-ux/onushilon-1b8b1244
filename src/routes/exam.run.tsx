@@ -256,3 +256,88 @@ function RunExamPage() {
     </div>
   );
 }
+
+interface QuestionCardProps {
+  q: MCQ;
+  qIdx: number;
+  chosen: number | null;
+  onPick: (qIdx: number, optionIdx: number) => void;
+}
+
+const QuestionCard = memo(function QuestionCard({ q, qIdx, chosen, onPick }: QuestionCardProps) {
+  const locked = chosen !== null && chosen !== undefined;
+  const imageUrl = (q as any).image_url as string | undefined;
+  const imageDesc = (q as any).image_description as string | undefined;
+  return (
+    <article className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div className="mb-3 flex items-start gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-bold text-brand-foreground">
+          {qIdx + 1}
+        </span>
+        <MathText as="p" className="text-[16px] font-semibold text-foreground leading-snug">
+          {q.question}
+        </MathText>
+      </div>
+      {imageUrl && (
+        <div className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/40">
+          <img
+            src={imageUrl}
+            alt={imageDesc ?? "Question figure"}
+            loading="lazy"
+            className="mx-auto block max-h-72 w-auto object-contain"
+          />
+        </div>
+      )}
+      {imageDesc && !imageUrl && (
+        <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[13.5px] leading-relaxed text-amber-900 dark:text-amber-200">
+          <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+            📐 চিত্রের বিবরণ (Diagram Note)
+          </div>
+          {imageDesc}
+        </div>
+      )}
+      <div className="space-y-2">
+        {q.options.map((opt, oIdx) => {
+          const active = chosen === oIdx;
+          const dim = locked && !active;
+          return (
+            <button
+              key={oIdx}
+              type="button"
+              onClick={() => onPick(qIdx, oIdx)}
+              disabled={locked}
+              aria-disabled={locked}
+              className={
+                "flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors " +
+                (active
+                  ? "border-brand bg-accent/50"
+                  : "border-border bg-background/40 hover:bg-accent/20") +
+                (locked ? " cursor-not-allowed" : "") +
+                (dim ? " opacity-50" : "")
+              }
+            >
+              <span
+                className={
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold " +
+                  (active
+                    ? "bg-brand text-brand-foreground"
+                    : "bg-muted text-muted-foreground")
+                }
+              >
+                {OPTION_LABELS[oIdx]}
+              </span>
+              <MathText className="flex-1 text-[15px] text-foreground leading-snug">
+                {opt}
+              </MathText>
+            </button>
+          );
+        })}
+      </div>
+      {locked && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          🔒 উত্তর লক হয়ে গেছে — পরিবর্তন করা যাবে না।
+        </p>
+      )}
+    </article>
+  );
+});
