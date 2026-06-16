@@ -130,8 +130,6 @@ async function fetchBatch(args: {
   const gateway = createLovableAiGatewayProvider(apiKey);
   const model = gateway("google/gemini-2.5-flash");
   const system = buildSystem(args);
-  const minN = Math.max(1, Math.floor(count * 0.8));
-  const maxN = Math.ceil(count * 1.2);
 
   return withRetry(async () => {
     try {
