@@ -67,7 +67,7 @@ function Dashboard() {
       {isAdmin && (
         <Link
           to="/admin"
-          className="dashboard-contrast-card mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-0 dark:border-t-4 dark:border-t-rose-500"
+          className="dashboard-contrast-card mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-dashboard-card px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-0 dark:border-t-4 dark:border-t-rose-500"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
             <Shield className="h-4 w-4" />
@@ -91,7 +91,7 @@ function Dashboard() {
         {/* Routine */}
         <Link
           to="/routine"
-          className="dashboard-contrast-card block rounded-2xl border-2 border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-sky-500"
+          className="dashboard-contrast-card block rounded-2xl border-2 border-sky-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-sky-500"
         >
           <SectionHeader
             icon={<Calendar className="h-4 w-4" />}
@@ -119,7 +119,7 @@ function Dashboard() {
         {/* Syllabus */}
         <Link
           to="/syllabus"
-          className="dashboard-contrast-card block rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-emerald-500"
+          className="dashboard-contrast-card block rounded-2xl border-2 border-emerald-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-emerald-500"
         >
           <SectionHeader
             icon={<BookCheck className="h-4 w-4" />}
@@ -155,7 +155,7 @@ function Dashboard() {
         {/* History */}
         <Link
           to="/history"
-          className="dashboard-contrast-card flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-gradient-to-r from-purple-50 to-fuchsia-50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-purple-500"
+          className="dashboard-contrast-card flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-purple-500"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
             <HistoryIcon className="h-4 w-4" />
@@ -173,7 +173,7 @@ function Dashboard() {
       <div className="mt-3 space-y-4">
 
         {/* Leaderboard */}
-        <section className="dashboard-contrast-card rounded-2xl border-2 border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-4 dark:border-0 dark:border-t-4 dark:border-t-amber-500">
+        <section className="dashboard-contrast-card rounded-2xl border-2 border-amber-200 bg-dashboard-card p-4 dark:border-0 dark:border-t-4 dark:border-t-amber-500">
           <div className="mb-3">
             <SectionHeader
               icon={<Trophy className="h-4 w-4" />}
@@ -269,7 +269,7 @@ function TodayScheduleCompact() {
   return (
     <Link
       to="/routine"
-      className="dashboard-contrast-card block rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-emerald-500"
+      className="dashboard-contrast-card block rounded-2xl border-2 border-emerald-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-emerald-500"
     >
       <SectionHeader
         icon={<Clock className="h-4 w-4" />}
