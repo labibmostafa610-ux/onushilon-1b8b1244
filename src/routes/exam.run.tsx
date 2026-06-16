@@ -139,7 +139,7 @@ function RunExamPage() {
     );
   }
 
-  function pickAnswer(qIdx: number, optionIdx: number) {
+  const pickAnswer = useCallback((qIdx: number, optionIdx: number) => {
     setExam((prev) => {
       if (!prev) return prev;
       // Lock: once an answer exists for this question, ignore further clicks.
@@ -149,10 +149,16 @@ function RunExamPage() {
         ...prev,
         answers: { ...prev.answers, [qIdx]: optionIdx },
       };
-      saveExam(next);
+      // Defer the sessionStorage write so it doesn't block the paint
+      // that shows the active/selected color on the option.
+      if (typeof window !== "undefined") {
+        const w = window as any;
+        const schedule = w.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 0));
+        schedule(() => saveExam(next));
+      }
       return next;
     });
-  }
+  }, []);
 
   const answeredCount = Object.values(exam.answers).filter((v) => v !== null && v !== undefined)
     .length;
