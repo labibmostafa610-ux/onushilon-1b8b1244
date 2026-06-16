@@ -32,7 +32,7 @@ export function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
       <div
-        className="mx-auto flex w-full max-w-md items-start gap-0 px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="mx-auto flex w-full max-w-lg items-start gap-0 px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         {items.map(({ to, icon: Icon, label, ariaLabel, color, bg }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
@@ -41,6 +41,7 @@ export function BottomNav() {
               key={to}
               to={to}
               aria-label={ariaLabel ?? label}
+              aria-current={isActive ? "page" : undefined}
               className="group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 transition-colors"
             >
               <span
