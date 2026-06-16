@@ -1,11 +1,15 @@
 import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/PageShell";
 import { PageTransition } from "@/components/PageTransition";
-import { FileText, ClipboardList, GraduationCap, Cog, Stethoscope, ChevronRight, Radio, LogIn } from "lucide-react";
+import { FileText, ClipboardList, GraduationCap, Cog, Stethoscope, ChevronRight, Radio, LogIn, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { generateOnushilonQuestions, type AdmissionType } from "@/lib/onushilon.functions";
+import { saveExam } from "@/lib/examSession";
+import type { MCQ } from "@/data/mockTestData";
 
 export const Route = createFileRoute("/exam")({
   head: () => ({
@@ -80,11 +84,47 @@ function ExamPage() {
   );
 }
 
+// Map first char of room suffix to admission type: V/M/E.
+// e.g. ONUSHILON-V123 = varsity, M... = medical, E... = engineering. Default varsity.
+function decodeRoomConfig(code: string): {
+  admissionType: AdmissionType;
+  subject: string;
+  paper: string;
+  chapter: string;
+} {
+  // Optional teacher-set selection in sessionStorage
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.sessionStorage.getItem("onushilon-room-config");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.subject && parsed?.paper && parsed?.chapter && parsed?.admissionType) {
+          return parsed;
+        }
+      }
+    } catch {}
+  }
+  const suffix = code.split("-")[1] ?? "";
+  const first = suffix.charAt(0).toUpperCase();
+  const admissionType: AdmissionType =
+    first === "M" ? "medical" : first === "E" ? "engineering" : "varsity";
+  // Sensible defaults per stream
+  if (admissionType === "medical") {
+    return { admissionType, subject: "জীববিজ্ঞান", paper: "১ম পত্র", chapter: "কোষ ও এর গঠন" };
+  }
+  if (admissionType === "engineering") {
+    return { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" };
+  }
+  return { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" };
+}
+
 function JoinLiveRoomCard() {
   const [code, setCode] = useState("");
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const fetchQuestions = useServerFn(generateOnushilonQuestions);
 
-  const handleJoin = () => {
+  const handleJoin = async () => {
     const trimmed = code.trim().toUpperCase();
     if (!trimmed) {
       toast.error("রুম কোড দিন");
@@ -94,9 +134,44 @@ function JoinLiveRoomCard() {
       toast.error("সঠিক রুম কোড দিন (যেমন: ONUSHILON-CA95)");
       return;
     }
-    toast.success(`রুম ${trimmed}-এ যোগ দেওয়া হচ্ছে…`);
-    // Simulated join — route to mock test selection for now
-    setTimeout(() => navigate({ to: "/exam/select" }), 600);
+
+    setLoading(true);
+    const cfg = decodeRoomConfig(trimmed);
+    const tId = toast.loading(`রুম ${trimmed} — প্রশ্ন আনা হচ্ছে…`);
+    try {
+      const questions = await fetchQuestions({ data: cfg });
+      if (!questions?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
+
+      const mcqs: MCQ[] = questions.map((q, i) => {
+        const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+        return {
+          id: `${trimmed}-${i + 1}`,
+          question: q.question,
+          options: [q.options[0] ?? "", q.options[1] ?? "", q.options[2] ?? "", q.options[3] ?? ""] as [string, string, string, string],
+          correctIndex: (Math.min(3, idx) as 0 | 1 | 2 | 3),
+          explanation: q.explanation,
+        };
+      });
+
+      saveExam({
+        subjectId: `live-${cfg.admissionType}`,
+        subjectName: cfg.subject,
+        paperId: cfg.paper,
+        paperName: cfg.paper,
+        chapterIds: [cfg.chapter],
+        chapterNames: [cfg.chapter],
+        questions: mcqs,
+        answers: {},
+        startedAt: Date.now(),
+        durationSec: mcqs.length * 60,
+      });
+      toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
+      navigate({ to: "/exam/run" });
+    } catch (err: any) {
+      toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -136,10 +211,11 @@ function JoinLiveRoomCard() {
         />
         <Button
           onClick={handleJoin}
+          disabled={loading}
           className="h-11 gap-1.5 px-5 font-semibold shadow-md transition-all hover:-translate-y-[1px]"
           style={{ background: "var(--brand)", color: "var(--brand-foreground)" }}
         >
-          <LogIn className="h-4 w-4" />
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
           পরীক্ষায় অংশ নিন
         </Button>
       </div>
