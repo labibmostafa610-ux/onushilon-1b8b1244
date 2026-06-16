@@ -286,13 +286,17 @@
   .glass-dialog input::placeholder,
   .glass-dialog textarea::placeholder { color: oklch(0.75 0.02 90) !important; }
 
-  .dark .dashboard-contrast-card {
-    background: #111827 !important;
+  .dark .dashboard-contrast-card,
+  .dark a.dashboard-contrast-card,
+  .dark section.dashboard-contrast-card {
+    background: #131926 !important;
     background-image: none !important;
+    background-color: #131926 !important;
     border-color: transparent !important;
-    box-shadow: 0 14px 40px -24px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 14px 40px -24px rgba(0, 0, 0, 0.6);
   }
 
+  .dark .dashboard-contrast-card *,
   .dark .dashboard-contrast-card .text-foreground,
   .dark .dashboard-contrast-card h1,
   .dark .dashboard-contrast-card h2,
@@ -300,11 +304,13 @@
     color: #ffffff !important;
   }
 
-  .dark .dashboard-contrast-card p {
-    color: #e2e8f0 !important;
+  .dark .dashboard-contrast-card p,
+  .dark .dashboard-contrast-card .text-muted-foreground {
+    color: #cbd5e1 !important;
   }
 
-  .dark .dashboard-contrast-card .text-muted-foreground {
-    color: #e2e8f0 !important;
+  /* Keep nested progress bars / colored chips visible */
+  .dark .dashboard-contrast-card [style*="background"] {
+    color: inherit;
   }
 }
