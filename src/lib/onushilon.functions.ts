@@ -225,7 +225,7 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
 
     const plan = MOCK_DISTRIBUTION[data.admissionType];
-    const results = await Promise.all(
+    const settled = await Promise.allSettled(
       plan.map((seg) =>
         fetchBatch({
           apiKey,
@@ -236,5 +236,18 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
         }).then((questions) => ({ subject: seg.subject, questions })),
       ),
     );
+    const results: MockSegment[] = [];
+    for (let i = 0; i < settled.length; i++) {
+      const s = settled[i];
+      if (s.status === "fulfilled") {
+        results.push(s.value);
+      } else {
+        console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, s.reason);
+        // Keep the segment with an empty question list so the test still launches.
+        results.push({ subject: plan[i].subject, questions: [] });
+      }
+    }
+    const total = results.reduce((n, r) => n + r.questions.length, 0);
+    if (total === 0) throw new Error("Failed to fetch Onushilon questions.");
     return results;
   });
