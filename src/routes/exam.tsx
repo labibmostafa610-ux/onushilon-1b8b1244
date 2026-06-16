@@ -28,8 +28,54 @@ function ExamLayout() {
 
 function ExamPage() {
   const navigate = useNavigate();
+  const [admLoading, setAdmLoading] = useState<AdmissionType | null>(null);
+  const fetchQuestions = useServerFn(generateOnushilonQuestions);
   const openMockTest = () => navigate({ to: "/exam/select" });
   const openPractice = () => navigate({ to: "/exam/practice/subject" });
+
+  const startAdmissionExam = async (admissionType: AdmissionType) => {
+    if (admLoading) return;
+    setAdmLoading(admissionType);
+    const cfg =
+      admissionType === "medical"
+        ? { admissionType, subject: "জীববিজ্ঞান", paper: "১ম পত্র", chapter: "কোষ ও এর গঠন" }
+        : admissionType === "engineering"
+          ? { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" }
+          : { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" };
+    const tId = toast.loading("প্রশ্ন আনা হচ্ছে…");
+    try {
+      const questions = await fetchQuestions({ data: cfg });
+      if (!questions?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
+      const mcqs: MCQ[] = questions.map((q, i) => {
+        const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+        return {
+          id: `adm-${admissionType}-${i + 1}`,
+          question: q.question,
+          options: [q.options[0] ?? "", q.options[1] ?? "", q.options[2] ?? "", q.options[3] ?? ""] as [string, string, string, string],
+          correctIndex: (Math.min(3, idx) as 0 | 1 | 2 | 3),
+          explanation: q.explanation,
+        };
+      });
+      saveExam({
+        subjectId: `adm-${admissionType}`,
+        subjectName: cfg.subject,
+        paperId: cfg.paper,
+        paperName: cfg.paper,
+        chapterIds: [cfg.chapter],
+        chapterNames: [cfg.chapter],
+        questions: mcqs,
+        answers: {},
+        startedAt: Date.now(),
+        durationSec: mcqs.length * 60,
+      });
+      toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
+      navigate({ to: "/exam/run" });
+    } catch (err: any) {
+      toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
+    } finally {
+      setAdmLoading(null);
+    }
+  };
 
   return (
     <PageShell title="পরীক্ষা কেন্দ্র">
@@ -74,9 +120,9 @@ function ExamPage() {
           <span className="text-[18px] text-muted-foreground">প্রস্তুতি প্রোগ্রাম</span>
         </div>
         <div className="space-y-2.5">
-          <AdmissionRow icon={<GraduationCap className="h-6 w-6" />} title="ভার্সিটি" desc="ঢাবি, রাবি, জাবি ও সমমান" />
-          <AdmissionRow icon={<Cog className="h-6 w-6" />} title="ইঞ্জিনিয়ারিং" desc="বুয়েট, কুয়েট, রুয়েট, চুয়েট" />
-          <AdmissionRow icon={<Stethoscope className="h-6 w-6" />} title="মেডিকেল" desc="MBBS, BDS ভর্তি প্রস্তুতি" />
+          <AdmissionRow icon={<GraduationCap className="h-6 w-6" />} title="ভার্সিটি" desc="ঢাবি, রাবি, জাবি ও সমমান" loading={admLoading === "varsity"} onClick={() => startAdmissionExam("varsity")} />
+          <AdmissionRow icon={<Cog className="h-6 w-6" />} title="ইঞ্জিনিয়ারিং" desc="বুয়েট, কুয়েট, রুয়েট, চুয়েট" loading={admLoading === "engineering"} onClick={() => startAdmissionExam("engineering")} />
+          <AdmissionRow icon={<Stethoscope className="h-6 w-6" />} title="মেডিকেল" desc="MBBS, BDS ভর্তি প্রস্তুতি" loading={admLoading === "medical"} onClick={() => startAdmissionExam("medical")} />
         </div>
       </section>
       </PageTransition>
@@ -273,13 +319,21 @@ function AdmissionRow({
   icon,
   title,
   desc,
+  onClick,
+  loading,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
+  onClick?: () => void;
+  loading?: boolean;
 }) {
   return (
-    <button className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-4 text-left transition-colors hover:bg-accent/40">
+    <button
+      onClick={onClick}
+      disabled={loading}
+      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-4 text-left transition-colors hover:bg-accent/40 disabled:opacity-70"
+    >
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-accent-foreground">
         {icon}
       </span>
@@ -287,7 +341,8 @@ function AdmissionRow({
         <p className="text-[20px] font-semibold text-foreground leading-tight">{title}</p>
         <p className="mt-0.5 text-[18px] text-muted-foreground leading-snug">{desc}</p>
       </div>
-      <ChevronRight className="h-5 w-5 text-muted-foreground" />
+      {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
     </button>
   );
 }
+
