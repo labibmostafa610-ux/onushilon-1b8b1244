@@ -137,13 +137,25 @@ async function fetchBatch(args: {
 
   return withRetry(async () => {
     try {
-      const { experimental_output } = await generateText({
+      const { text } = await generateText({
         model,
         system,
-        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return ONLY a JSON array of MCQ objects (no wrapper object).`,
-        experimental_output: Output.array({ element: McqItem }),
+        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified.
+Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) of this exact shape:
+[{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`,
       });
-      const arr = (experimental_output as OnushilonMCQ[]).filter(
+
+      // Strip code fences if present and extract the JSON array.
+      let raw = text.trim();
+      raw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      const start = raw.indexOf("[");
+      const end = raw.lastIndexOf("]");
+      if (start === -1 || end === -1 || end < start) {
+        throw new Error("Model did not return a JSON array");
+      }
+      const json = raw.slice(start, end + 1);
+      const parsed = JSON.parse(json) as unknown;
+      const arr = z.array(McqItem).parse(parsed).filter(
         (q) => q && Array.isArray(q.options) && q.options.length === 4,
       );
       if (arr.length === 0) throw new Error("Empty MCQ array from model");
@@ -154,7 +166,7 @@ async function fetchBatch(args: {
       if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
       const detail =
         err?.responseBody ?? err?.cause?.message ?? err?.message ?? String(err);
-      console.error("[onushilon] batch failed", { status, name: err?.name, detail });
+      console.error("[onushilon] batch failed", { status, name: err?.name, detail: String(detail).slice(0, 400) });
       throw new Error(
         `Onushilon fetch failed (${status ?? "no-status"}): ${typeof detail === "string" ? detail.slice(0, 300) : JSON.stringify(detail).slice(0, 300)}`,
       );
