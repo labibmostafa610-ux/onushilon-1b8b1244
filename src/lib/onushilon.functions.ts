@@ -140,16 +140,24 @@ async function fetchBatch(args: {
       const { experimental_output } = await generateText({
         model,
         system,
-        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return strictly valid JSON.`,
-        experimental_output: Output.object({ schema: flexibleSchema(minN, maxN) }),
+        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return ONLY a JSON array of MCQ objects (no wrapper object).`,
+        experimental_output: Output.array({ element: McqItem }),
       });
-      return experimental_output.questions.slice(0, count);
+      const arr = (experimental_output as OnushilonMCQ[]).filter(
+        (q) => q && Array.isArray(q.options) && q.options.length === 4,
+      );
+      if (arr.length === 0) throw new Error("Empty MCQ array from model");
+      return arr.slice(0, count);
     } catch (err: any) {
-      const status = err?.statusCode ?? err?.status;
+      const status = err?.statusCode ?? err?.status ?? err?.cause?.statusCode;
       if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
       if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
-      console.error("[onushilon] batch failed", err);
-      throw new Error("Failed to fetch Onushilon questions.");
+      const detail =
+        err?.responseBody ?? err?.cause?.message ?? err?.message ?? String(err);
+      console.error("[onushilon] batch failed", { status, name: err?.name, detail });
+      throw new Error(
+        `Onushilon fetch failed (${status ?? "no-status"}): ${typeof detail === "string" ? detail.slice(0, 300) : JSON.stringify(detail).slice(0, 300)}`,
+      );
     }
   });
 }
