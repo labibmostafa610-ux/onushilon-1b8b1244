@@ -321,6 +321,31 @@ function ExamPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {busy && (
+        <div
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 backdrop-blur-md"
+          style={{ background: "color-mix(in oklab, var(--background) 80%, transparent)" }}
+          aria-live="polite"
+          role="status"
+        >
+          <div
+            className="flex h-16 w-16 items-center justify-center rounded-2xl border-2"
+            style={{
+              borderColor: "color-mix(in oklab, var(--brand) 60%, transparent)",
+              background: "color-mix(in oklab, var(--brand) 14%, var(--card))",
+            }}
+          >
+            <Loader2 className="h-8 w-8 animate-spin" style={{ color: "var(--brand)" }} />
+          </div>
+          <div className="text-center">
+            <div className="text-[18px] font-bold text-foreground">প্রশ্নপত্র তৈরি হচ্ছে…</div>
+            <div className="mt-1 text-[13px] text-muted-foreground">
+              অথেনটিক অ্যাডমিশন প্রশ্ন আনা হচ্ছে, একটু অপেক্ষা করো
+            </div>
+          </div>
+        </div>
+      )}
     </PageShell>
   );
 }

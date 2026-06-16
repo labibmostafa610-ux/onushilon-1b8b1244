@@ -98,9 +98,25 @@ Strict Rules:
 3. Output language must be strictly in Bengali script.
 4. Provide EXACTLY ${count} questions — no more, no less.
 5. Each question must have exactly 4 options in Bengali. "correctAnswer" must match one of the options verbatim.
-6. "explanation" should cite the source reference book or give a short conceptual breakdown in Bengali.
-7. Mutually exclusive admission standards — never mix engineering-level math into medical, and never mix medical clinical depth into engineering/varsity.
+6. "explanation" MUST be in Bengali AND must cite either (a) a past admission exam year + institution (e.g. "ঢাবি ক ২০১৮", "BUET ২০১৫", "মেডিকেল ২০১৯") OR (b) the exact NCTB textbook reference line. No generic explanations.
+7. ABSOLUTELY NO generic, easy school-level, or invented questions. Engineering = complex analytical/numerical problems; Varsity = conceptual, calculator-free; Medical = deep line-by-line textbook facts and exceptions.
+8. Mutually exclusive admission standards — never mix engineering-level math into medical, and never mix medical clinical depth into engineering/varsity.
 `.trim();
+}
+
+async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs = 600): Promise<T> {
+  let lastErr: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (i < tries - 1) {
+        await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 async function fetchBatch(args: {
@@ -119,21 +135,23 @@ async function fetchBatch(args: {
   const minN = Math.max(1, Math.floor(count * 0.8));
   const maxN = Math.ceil(count * 1.2);
 
-  try {
-    const { experimental_output } = await generateText({
-      model,
-      system,
-      prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return strictly valid JSON.`,
-      experimental_output: Output.object({ schema: flexibleSchema(minN, maxN) }),
-    });
-    return experimental_output.questions.slice(0, count);
-  } catch (err: any) {
-    const status = err?.statusCode ?? err?.status;
-    if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
-    if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
-    console.error("[onushilon] batch failed", err);
-    throw new Error("Failed to fetch Onushilon questions.");
-  }
+  return withRetry(async () => {
+    try {
+      const { experimental_output } = await generateText({
+        model,
+        system,
+        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return strictly valid JSON.`,
+        experimental_output: Output.object({ schema: flexibleSchema(minN, maxN) }),
+      });
+      return experimental_output.questions.slice(0, count);
+    } catch (err: any) {
+      const status = err?.statusCode ?? err?.status;
+      if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
+      if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
+      console.error("[onushilon] batch failed", err);
+      throw new Error("Failed to fetch Onushilon questions.");
+    }
+  });
 }
 
 // ── Legacy: chapter-targeted fetch (used by Live Room) ────────────────────
@@ -207,7 +225,7 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
 
     const plan = MOCK_DISTRIBUTION[data.admissionType];
-    const results = await Promise.all(
+    const settled = await Promise.allSettled(
       plan.map((seg) =>
         fetchBatch({
           apiKey,
@@ -218,5 +236,18 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
         }).then((questions) => ({ subject: seg.subject, questions })),
       ),
     );
+    const results: MockSegment[] = [];
+    for (let i = 0; i < settled.length; i++) {
+      const s = settled[i];
+      if (s.status === "fulfilled") {
+        results.push(s.value);
+      } else {
+        console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, s.reason);
+        // Keep the segment with an empty question list so the test still launches.
+        results.push({ subject: plan[i].subject, questions: [] });
+      }
+    }
+    const total = results.reduce((n, r) => n + r.questions.length, 0);
+    if (total === 0) throw new Error("Failed to fetch Onushilon questions.");
     return results;
   });
