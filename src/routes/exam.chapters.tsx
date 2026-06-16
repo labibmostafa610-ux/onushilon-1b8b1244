@@ -90,10 +90,41 @@ function ChaptersPage() {
       // Look up which IDs this user has already seen for this subject.
       let seenIds = getSeenIds(userKey, subject.id);
 
-      // 1) Primary source: Supabase DB (approved MCQs) via server fn —
-      // chapter-scoped, returns shuffled rows. We over-fetch (3× quota) so
-      // the local "seen IDs" filter still has enough to pick from.
+      // AI-generated subjects (no uploaded question bank): ICT, Physics 2nd Paper.
+      const useAi =
+        subject.id === "ict" || (subject.id === "physics" && paper.id === "phy-2");
+
       let questions: MCQ[] = [];
+
+      if (useAi) {
+        try {
+          const chapterNames = paper.chapters.filter((c) => picked.includes(c.id)).map((c) => c.name);
+          const aiCount = Math.min(quota, 50);
+          const aiQs = await generateAcademicQuestions({
+            data: {
+              subjectName: subject.name,
+              paperName: paper.name,
+              chapterNames,
+              count: aiCount,
+            },
+          });
+          questions = aiQs.map((q, i) => {
+            const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+            return {
+              id: `ai-${subject.id}-${paper.id}-${Date.now()}-${i}`,
+              question: q.question,
+              options: q.options as [string, string, string, string],
+              correctIndex: Math.min(3, idx) as 0 | 1 | 2 | 3,
+              explanation: q.explanation ?? "",
+            };
+          });
+        } catch (e) {
+          console.error("AI MCQ fetch failed", e);
+          toast.error("AI থেকে প্রশ্ন আনা যায়নি। আবার চেষ্টা করো।");
+          return;
+        }
+      } else {
+      // 1) Primary source: Supabase DB (approved MCQs) via server fn —
       try {
         const res = await getRandomMcqs({ data: { chapterIds: picked, count: Math.min(quota * 3, 1000) } });
         const rows = (res?.questions ?? []).filter((r: any) => hasRealOptionsRaw(r));
