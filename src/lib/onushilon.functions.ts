@@ -54,11 +54,11 @@ const MOCK_DISTRIBUTION: Record<AdmissionType, Array<{ subject: string; count: n
 function sourcingGuideline(admissionType: AdmissionType): string {
   switch (admissionType) {
     case "engineering":
-      return "Extract questions directly from BUET, RUET, KUET, CUET, IUT, and MIST past question banks. Must include mathematical equations and analytical problems.";
+      return "Extract HARD-level questions directly from BUET, RUET, KUET, CUET, IUT, and MIST past question banks. Mathematics can be LONG or SHORT — multi-step derivations, complex integrals, vectors, and analytical numerical problems are all allowed (calculator is permitted in engineering admissions).";
     case "medical":
-      return "Extract purely text-based, factual, and deep informative questions directly from standard medical textbooks (e.g., Gazi Asmal, Abul Hasan). Strictly avoid engineering-level mathematics.";
+      return "Extract HARD, deep, exception-heavy questions matching real DGHS medical admission standard. Biology MUST be the hardest — fine textbook detail, exceptions, line-by-line Gazi Asmal / Abul Hasan / NCTB facts, tricky options. Physics and Chemistry must be CONCEPTUAL and SHORT-calculation only — NO long multi-step math, NO calculator-required arithmetic, NO heavy logarithms/trigonometry; favor formula-recall, unit analysis, and 1-2 step numericals solvable mentally. Overall difficulty equal to engineering standard, but reframed for a no-calculator, biology-heavy exam.";
     case "varsity":
-      return "Extract standard high-yield questions from Dhaka University (DU KA) and GST cluster question banks that can be solved without a calculator.";
+      return "Extract MEDIUM-difficulty questions from Dhaka University (DU KA) and GST cluster question banks. Every question MUST be solvable without a calculator — no long arithmetic, no heavy logs/trig, no multi-step numerical chains. Favor concept checks, short derivations, and standard textbook problems. Not too easy, not engineering-hard — true medium.";
   }
 }
 
