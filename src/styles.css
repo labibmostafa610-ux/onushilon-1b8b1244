@@ -313,4 +313,37 @@
   .dark .dashboard-contrast-card [style*="background"] {
     color: inherit;
   }
+
+  .dark main:has(a[href$="/history"]) a[href$="/admin"],
+  .dark main:has(a[href$="/history"]) a[href$="/routine"],
+  .dark main:has(a[href$="/history"]) a[href$="/syllabus"],
+  .dark main:has(a[href$="/history"]) a[href$="/history"],
+  .dark main:has(a[href$="/history"]) section {
+    background: #131926 !important;
+    background-image: none !important;
+    background-color: #131926 !important;
+    box-shadow: 0 14px 40px -24px rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .dark main:has(a[href$="/history"]) a[href$="/admin"] { border-color: transparent !important; border-top: 4px solid #f43f5e !important; }
+  .dark main:has(a[href$="/history"]) a[href$="/routine"] { border-color: transparent !important; border-top: 4px solid #0ea5e9 !important; }
+  .dark main:has(a[href$="/history"]) a[href$="/syllabus"] { border-color: transparent !important; border-top: 4px solid #10b981 !important; }
+  .dark main:has(a[href$="/history"]) a[href$="/history"] { border-color: transparent !important; border-top: 4px solid #a855f7 !important; }
+  .dark main:has(a[href$="/history"]) section { border-color: transparent !important; border-top: 4px solid #f59e0b !important; }
+
+  .dark main:has(a[href$="/history"]) a[href$="/admin"] :is(p, h2, h3),
+  .dark main:has(a[href$="/history"]) a[href$="/routine"] :is(p, h2, h3),
+  .dark main:has(a[href$="/history"]) a[href$="/syllabus"] :is(p, h2, h3),
+  .dark main:has(a[href$="/history"]) a[href$="/history"] :is(p, h2, h3),
+  .dark main:has(a[href$="/history"]) section :is(p, h2, h3) {
+    color: #ffffff !important;
+  }
+
+  .dark main:has(a[href$="/history"]) a[href$="/admin"] p:not(:first-child),
+  .dark main:has(a[href$="/history"]) a[href$="/routine"] p:not(:first-child),
+  .dark main:has(a[href$="/history"]) a[href$="/syllabus"] p:not(:first-child),
+  .dark main:has(a[href$="/history"]) a[href$="/history"] p:not(:first-child),
+  .dark main:has(a[href$="/history"]) section p:not(:first-child) {
+    color: #cbd5e1 !important;
+  }
 }
