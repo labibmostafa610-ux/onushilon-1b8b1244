@@ -170,6 +170,7 @@ function PracticeChapterPage() {
           console.warn("Local question bank read failed", e);
         }
       }
+      } // end !useAi
 
       // Filter out any questions with placeholder/missing options
       questions = filterPlaceholderQuestions(questions);
