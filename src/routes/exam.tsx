@@ -319,13 +319,21 @@ function AdmissionRow({
   icon,
   title,
   desc,
+  onClick,
+  loading,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
+  onClick?: () => void;
+  loading?: boolean;
 }) {
   return (
-    <button className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-4 text-left transition-colors hover:bg-accent/40">
+    <button
+      onClick={onClick}
+      disabled={loading}
+      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-4 text-left transition-colors hover:bg-accent/40 disabled:opacity-70"
+    >
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-accent-foreground">
         {icon}
       </span>
@@ -333,7 +341,8 @@ function AdmissionRow({
         <p className="text-[20px] font-semibold text-foreground leading-tight">{title}</p>
         <p className="mt-0.5 text-[18px] text-muted-foreground leading-snug">{desc}</p>
       </div>
-      <ChevronRight className="h-5 w-5 text-muted-foreground" />
+      {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
     </button>
   );
 }
+
