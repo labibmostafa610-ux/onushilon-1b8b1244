@@ -176,6 +176,7 @@ function ChaptersPage() {
           console.warn("Local question bank read failed", e);
         }
       }
+      } // end !useAi
 
       // Note: we intentionally do NOT top up from a hardcoded mock pool. If the
       // local bank can't fill the quota the user gets fewer questions rather
