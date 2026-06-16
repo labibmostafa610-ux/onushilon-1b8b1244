@@ -20,8 +20,6 @@ const McqItem = z.object({
   explanation: z.string(),
 });
 
-const flexibleSchema = (min: number, max: number) =>
-  z.object({ questions: z.array(McqItem).min(min).max(max) });
 
 // ── Subject catalogs (Bengali) ─────────────────────────────────────────────
 export const PRACTICE_SUBJECTS: Record<AdmissionType, string[]> = {
