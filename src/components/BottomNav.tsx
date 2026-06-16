@@ -6,6 +6,7 @@ type NavItem = {
   to: "/dashboard" | "/resources" | "/exam" | "/teachers-content" | "/profile";
   icon: typeof Home;
   label: string;
+  ariaLabel?: string;
   // Solid color (active) and tinted bg (active pill)
   color: string;
   bg: string;
@@ -36,7 +37,8 @@ const items: NavItem[] = [
   {
     to: "/teachers-content",
     icon: GraduationCap,
-    label: "শিক্ষকের বিষয়বস্তু",
+    label: "শিক্ষক",
+    ariaLabel: "শিক্ষকের বিষয়বস্তু",
     color: "#6366f1", // indigo-500
     bg: "rgba(99,102,241,0.15)",
   },
@@ -52,12 +54,15 @@ const items: NavItem[] = [
 export function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
-      <div className="bottom-nav-grid mx-auto grid w-full max-w-md grid-cols-5 items-start gap-0 px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {items.map(({ to, icon: Icon, label, color, bg }) => (
+      <div
+        className="bottom-nav-grid mx-auto grid w-full max-w-md items-start gap-0 px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}
+      >
+        {items.map(({ to, icon: Icon, label, ariaLabel, color, bg }) => (
           <Link
             key={to}
             to={to}
-            aria-label={to === "/teachers-content" ? "শিক্ষকের বিষয়বস্তু" : label}
+            aria-label={ariaLabel ?? label}
             className="group flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 transition-colors"
           >
             {({ isActive }) => (
