@@ -98,9 +98,25 @@ Strict Rules:
 3. Output language must be strictly in Bengali script.
 4. Provide EXACTLY ${count} questions — no more, no less.
 5. Each question must have exactly 4 options in Bengali. "correctAnswer" must match one of the options verbatim.
-6. "explanation" should cite the source reference book or give a short conceptual breakdown in Bengali.
-7. Mutually exclusive admission standards — never mix engineering-level math into medical, and never mix medical clinical depth into engineering/varsity.
+6. "explanation" MUST be in Bengali AND must cite either (a) a past admission exam year + institution (e.g. "ঢাবি ক ২০১৮", "BUET ২০১৫", "মেডিকেল ২০১৯") OR (b) the exact NCTB textbook reference line. No generic explanations.
+7. ABSOLUTELY NO generic, easy school-level, or invented questions. Engineering = complex analytical/numerical problems; Varsity = conceptual, calculator-free; Medical = deep line-by-line textbook facts and exceptions.
+8. Mutually exclusive admission standards — never mix engineering-level math into medical, and never mix medical clinical depth into engineering/varsity.
 `.trim();
+}
+
+async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs = 600): Promise<T> {
+  let lastErr: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (i < tries - 1) {
+        await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
+      }
+    }
+  }
+  throw lastErr;
 }
 
 async function fetchBatch(args: {
