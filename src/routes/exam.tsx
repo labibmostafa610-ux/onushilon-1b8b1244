@@ -3,11 +3,36 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/PageShell";
 import { PageTransition } from "@/components/PageTransition";
-import { FileText, ClipboardList, GraduationCap, Cog, Stethoscope, ChevronRight, Radio, LogIn, Loader2 } from "lucide-react";
+import {
+  FileText,
+  ClipboardList,
+  GraduationCap,
+  Cog,
+  Stethoscope,
+  ChevronRight,
+  Radio,
+  LogIn,
+  Loader2,
+  BookOpen,
+  Trophy,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { generateOnushilonQuestions, type AdmissionType } from "@/lib/onushilon.functions";
+import {
+  generateOnushilonQuestions,
+  generateAdmissionPractice,
+  generateAdmissionMockTest,
+  PRACTICE_SUBJECTS,
+  type AdmissionType,
+} from "@/lib/onushilon.functions";
 import { saveExam } from "@/lib/examSession";
 import type { MCQ } from "@/data/mockTestData";
 
@@ -26,119 +51,341 @@ function ExamLayout() {
   return location.pathname === "/exam" ? <ExamPage /> : <Outlet />;
 }
 
+const ADMISSION_LABEL: Record<AdmissionType, string> = {
+  varsity: "ভার্সিটি",
+  engineering: "ইঞ্জিনিয়ারিং",
+  medical: "মেডিকেল",
+};
+
+function toMCQs(
+  questions: { question: string; options: string[]; correctAnswer: string; explanation: string }[],
+  idPrefix: string,
+): MCQ[] {
+  return questions.map((q, i) => {
+    const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+    return {
+      id: `${idPrefix}-${i + 1}`,
+      question: q.question,
+      options: [
+        q.options[0] ?? "",
+        q.options[1] ?? "",
+        q.options[2] ?? "",
+        q.options[3] ?? "",
+      ] as [string, string, string, string],
+      correctIndex: Math.min(3, idx) as 0 | 1 | 2 | 3,
+      explanation: q.explanation,
+    };
+  });
+}
+
 function ExamPage() {
   const navigate = useNavigate();
-  const [admLoading, setAdmLoading] = useState<AdmissionType | null>(null);
-  const fetchQuestions = useServerFn(generateOnushilonQuestions);
+  const [openAdm, setOpenAdm] = useState<AdmissionType | null>(null);
+  const [mode, setMode] = useState<"choose" | "subject">("choose");
+  const [pickedSubject, setPickedSubject] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const fetchPractice = useServerFn(generateAdmissionPractice);
+  const fetchMock = useServerFn(generateAdmissionMockTest);
+
   const openMockTest = () => navigate({ to: "/exam/select" });
   const openPractice = () => navigate({ to: "/exam/practice/subject" });
 
-  const startAdmissionExam = async (admissionType: AdmissionType) => {
-    if (admLoading) return;
-    setAdmLoading(admissionType);
-    const cfg =
-      admissionType === "medical"
-        ? { admissionType, subject: "জীববিজ্ঞান", paper: "১ম পত্র", chapter: "কোষ ও এর গঠন" }
-        : admissionType === "engineering"
-          ? { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" }
-          : { admissionType, subject: "পদার্থবিজ্ঞান", paper: "১ম পত্র", chapter: "নিউটনিয়ান বলবিদ্যা" };
-    const tId = toast.loading("প্রশ্ন আনা হচ্ছে…");
+  const closeDialog = () => {
+    if (busy) return;
+    setOpenAdm(null);
+    setMode("choose");
+    setPickedSubject(null);
+  };
+
+  const startPractice = async () => {
+    if (!openAdm || !pickedSubject) return;
+    setBusy(true);
+    const tId = toast.loading(`${pickedSubject} — ৫০টি প্রশ্ন আনা হচ্ছে…`);
     try {
-      const questions = await fetchQuestions({ data: cfg });
-      if (!questions?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
-      const mcqs: MCQ[] = questions.map((q, i) => {
-        const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
-        return {
-          id: `adm-${admissionType}-${i + 1}`,
-          question: q.question,
-          options: [q.options[0] ?? "", q.options[1] ?? "", q.options[2] ?? "", q.options[3] ?? ""] as [string, string, string, string],
-          correctIndex: (Math.min(3, idx) as 0 | 1 | 2 | 3),
-          explanation: q.explanation,
-        };
+      const qs = await fetchPractice({
+        data: { admissionType: openAdm, subject: pickedSubject },
       });
+      if (!qs?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
+      const mcqs = toMCQs(qs, `practice-${openAdm}-${pickedSubject}`);
       saveExam({
-        subjectId: `adm-${admissionType}`,
-        subjectName: cfg.subject,
-        paperId: cfg.paper,
-        paperName: cfg.paper,
-        chapterIds: [cfg.chapter],
-        chapterNames: [cfg.chapter],
+        subjectId: `adm-${openAdm}-${pickedSubject}`,
+        subjectName: pickedSubject,
+        paperId: "practice",
+        paperName: `${ADMISSION_LABEL[openAdm]} প্র্যাকটিস`,
+        chapterIds: ["all"],
+        chapterNames: ["সম্পূর্ণ সিলেবাস"],
         questions: mcqs,
         answers: {},
         startedAt: Date.now(),
-        durationSec: mcqs.length * 60,
+        durationSec: 50 * 60,
       });
       toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
+      closeDialog();
       navigate({ to: "/exam/run" });
     } catch (err: any) {
       toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
     } finally {
-      setAdmLoading(null);
+      setBusy(false);
+    }
+  };
+
+  const startFullMock = async () => {
+    if (!openAdm) return;
+    setBusy(true);
+    const tId = toast.loading(
+      `${ADMISSION_LABEL[openAdm]} পূর্ণাঙ্গ মক টেস্ট — ১০০টি প্রশ্ন আনা হচ্ছে…`,
+    );
+    try {
+      const segments = await fetchMock({ data: { admissionType: openAdm } });
+      const all = segments.flatMap((seg, segIdx) =>
+        toMCQs(seg.questions, `mock-${openAdm}-${segIdx}-${seg.subject}`),
+      );
+      if (!all.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
+      const subjects = segments.map((s) => s.subject);
+      saveExam({
+        subjectId: `adm-mock-${openAdm}`,
+        subjectName: `${ADMISSION_LABEL[openAdm]} পূর্ণাঙ্গ মক`,
+        paperId: "full-mock",
+        paperName: "পূর্ণাঙ্গ মক টেস্ট",
+        chapterIds: subjects,
+        chapterNames: subjects,
+        questions: all,
+        answers: {},
+        startedAt: Date.now(),
+        durationSec: 100 * 60,
+      });
+      toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
+      closeDialog();
+      navigate({ to: "/exam/run" });
+    } catch (err: any) {
+      toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <PageShell title="পরীক্ষা কেন্দ্র">
       <PageTransition>
-      {/* Join Live Exam Room — premium card */}
-      <JoinLiveRoomCard />
+        <JoinLiveRoomCard />
 
-      {/* Board Standard */}
-      <section
-        className="mb-5 rounded-2xl border-2 bg-card p-4"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-2) 50%, transparent)" }}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[20px] font-bold text-foreground leading-tight">বোর্ড স্ট্যান্ডার্ড</h2>
-          <span className="text-[18px] text-muted-foreground">এইচএসসি / এসএসসি</span>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <BigCard
-            icon={<FileText className="h-7 w-7" />}
-            title="মক টেস্ট"
-            subtitle="সময়সীমাসহ পূর্ণ পরীক্ষা"
-            tone="brand"
-            onClick={openMockTest}
-          />
-          <BigCard
-            icon={<ClipboardList className="h-7 w-7" />}
-            title="প্র্যাকটিস"
-            subtitle="অধ্যায়ভিত্তিক প্রশ্ন"
-            tone="maroon"
-            onClick={openPractice}
-          />
-        </div>
-      </section>
+        {/* Board Standard */}
+        <section
+          className="mb-5 rounded-2xl border-2 bg-card p-4"
+          style={{ borderColor: "color-mix(in oklab, var(--chart-2) 50%, transparent)" }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[20px] font-bold text-foreground leading-tight">বোর্ড স্ট্যান্ডার্ড</h2>
+            <span className="text-[18px] text-muted-foreground">এইচএসসি / এসএসসি</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <BigCard
+              icon={<FileText className="h-7 w-7" />}
+              title="মক টেস্ট"
+              subtitle="সময়সীমাসহ পূর্ণ পরীক্ষা"
+              tone="brand"
+              onClick={openMockTest}
+            />
+            <BigCard
+              icon={<ClipboardList className="h-7 w-7" />}
+              title="প্র্যাকটিস"
+              subtitle="অধ্যায়ভিত্তিক প্রশ্ন"
+              tone="maroon"
+              onClick={openPractice}
+            />
+          </div>
+        </section>
 
-      {/* Admission */}
-      <section
-        className="rounded-2xl border-2 bg-card p-4"
-        style={{ borderColor: "color-mix(in oklab, var(--chart-1) 50%, transparent)" }}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[20px] font-bold text-foreground leading-tight">অ্যাডমিশন</h2>
-          <span className="text-[18px] text-muted-foreground">প্রস্তুতি প্রোগ্রাম</span>
-        </div>
-        <div className="space-y-2.5">
-          <AdmissionRow icon={<GraduationCap className="h-6 w-6" />} title="ভার্সিটি" desc="ঢাবি, রাবি, জাবি ও সমমান" loading={admLoading === "varsity"} onClick={() => startAdmissionExam("varsity")} />
-          <AdmissionRow icon={<Cog className="h-6 w-6" />} title="ইঞ্জিনিয়ারিং" desc="বুয়েট, কুয়েট, রুয়েট, চুয়েট" loading={admLoading === "engineering"} onClick={() => startAdmissionExam("engineering")} />
-          <AdmissionRow icon={<Stethoscope className="h-6 w-6" />} title="মেডিকেল" desc="MBBS, BDS ভর্তি প্রস্তুতি" loading={admLoading === "medical"} onClick={() => startAdmissionExam("medical")} />
-        </div>
-      </section>
+        {/* Admission */}
+        <section
+          className="rounded-2xl border-2 bg-card p-4"
+          style={{ borderColor: "color-mix(in oklab, var(--chart-1) 50%, transparent)" }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[20px] font-bold text-foreground leading-tight">অ্যাডমিশন</h2>
+            <span className="text-[18px] text-muted-foreground">প্রস্তুতি প্রোগ্রাম</span>
+          </div>
+          <div className="space-y-2.5">
+            <AdmissionRow
+              icon={<GraduationCap className="h-6 w-6" />}
+              title="ভার্সিটি"
+              desc="ঢাবি, রাবি, জাবি ও সমমান"
+              onClick={() => {
+                setOpenAdm("varsity");
+                setMode("choose");
+                setPickedSubject(null);
+              }}
+            />
+            <AdmissionRow
+              icon={<Cog className="h-6 w-6" />}
+              title="ইঞ্জিনিয়ারিং"
+              desc="বুয়েট, কুয়েট, রুয়েট, চুয়েট"
+              onClick={() => {
+                setOpenAdm("engineering");
+                setMode("choose");
+                setPickedSubject(null);
+              }}
+            />
+            <AdmissionRow
+              icon={<Stethoscope className="h-6 w-6" />}
+              title="মেডিকেল"
+              desc="MBBS, BDS ভর্তি প্রস্তুতি"
+              onClick={() => {
+                setOpenAdm("medical");
+                setMode("choose");
+                setPickedSubject(null);
+              }}
+            />
+          </div>
+        </section>
       </PageTransition>
+
+      <Dialog open={openAdm !== null} onOpenChange={(o) => !o && closeDialog()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[20px] font-bold">
+              {openAdm ? ADMISSION_LABEL[openAdm] : ""} প্রস্তুতি
+            </DialogTitle>
+            <DialogDescription className="text-[14px]">
+              {mode === "choose"
+                ? "পরীক্ষার ধরন বেছে নাও"
+                : "সাবজেক্ট বেছে নাও — ৫০টি প্রশ্ন, ৫০ মিনিট"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {mode === "choose" && openAdm && (
+            <div className="grid grid-cols-1 gap-3 pt-2">
+              <ChoiceCard
+                icon={<BookOpen className="h-6 w-6" />}
+                title="সাবজেক্ট-ভিত্তিক প্র্যাকটিস"
+                desc="একটি সাবজেক্ট • ৫০ প্রশ্ন • ৫০ মিনিট"
+                onClick={() => setMode("subject")}
+                disabled={busy}
+              />
+              <ChoiceCard
+                icon={<Trophy className="h-6 w-6" />}
+                title="পূর্ণাঙ্গ মক টেস্ট"
+                desc={mockSummary(openAdm)}
+                onClick={startFullMock}
+                disabled={busy}
+                loading={busy}
+                accent
+              />
+            </div>
+          )}
+
+          {mode === "subject" && openAdm && (
+            <div className="space-y-3 pt-2">
+              <div className="grid grid-cols-2 gap-2">
+                {PRACTICE_SUBJECTS[openAdm].map((sub) => (
+                  <button
+                    key={sub}
+                    onClick={() => setPickedSubject(sub)}
+                    disabled={busy}
+                    className="rounded-xl border-2 p-3 text-left text-[15px] font-semibold transition-colors disabled:opacity-60"
+                    style={{
+                      borderColor:
+                        pickedSubject === sub
+                          ? "var(--brand)"
+                          : "color-mix(in oklab, var(--border) 80%, transparent)",
+                      background:
+                        pickedSubject === sub
+                          ? "color-mix(in oklab, var(--brand) 12%, var(--card))"
+                          : "var(--card)",
+                    }}
+                  >
+                    {sub}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setMode("choose")}
+                  disabled={busy}
+                >
+                  পেছনে
+                </Button>
+                <Button
+                  className="flex-1 font-semibold"
+                  style={{ background: "var(--brand)", color: "var(--brand-foreground)" }}
+                  onClick={startPractice}
+                  disabled={busy || !pickedSubject}
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "শুরু করো"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }
 
+function mockSummary(adm: AdmissionType): string {
+  if (adm === "medical") return "জীব ৩০ • পদা ২৫ • রসা ২৫ • জিকে ১০ • ইং ১০ • ১০০ মিনিট";
+  return "পদা ২৫ • রসা ২৫ • উগ ২৫ • জীব ২৫ • ১০০ মিনিট";
+}
+
+function ChoiceCard({
+  icon,
+  title,
+  desc,
+  onClick,
+  disabled,
+  loading,
+  accent,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+  onClick: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  accent?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="flex items-center gap-3 rounded-2xl border-2 p-4 text-left transition-all active:scale-[0.98] disabled:opacity-60"
+      style={{
+        borderColor: accent
+          ? "color-mix(in oklab, var(--brand) 60%, transparent)"
+          : "color-mix(in oklab, var(--border) 80%, transparent)",
+        background: accent
+          ? "color-mix(in oklab, var(--brand) 10%, var(--card))"
+          : "var(--card)",
+      }}
+    >
+      <span
+        className="flex h-11 w-11 items-center justify-center rounded-xl"
+        style={{
+          background: accent ? "var(--brand)" : "var(--accent)",
+          color: accent ? "var(--brand-foreground)" : "var(--accent-foreground)",
+        }}
+      >
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[16px] font-bold text-foreground leading-tight">{title}</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground leading-snug">{desc}</p>
+      </div>
+      <ChevronRight className="h-5 w-5 text-muted-foreground" />
+    </button>
+  );
+}
+
 // Map first char of room suffix to admission type: V/M/E.
-// e.g. ONUSHILON-V123 = varsity, M... = medical, E... = engineering. Default varsity.
 function decodeRoomConfig(code: string): {
   admissionType: AdmissionType;
   subject: string;
   paper: string;
   chapter: string;
 } {
-  // Optional teacher-set selection in sessionStorage
   if (typeof window !== "undefined") {
     try {
       const raw = window.sessionStorage.getItem("onushilon-room-config");
@@ -154,7 +401,6 @@ function decodeRoomConfig(code: string): {
   const first = suffix.charAt(0).toUpperCase();
   const admissionType: AdmissionType =
     first === "M" ? "medical" : first === "E" ? "engineering" : "varsity";
-  // Sensible defaults per stream
   if (admissionType === "medical") {
     return { admissionType, subject: "জীববিজ্ঞান", paper: "১ম পত্র", chapter: "কোষ ও এর গঠন" };
   }
@@ -187,17 +433,7 @@ function JoinLiveRoomCard() {
     try {
       const questions = await fetchQuestions({ data: cfg });
       if (!questions?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
-
-      const mcqs: MCQ[] = questions.map((q, i) => {
-        const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
-        return {
-          id: `${trimmed}-${i + 1}`,
-          question: q.question,
-          options: [q.options[0] ?? "", q.options[1] ?? "", q.options[2] ?? "", q.options[3] ?? ""] as [string, string, string, string],
-          correctIndex: (Math.min(3, idx) as 0 | 1 | 2 | 3),
-          explanation: q.explanation,
-        };
-      });
+      const mcqs = toMCQs(questions, trimmed);
 
       saveExam({
         subjectId: `live-${cfg.admissionType}`,
@@ -320,19 +556,16 @@ function AdmissionRow({
   title,
   desc,
   onClick,
-  loading,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
   onClick?: () => void;
-  loading?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
-      disabled={loading}
-      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-4 text-left transition-colors hover:bg-accent/40 disabled:opacity-70"
+      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-4 text-left transition-colors hover:bg-accent/40"
     >
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-accent-foreground">
         {icon}
@@ -341,8 +574,7 @@ function AdmissionRow({
         <p className="text-[20px] font-semibold text-foreground leading-tight">{title}</p>
         <p className="mt-0.5 text-[18px] text-muted-foreground leading-snug">{desc}</p>
       </div>
-      {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
+      <ChevronRight className="h-5 w-5 text-muted-foreground" />
     </button>
   );
 }
-
