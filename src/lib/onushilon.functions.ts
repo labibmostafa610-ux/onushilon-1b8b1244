@@ -141,7 +141,7 @@ async function fetchBatch(args: {
         model,
         system,
         prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Return ONLY a JSON array of MCQ objects (no wrapper object).`,
-        experimental_output: Output.array({ schema: McqItem }),
+        experimental_output: Output.array({ element: McqItem }),
       });
       const arr = (experimental_output as OnushilonMCQ[]).filter(
         (q) => q && Array.isArray(q.options) && q.options.length === 4,
