@@ -1,5 +1,5 @@
-import React, { useMemo, useState, useRef } from "react";
-import { ChevronLeft, ChevronRight, ArrowLeft, Download, Star, Loader2 } from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import { ArrowLeft, Download, Loader2, CheckCircle2, Star } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
@@ -12,8 +12,6 @@ interface LectureSheetViewerProps {
   onBack: () => void;
 }
 
-const PAGE_SPLIT_PATTERN = /\n\s*(?:<!--\s*PAGE\s*-->|---+)\s*\n/gi;
-
 /* ----------------------------- preprocessing ----------------------------- */
 
 function preprocessContent(md: string) {
@@ -21,19 +19,17 @@ function preprocessContent(md: string) {
     .replace(/^```(?:markdown|md)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .replace(/<!--\s*COMPLETE_LECTURE_SHEET\s*-->/gi, "")
+    .replace(/<!--\s*PAGE\s*-->/gi, "")
     .trim();
 
-  // Force each sub-question (ক)/খ)/গ)/ঘ)) onto its own line.
   cleaned = cleaned.replace(/([^\n])\s+(?=[কখগঘ]\))/g, "$1\n");
 
-  // Find MCQ section, strip answers, build Answer Key.
   const mcqIdx = cleaned.search(/^##\s*বহুনির্বাচনী/m);
   if (mcqIdx >= 0) {
     const before = cleaned.slice(0, mcqIdx);
     let mcqPart = cleaned.slice(mcqIdx);
 
     const answers: { num: string; ans: string }[] = [];
-    // Capture "**N.** ... **উত্তর:** (X)" and strip the answer line.
     mcqPart = mcqPart.replace(
       /\*\*(\d+)\.\*\*([\s\S]*?)(?:\n+\s*\*\*উত্তর[:：]\*\*\s*\(?\s*([^)\n]+?)\s*\)?\s*(?=\n|$))/g,
       (_m, n: string, body: string, ans: string) => {
@@ -41,7 +37,6 @@ function preprocessContent(md: string) {
         return `**${n}.**${body.trimEnd()}`;
       },
     );
-    // Fallback: any leftover answer lines
     mcqPart = mcqPart.replace(/\n?\s*\*\*উত্তর[:：]\*\*\s*\([^)]+\)\s*/g, "");
 
     let answerKey = "";
@@ -53,29 +48,15 @@ function preprocessContent(md: string) {
       for (let i = 0; i < answers.length; i += COLS) {
         const slice = answers.slice(i, i + COLS);
         while (slice.length < COLS) slice.push({ num: "", ans: "" });
-        rows.push(
-          "| " +
-            slice
-              .map((a) => (a.num ? `**${a.num}.** ${a.ans}` : " "))
-              .join(" | ") +
-            " |",
-        );
+        rows.push("| " + slice.map((a) => (a.num ? `**${a.num}.** ${a.ans}` : " ")).join(" | ") + " |");
       }
-      answerKey =
-        "\n\n<!-- PAGE -->\n\n## উত্তরমালা (Answer Key)\n\n" +
-        [header, sep, ...rows].join("\n") +
-        "\n";
+      answerKey = "\n\n## উত্তরমালা (Answer Key)\n\n" + [header, sep, ...rows].join("\n") + "\n";
     }
 
     cleaned = before + mcqPart.trimEnd() + answerKey;
   }
 
   return cleaned;
-}
-
-function splitPages(markdown: string) {
-  const pages = markdown.split(PAGE_SPLIT_PATTERN).map((p) => p.trim()).filter(Boolean);
-  return pages.length ? pages : markdown ? [markdown] : [];
 }
 
 /* ------------------------------- decoration ------------------------------ */
@@ -89,17 +70,17 @@ function textFrom(children: React.ReactNode): string {
 
 function goldStars(count: number, keyPrefix: string) {
   return (
-    <span className="lecture-gold-stars" aria-label={`${count} star importance`}>
-      {Array.from({ length: count }).map((_, index) => (
-        <Star key={`${keyPrefix}-${index}`} className="lecture-star-icon" fill="currentColor" />
+    <span className="lecture-gold-stars">
+      {Array.from({ length: count }).map((_, i) => (
+        <Star key={`${keyPrefix}-${i}`} className="lecture-star-icon" fill="currentColor" />
       ))}
     </span>
   );
 }
 
 function decorateText(text: string) {
-  return text.split(/(⭐{1,5}|★{1,5})/g).map((part, index) => {
-    if (/^(⭐|★)+$/.test(part)) return goldStars(part.length, `star-${index}`);
+  return text.split(/(⭐{1,5}|★{1,5})/g).map((part, i) => {
+    if (/^(⭐|★)+$/.test(part)) return goldStars(part.length, `star-${i}`);
     return part;
   });
 }
@@ -115,235 +96,149 @@ function decorate(children: React.ReactNode): React.ReactNode {
   });
 }
 
-function sanitizeSvg(svg: string) {
-  return svg
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/\son\w+=("[^"]*"|'[^']*')/gi, "")
-    .replace(/javascript:/gi, "");
-}
-
 const markdownComponents = {
-  h1: ({ children }: any) => <h1 className="lecture-title-heading">{decorate(children)}</h1>,
-  h2: ({ children }: any) => <h2 className="lecture-section-heading">{decorate(children)}</h2>,
-  h3: ({ children }: any) => <h3 className="lecture-sub-heading">{decorate(children)}</h3>,
-  p: ({ children }: any) => {
-    const text = textFrom(children);
-    const isHighlight = /মনে রাখ|শর্টকাট|formula|hack|ফর্মুলা|টিপস|গুরুত্বপূর্ণ|important|নোট|⭐|★/i.test(text);
-    return <p className={isHighlight ? "lecture-paragraph lecture-highlight-line" : "lecture-paragraph"}>{decorate(children)}</p>;
-  },
-  li: ({ children }: any) => <li className="lecture-list-item">{decorate(children)}</li>,
-  ul: ({ children }: any) => <ul className="lecture-list lecture-list-unordered">{children}</ul>,
-  ol: ({ children }: any) => <ol className="lecture-list lecture-list-ordered">{children}</ol>,
-  strong: ({ children }: any) => {
-    const text = textFrom(children);
-    return <strong className={/উত্তর|answer/i.test(text) ? "lecture-badge lecture-badge-answer" : "lecture-badge"}>{decorate(children)}</strong>;
-  },
-  em: ({ children }: any) => <em className="lecture-emphasis">{decorate(children)}</em>,
-  blockquote: ({ children }: any) => <div className="lecture-note-box">{children}</div>,
-  table: ({ children }: any) => <div className="lecture-table-wrap"><table className="lecture-table">{children}</table></div>,
+  h1: ({ children }: any) => <h1 className="pdf-h1">{decorate(children)}</h1>,
+  h2: ({ children }: any) => <h2 className="pdf-h2">{decorate(children)}</h2>,
+  h3: ({ children }: any) => <h3 className="pdf-h3">{decorate(children)}</h3>,
+  p: ({ children }: any) => <p className="pdf-p">{decorate(children)}</p>,
+  li: ({ children }: any) => <li className="pdf-li">{decorate(children)}</li>,
+  ul: ({ children }: any) => <ul className="pdf-ul">{children}</ul>,
+  ol: ({ children }: any) => <ol className="pdf-ol">{children}</ol>,
+  strong: ({ children }: any) => <strong className="pdf-strong">{decorate(children)}</strong>,
+  em: ({ children }: any) => <em className="pdf-em">{decorate(children)}</em>,
+  blockquote: ({ children }: any) => <blockquote className="pdf-quote">{children}</blockquote>,
+  table: ({ children }: any) => <table className="pdf-table">{children}</table>,
   th: ({ children }: any) => <th>{decorate(children)}</th>,
   td: ({ children }: any) => <td>{decorate(children)}</td>,
-  code: ({ inline, className, children }: any) => {
-    const raw = String(children ?? "");
-    const language = /language-(\w+)/.exec(className ?? "")?.[1];
-    if (!inline && language === "svg" && raw.trim().startsWith("<svg")) {
-      return <div className="lecture-visual-box" dangerouslySetInnerHTML={{ __html: sanitizeSvg(raw) }} />;
-    }
-    return <code className={inline ? "lecture-inline-code" : "lecture-code-block"}>{children}</code>;
-  },
-  hr: () => <hr className="lecture-divider" />,
+  code: ({ inline, children }: any) => (
+    <code className={inline ? "pdf-code-inline" : "pdf-code-block"}>{children}</code>
+  ),
+  hr: () => <hr className="pdf-hr" />,
 };
 
-/* --------------------------------- PDF ----------------------------------- */
-/* Lightweight print-stream pipeline: clone the rendered markdown HTML into a
-   hidden iframe with compact guidebook print CSS and trigger the native
-   "Save as PDF" dialog. No html2canvas, no jsPDF — compiles in milliseconds. */
-
-const PRINT_CSS = `
-  @page { size: A4; margin: 12mm 10mm; }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0;
-    background: #ffffff !important;
-    color: #111827 !important;
-    font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
-    font-size: 10.5pt; line-height: 1.45;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  }
-  .lecture-sheet-container { display: block; padding: 0; }
-  h1, h2, h3, h4 { color: #0b1f4d !important; margin: 6pt 0 4pt; break-after: avoid; page-break-after: avoid; }
-  h1 { font-size: 18pt; border-bottom: 2pt solid #0b1f4d; padding-bottom: 4pt; }
-  h2 { font-size: 13pt; background: #eef2ff; padding: 4pt 6pt; border-left: 3pt solid #0b1f4d; }
-  h3 { font-size: 11pt; color: #1e3a8a !important; }
-  p, li { font-size: 10pt; margin: 2pt 0; }
-  strong { color: #b91c1c !important; }
-  em { color: #047857 !important; font-style: normal; font-weight: 600; }
-  ul, ol { margin: 3pt 0 4pt 16pt; padding: 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 4pt 0; }
-  th, td { border: 0.5pt solid #94a3b8; padding: 3pt 5pt; vertical-align: top; }
-  th { background: #e0e7ff; color: #0b1f4d; }
-  code { font-family: 'JetBrains Mono', monospace; font-size: 9pt; background: #f1f5f9; padding: 0 3pt; border-radius: 2pt; }
-  hr { border: 0; border-top: 0.5pt dashed #94a3b8; margin: 6pt 0; }
-  blockquote { background: #fff7ed; border-left: 3pt solid #f59e0b; padding: 4pt 6pt; margin: 4pt 0; }
-
-  /* CQ sub-questions ALWAYS stack vertically */
-  .lecture-pdf-page p { white-space: pre-wrap; }
-  .cq-sub-question { display: block !important; margin-left: 0 !important; margin-top: 4pt !important; }
-
-  /* Two-column dense layout for CQ pages */
-  .lecture-pdf-columns {
-    column-count: 2; column-gap: 6mm;
-  }
-  .lecture-pdf-columns > * { break-inside: avoid; page-break-inside: avoid; }
-  .lecture-pdf-columns h2 { column-span: all; }
-
-  /* Section page-breaks */
-  section.lecture-pdf-page { page-break-before: auto; break-inside: auto; padding: 0 0 4mm; }
-  section.lecture-pdf-page + section.lecture-pdf-page { page-break-before: always; }
-
-  /* Keep headings + question blocks intact */
-  h1, h2, h3 { break-inside: avoid !important; page-break-inside: avoid !important; }
-  table, blockquote { break-inside: avoid; page-break-inside: avoid; }
-
-  .nav-controls-class, .html2pdf__page-break-skip { display: none !important; }
-`;
-
-async function exportPdf(rootEl: HTMLElement, title: string) {
-  // Mark sub-question paragraphs so print CSS can stack them.
-  const clone = rootEl.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll("p").forEach((p) => {
-    if (/^[কখগঘ]\)/.test((p.textContent ?? "").trim())) {
-      p.classList.add("cq-sub-question");
-    }
-  });
-
-  const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8">
-<title>${title.replace(/[<>&]/g, "")}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-<style>${PRINT_CSS}</style>
-</head><body><div class="lecture-sheet-container">${clone.innerHTML}</div>
-<script>
-  (function(){
-    function go(){ try { window.focus(); window.print(); } catch(e){} }
-    if (document.readyState === 'complete') setTimeout(go, 250);
-    else window.addEventListener('load', function(){ setTimeout(go, 250); });
-    // 30s hard safety: if print never fires, close anyway.
-    setTimeout(function(){ try { window.close(); } catch(e){} }, 30000);
-  })();
-<\/script></body></html>`;
-
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  document.body.appendChild(iframe);
-
-  await new Promise<void>((resolve) => {
-    const idoc = iframe.contentDocument!;
-    idoc.open();
-    idoc.write(html);
-    idoc.close();
-    const cleanup = () => { setTimeout(() => iframe.remove(), 1000); };
-    iframe.contentWindow?.addEventListener("afterprint", cleanup, { once: true });
-    // resolve quickly so spinner clears
-    setTimeout(resolve, 600);
-    // hard 30s budget
-    setTimeout(cleanup, 30000);
-  });
-}
-
-
-/* -------------------------------- viewer --------------------------------- */
+/* --------------------------------- viewer -------------------------------- */
 
 export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, content, onBack }) => {
   const processed = useMemo(() => preprocessContent(content), [content]);
-  const pages = useMemo(() => splitPages(processed), [processed]);
-  const [currentPage, setCurrentPage] = useState(0);
   const [downloading, setDownloading] = useState(false);
-  const activePage = pages[Math.min(currentPage, Math.max(0, pages.length - 1))] ?? "";
-  const exportRef = useRef<HTMLDivElement>(null);
+  const [done, setDone] = useState(false);
+  const hiddenRef = useRef<HTMLDivElement>(null);
 
-  async function handleDownloadPDF() {
-    if (!exportRef.current || downloading) return;
+  async function handleDirectDownload() {
+    if (!hiddenRef.current || downloading) return;
     setDownloading(true);
     try {
-      await exportPdf(exportRef.current, `${title.replace(/\s+/g, "_")}_Lecture_Sheet.pdf`);
+      const html2pdf = (await import("html2pdf.js")).default;
+      const filename = `${title.replace(/\s+/g, "_")}_Lecture_Sheet.pdf`;
+      const opt = {
+        margin: [12, 10, 14, 10],
+        filename,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        pagebreak: { mode: ["css", "legacy"] },
+      } as const;
+      await html2pdf().from(hiddenRef.current).set(opt).save();
+      setDone(true);
     } catch (err) {
       console.error("PDF export failed", err);
-      alert("PDF তৈরি করা যায়নি। দয়া করে আবার চেষ্টা করুন।\n\n" + (err instanceof Error ? err.message : ""));
+      alert("PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।");
     } finally {
       setDownloading(false);
     }
   }
 
-  const isCqPage = /##\s*সৃজনশীল/.test(activePage);
-
   return (
-    <div className="lecture-viewer-shell">
-      <div className="lecture-viewer-screen">
-        <div className="lecture-viewer-toolbar">
-          <button onClick={onBack} className="lecture-toolbar-button lecture-back-button">
-            <ArrowLeft className="lecture-toolbar-icon" />
-            <span className="font-medium">ফিরে যান</span>
-          </button>
-          <h1 className="lecture-viewer-title">{title}</h1>
-          <button onClick={handleDownloadPDF} disabled={downloading} className="lecture-toolbar-button lecture-download-button">
-            {downloading ? <Loader2 className="lecture-toolbar-icon animate-spin" /> : <Download className="lecture-toolbar-icon" />}
-            <span className="hidden sm:inline">{downloading ? "তৈরি হচ্ছে…" : "PDF ডাউনলোড"}</span>
-          </button>
-        </div>
-
-        <div className="lecture-book-page">
-          <div className="lecture-book-ribbon" />
-          <div className={isCqPage ? "lecture-book-prose lecture-cq-columns" : "lecture-book-prose"}>
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm, remarkMath]}
-              rehypePlugins={[rehypeKatex]}
-              components={markdownComponents}
-            >
-              {activePage}
-            </ReactMarkdown>
-          </div>
-
-          {pages.length > 1 && (
-            <div className="lecture-pagination">
-              <button
-                disabled={currentPage === 0}
-                onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
-                className="lecture-page-button"
-              >
-                <ChevronLeft className="lecture-page-icon" /> Previous
-              </button>
-              <span className="lecture-page-counter">PAGE {currentPage + 1} OF {pages.length}</span>
-              <button
-                disabled={currentPage === pages.length - 1}
-                onClick={() => setCurrentPage((p) => Math.min(pages.length - 1, p + 1))}
-                className="lecture-page-button"
-              >
-                Next <ChevronRight className="lecture-page-icon" />
-              </button>
-            </div>
-          )}
-        </div>
+    <div className="min-h-[60vh] flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" /> ফিরে যান
+        </button>
+        <span className="text-[12px] text-muted-foreground">{title}</span>
       </div>
 
-      {/* Hidden export root — section-based capture for jsPDF */}
-      <div ref={exportRef} className="lecture-export-root" aria-hidden="true">
-        {pages.map((page, idx) => (
-          <section key={`pdf-${idx}`} data-pdf-section className={/##\s*সৃজনশীল/.test(page) ? "lecture-pdf-page lecture-pdf-columns" : "lecture-pdf-page"}>
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm, remarkMath]}
-              rehypePlugins={[rehypeKatex]}
-              components={markdownComponents}
-            >
-              {page}
-            </ReactMarkdown>
-          </section>
-        ))}
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-sm text-center space-y-5">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
+          <CheckCircle2 className="h-7 w-7" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold text-foreground">লেকচার শিট প্রস্তুত!</h2>
+          <p className="text-[13px] text-muted-foreground">
+            {title} — সম্পূর্ণ গাইড তৈরি হয়েছে। নিচের বাটনে ট্যাপ করে PDF ডাউনলোড করো।
+          </p>
+        </div>
+
+        <button
+          onClick={handleDirectDownload}
+          disabled={downloading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-[15px] font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-[1px] disabled:opacity-70"
+        >
+          {downloading ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" />
+              PDF তৈরি হচ্ছে…
+            </>
+          ) : (
+            <>
+              <Download className="h-5 w-5" />
+              📥 সম্পূর্ণ লেকচার শিট ডাউনলোড করুন
+            </>
+          )}
+        </button>
+
+        {done && !downloading && (
+          <p className="text-[12px] text-emerald-600 dark:text-emerald-400">
+            ✓ ডাউনলোড সম্পূর্ণ হয়েছে। ফাইলটি Downloads ফোল্ডারে খুঁজে পাবে।
+          </p>
+        )}
+      </section>
+
+      {/* Off-screen hidden render node — fed directly to html2pdf */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          left: "-10000px",
+          top: 0,
+          width: "794px", // ~A4 width at 96dpi
+          background: "#ffffff",
+          color: "#111827",
+          padding: "0",
+          pointerEvents: "none",
+        }}
+      >
+        <style>{`
+          .pdf-root { font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif; font-size: 13px; line-height: 1.5; color: #111827; background:#fff; padding: 8px 14px; }
+          .pdf-root .pdf-h1 { font-size: 22px; color:#0b1f4d; border-bottom:2px solid #0b1f4d; padding-bottom:6px; margin:8px 0 10px; }
+          .pdf-root .pdf-h2 { font-size: 16px; color:#0b1f4d; background:#eef2ff; border-left:4px solid #0b1f4d; padding:5px 8px; margin:14px 0 8px; page-break-after: avoid; }
+          .pdf-root .pdf-h3 { font-size: 14px; color:#1e3a8a; margin:8px 0 4px; page-break-after: avoid; }
+          .pdf-root .pdf-p { margin: 3px 0; font-size: 12.5px; }
+          .pdf-root .pdf-strong { color:#b91c1c; }
+          .pdf-root .pdf-em { color:#047857; font-style: normal; font-weight: 600; }
+          .pdf-root .pdf-ul, .pdf-root .pdf-ol { margin: 4px 0 6px 20px; padding:0; }
+          .pdf-root .pdf-li { margin: 2px 0; font-size: 12.5px; }
+          .pdf-root .pdf-table { width:100%; border-collapse: collapse; font-size: 11.5px; margin: 6px 0; }
+          .pdf-root .pdf-table th, .pdf-root .pdf-table td { border: 1px solid #94a3b8; padding: 4px 6px; vertical-align: top; }
+          .pdf-root .pdf-table th { background:#e0e7ff; color:#0b1f4d; }
+          .pdf-root .pdf-hr { border:0; border-top:1px dashed #94a3b8; margin:8px 0; }
+          .pdf-root .pdf-quote { background:#fff7ed; border-left:3px solid #f59e0b; padding:6px 8px; margin:6px 0; }
+          .pdf-root .pdf-code-inline { font-family: monospace; background:#f1f5f9; padding: 0 3px; border-radius: 2px; font-size: 11.5px; }
+          .pdf-root .lecture-gold-stars { color:#f59e0b; display:inline-flex; gap:1px; }
+          .pdf-root .lecture-star-icon { width:12px; height:12px; }
+          .pdf-root .pdf-h2, .pdf-root .pdf-h3, .pdf-root .pdf-table { page-break-inside: avoid; }
+        `}</style>
+        <div ref={hiddenRef} className="pdf-root">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm, remarkMath]}
+            rehypePlugins={[rehypeKatex]}
+            components={markdownComponents}
+          >
+            {processed}
+          </ReactMarkdown>
+        </div>
       </div>
     </div>
   );
