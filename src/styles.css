@@ -295,69 +295,44 @@
     background: color-mix(in oklab, #070b12 92%, transparent) !important;
   }
 
-  .dashboard-contrast-card,
-  a.dashboard-contrast-card,
-  section.dashboard-contrast-card,
-  body main a[href$="/admin"],
-  body main a[href$="/routine"],
-  body main a[href$="/syllabus"],
-  body main a[href$="/history"],
-  body main section {
+  .dashboard-contrast-card {
     background: #ffffff !important;
     background-image: none !important;
     color: #0f172a !important;
     box-shadow: 0 16px 42px -30px rgba(15, 23, 42, 0.45) !important;
   }
 
-  .dashboard-contrast-card :is(h1, h2, h3, .text-foreground),
-  body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(h1, h2, h3, .text-foreground),
-  .dashboard-contrast-card :is(p, .text-muted-foreground),
-  body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(p, .text-muted-foreground) {
+  .dashboard-contrast-card :is(h1, h2, h3, .text-foreground) {
     color: #0f172a !important;
     opacity: 1 !important;
   }
 
-  .dashboard-contrast-card .text-muted-foreground,
-  .dashboard-contrast-card p.text-muted-foreground,
-  .dashboard-contrast-card span.text-muted-foreground {
+  .dashboard-contrast-card :is(.text-muted-foreground, p.text-muted-foreground, span.text-muted-foreground) {
     color: #475569 !important;
+    opacity: 1 !important;
   }
 
-  .dark .dashboard-contrast-card,
-  .dark a.dashboard-contrast-card,
-  .dark section.dashboard-contrast-card,
-  .dark body main a[href$="/admin"],
-  .dark body main a[href$="/routine"],
-  .dark body main a[href$="/syllabus"],
-  .dark body main a[href$="/history"],
-  .dark body main section {
+  .dark .dashboard-contrast-card {
     background: #131926 !important;
     background-image: none !important;
-    background-color: #131926 !important;
-    border-color: transparent !important;
     color: #ffffff !important;
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.04) inset,
-      0 14px 34px -24px rgba(0, 0, 0, 0.85) !important;
+      0 16px 36px -24px rgba(0, 0, 0, 0.9) !important;
   }
 
-  .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground),
-  .dark body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(h1, h2, h3, .text-foreground),
-  .dark .dashboard-contrast-card :is(p, .text-muted-foreground),
-  .dark body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(p, .text-muted-foreground) {
+  .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground) {
     color: #ffffff !important;
     opacity: 1 !important;
   }
 
-  .dark .dashboard-contrast-card .text-muted-foreground,
-  .dark .dashboard-contrast-card p.text-muted-foreground,
-  .dark .dashboard-contrast-card span.text-muted-foreground {
+  .dark .dashboard-contrast-card :is(.text-muted-foreground, p.text-muted-foreground, span.text-muted-foreground) {
     color: #cbd5e1 !important;
+    opacity: 1 !important;
   }
 
   .dashboard-contrast-card svg,
-  .dark .dashboard-contrast-card svg,
-  body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) svg {
+  .dark .dashboard-contrast-card svg {
     color: currentColor;
   }
 

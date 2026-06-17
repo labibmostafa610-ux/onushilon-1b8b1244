@@ -5,7 +5,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 
 /**
  * Shows the LoadingScreen for a brief flash ONLY when navigating between the
- * four main bottom-nav pages: /dashboard, /resources, /exam, /profile.
+ * five main bottom-nav pages: /dashboard, /resources, /exam, /teachers-content, /profile.
  *
  * Internal/sub-pages (e.g. /personal-info, /achievements, /support, /history,
  * /exam/select, /exam/practice/...) do NOT trigger the overlay — they rely on
@@ -13,7 +13,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
  */
 const MIN_VISIBLE_MS = 1500;
 
-const MAIN_ROUTES = ["/dashboard", "/resources", "/exam", "/profile"] as const;
+const MAIN_ROUTES = ["/dashboard", "/resources", "/exam", "/teachers-content", "/profile"] as const;
 
 function isMainRoute(pathname: string): boolean {
   // Only exact matches — sub-paths like /exam/select should NOT count.
