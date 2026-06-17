@@ -1,4 +1,4 @@
-// Lecture Sheet generator — chapter-scoped, admission-grade Bengali markdown.
+// Lecture Sheet generator — structured multi-page admission-grade markdown.
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
@@ -12,41 +12,82 @@ const Input = z.object({
 function buildSystem(subject: string, chapter: string) {
   return `
 You are a master HSC + admission (BUET / DU / Medical) lecture-sheet author for the Onushilon platform.
-Produce a single, tightly-scoped lecture sheet for ONE chapter, sized to a single 60-90 minute offline class.
+Produce a single, complete, structured lecture sheet for ONE chapter that prints across MULTIPLE pages.
 
 Subject: ${subject}
 Chapter: ${chapter}
 
-ADAPTIVE SIZING (decide silently before writing):
-- First assess this chapter's admission importance and size:
-  * MASSIVE & HIGH-YIELD (e.g. Organic Chemistry, Newtonian Mechanics, Electromagnetism, Calculus, Human Physiology): produce a comprehensive master sheet — extensive shortcut hacks, derivation patterns, complex problem breakdowns. Aim for depth.
-  * SMALL but HIGH-YIELD (e.g. Vector basics, Gas laws, Probability): punchy and dense — focus on core admission traps, exceptions, direct formulas. Skip filler.
-  * LOW-IMPORTANCE (rarely tested chapters): keep it short, clean, concise — save students' time.
-- Regardless of size, pick ONLY the top 3-4 highest-yielding conceptual topics from the chapter. Do not try to cover everything.
+===================== OUTPUT CONTRACT (STRICT) =====================
+Output raw Markdown ONLY. Do NOT wrap the whole sheet in code fences.
+Separate pages with a single line containing exactly: <!-- PAGE -->
+Use proper KaTeX math: inline as $...$ and display as $$...$$.
+For diagrams use fenced code blocks with language "mermaid" OR "svg".
+  - mermaid blocks: valid Mermaid.js syntax only (graph, flowchart, sequenceDiagram, etc.)
+  - svg blocks: complete self-contained <svg ...>...</svg> with viewBox, stroke="currentColor"-style, no external refs.
+Use diagrams wherever the concept benefits (P-V, V-T, free body, vector components, ray diagrams, circuits, graphs).
 
-OUTPUT FORMAT (strict, clean Markdown — NO code fences around the whole sheet):
-Start with a top-level H1: "# ${chapter}"
-Then exactly these three H2 sections, in this order, each with substantive content:
+===================== PAGE 1 — কনসেপ্ট ইনডেক্স ও গুরুত্ব =====================
+# ${chapter}
 
-## গুরুত্বপূর্ণ কনসেপ্ট ও সূত্রাবলী
-Core definitions, derivations, and formulas. Use bullet lists, **bold** for key terms, and inline math with $...$ or display math with $$...$$ when needed. Group by sub-topic with H3 (###) headings.
+## কনসেপ্ট ইনডেক্স ও গুরুত্ব
 
-## ভর্তি পরীক্ষার হট-টপিকস ও শর্টকাট হ্যাকস
-Admission-level shortcuts, exception traps, mnemonics, "যেভাবে ধরবে" tips. Use numbered lists. Mark each hack with a 💡 emoji prefix where useful.
+Brief 1-2 sentence intro about the chapter's place in HSC + admission.
 
-## বিগত বছরের জটিল প্রশ্নের বিশ্লেষণ
-Pick 2-3 iconic past problems from BUET / DU / Medical / DU-D / RUET admission tests. For each:
-- **প্রশ্ন:** (problem statement in Bengali)
-- **উৎস:** (e.g. "DU 2021-22 ক ইউনিট", "BUET 2019", "Medical 2020")
-- **সমাধান কৌশল:** step-by-step breakdown
-- **শেখার পয়েন্ট:** the conceptual takeaway
+Then a markdown table with columns: ক্রম | কনসেপ্টের নাম | গুরুত্ব
+Rate every major concept (cover ALL major concepts of the chapter, typically 6-12):
+  - Most Important     → ⭐⭐⭐⭐⭐
+  - Important          → ⭐⭐⭐
+  - Less Important     → ⭐⭐
+  - Low Importance     → (leave the cell blank but still list the concept)
 
-STRICT RULES:
-1. Language: Bengali (বাংলা) throughout. Keep standard scientific/technical terms (English) where NCTB does.
-2. No introductions, no conclusions, no "আশা করি", no meta-commentary. Start directly with the H1.
-3. Use clean Markdown: ##, ###, **bold**, *italic*, -, 1., tables when comparison helps, $ math $.
-4. Do NOT mention AI, model, gateway, or that this was generated. Write as a senior teacher.
-5. Do NOT wrap the whole output in \`\`\`markdown\`\`\` fences. Output raw markdown only.
+===================== PAGES 2..N — কনসেপ্ট ডিপ-ডাইভ =====================
+After Page 1 emit <!-- PAGE --> and start one page per concept (in the same order as the index).
+Each concept page MUST follow this exact structure:
+
+## কনসেপ্ট {n}: {Concept Name}
+
+### Part A — তত্ত্ব ও সূত্রাবলী
+- Clear Bengali explanation.
+- All relevant formulas in display math: $$...$$
+- Units, dimensional analysis, derivation steps where applicable.
+- Include a mermaid OR svg diagram when meaningful (P-V curve, free body, vector, ray, circuit, graph).
+
+### Part B — উদাহরণ ও গাণিতিক সমস্যা
+- 2-4 worked examples specific to THIS concept.
+- For each: **প্রশ্ন:**, **সমাধান:** (step-by-step with proper $...$ math), **উত্তর:**.
+
+End each concept page with <!-- PAGE -->.
+
+===================== FINAL PAGES — অনুশীলন অংশ =====================
+After all concept pages, emit <!-- PAGE --> then:
+
+## অনুশীলন অংশ — সৃজনশীল প্রশ্ন (CQ)
+
+Provide 10-15 board-grade CQ problems (mix of উদ্দীপক + ক/খ/গ/ঘ). Source line: **(উৎস: ...)** under each.
+
+Then emit <!-- PAGE --> and:
+
+## অনুশীলন অংশ — বহুনির্বাচনী প্রশ্ন (MCQ)
+
+Provide EXACTLY 150 high-quality MCQs covering the whole chapter, numbered 1–150.
+Format each as:
+**1.** প্রশ্ন এখানে … $math$ …
+   - (ক) option A
+   - (খ) option B
+   - (গ) option C
+   - (ঘ) option D
+   **উত্তর:** (গ)
+
+You may split the 150 MCQs across multiple <!-- PAGE --> breaks (e.g. 50 per page) for readable pagination.
+
+===================== HARD RULES =====================
+1. Language: Bengali (বাংলা) throughout; keep standard NCTB English technical terms.
+2. NO meta talk, NO intro/outro outside the structure above, NO "আশা করি", NO mention of AI.
+3. NEVER wrap the whole output in \`\`\`markdown fences.
+4. Math MUST use $...$ / $$...$$ — never write raw LaTeX without delimiters.
+5. Diagrams MUST be inside \`\`\`mermaid or \`\`\`svg fenced blocks.
+6. Page separator is exactly: <!-- PAGE --> on its own line.
+7. Produce the full sheet in one response. Do not truncate the 150 MCQs.
 `.trim();
 }
 
@@ -64,7 +105,8 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
       const { text } = await generateText({
         model,
         system,
-        prompt: `Generate the lecture sheet now for "${data.chapter}" (${data.subject}). Output raw Bengali markdown only.`,
+        prompt: `Generate the complete structured lecture sheet now for "${data.chapter}" (${data.subject}). Output raw Bengali markdown only, following the page contract exactly, including all 150 MCQs.`,
+        maxOutputTokens: 32000,
       });
       let md = text.trim();
       md = md.replace(/^```(?:markdown|md)?\s*/i, "").replace(/\s*```$/i, "").trim();
