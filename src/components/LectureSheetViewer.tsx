@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { ArrowLeft, Download, CheckCircle2 } from "lucide-react";
-import { marked } from "marked";
 
 interface LectureSheetViewerProps {
   title: string;
@@ -60,61 +59,59 @@ function safeFilename(name: string) {
   return `${name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80)}_Lecture_Sheet.html`;
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   title,
   content,
   onBack,
 }) => {
   const processed = useMemo(() => preprocessContent(content), [content]);
-  const [done, setDone] = useState(false);
 
   const handleDirectStorageDownload = () => {
     try {
-      const htmlBody = marked.parse(processed, { async: false }) as string;
-      const targetContent = `<!DOCTYPE html>
+      const rawHTMLTemplate = `
+<!DOCTYPE html>
 <html lang="bn">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${title}</title>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<title>${escapeHtml(title || "Lecture_Sheet")}</title>
 <style>
-  @page { size: A4; margin: 14mm; }
-  body { font-family: 'Hind Siliguri', Arial, sans-serif; padding: 20px; color: #000; background: #fff; line-height: 1.5; }
-  .container { max-width: 800px; margin: 0 auto; }
-  @media print { .container { columns: 2; column-gap: 28px; } .answer-key-grid { columns: 1; } }
-  h1 { color: #0b1f4d; border-bottom: 2px solid #0b1f4d; padding-bottom: 6px; }
-  h2 { color: #047857; background: #ecfdf5; border-left: 4px solid #047857; padding: 6px 10px; break-inside: avoid; page-break-inside: avoid; }
-  h3 { color: #1e3a8a; break-inside: avoid; page-break-inside: avoid; }
-  p, li { break-inside: avoid; page-break-inside: avoid; }
-  strong { color: #b91c1c; }
-  em { color: #047857; font-style: normal; font-weight: 600; }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
-  th, td { border: 1px solid #94a3b8; padding: 4px 6px; vertical-align: top; }
-  th { background: #dbeafe; color: #0b1f4d; }
-  blockquote { background: #fff7ed; border-left: 3px solid #f59e0b; padding: 6px 10px; margin: 6px 0; }
-  hr { border: 0; border-top: 1px dashed #94a3b8; margin: 8px 0; }
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #000000; background: #ffffff; line-height: 1.6; }
+  .book-wrapper { max-width: 900px; margin: 0 auto; columns: 2; column-gap: 40px; }
+  h1, h2, h3 { color: #047857; page-break-inside: avoid; break-inside: avoid; }
+  .lecture-content { white-space: pre-wrap; font-size: 14px; }
+  .cq-block { margin-bottom: 25px; page-break-inside: avoid; break-inside: avoid; border-bottom: 1px dashed #ccc; padding-bottom: 15px; }
+  .sub-question { display: block; margin-top: 6px; font-weight: bold; padding-left: 10px; }
+  .mcq-container { page-break-inside: avoid; break-inside: avoid; margin-bottom: 15px; }
+  .answer-matrix { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; margin-top: 50px; page-break-before: always; }
+  .matrix-cell { border: 1px solid #000; padding: 5px; text-align: center; font-weight: bold; }
 </style>
 </head>
 <body>
-  <div class="container">
-    <h1>${title}</h1>
-    ${htmlBody}
+  <div class="book-wrapper">
+    <h1 style="text-align: center; columns: 1; margin-bottom: 40px;">${escapeHtml(title || "Lecture Sheet")}</h1>
+    <div class="lecture-content">${escapeHtml(processed)}</div>
   </div>
 </body>
 </html>`;
 
-      const blob = new Blob([targetContent], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = safeFilename(title);
-      link.setAttribute("aria-label", "download");
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setDone(true);
+      const fileBlob = new Blob([rawHTMLTemplate], { type: "text/html;charset=utf-8" });
+      const downloadBlobUrl = URL.createObjectURL(fileBlob);
+      const triggerLink = document.createElement("a");
+      triggerLink.href = downloadBlobUrl;
+      triggerLink.download = safeFilename(title || "Lecture_Sheet");
+      document.body.appendChild(triggerLink);
+      triggerLink.click();
+      document.body.removeChild(triggerLink);
+      URL.revokeObjectURL(downloadBlobUrl);
     } catch (error) {
       console.error("Download failed", error);
     }
@@ -152,11 +149,6 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
           📥 সরাসরি লেকচার শিট ডাউনলোড করুন
         </button>
 
-        {done && (
-          <p className="text-[12px] text-emerald-600 dark:text-emerald-400">
-            ✓ ডাউনলোড শুরু হয়েছে। ফাইলটি Downloads ফোল্ডারে খুঁজে পাবে।
-          </p>
-        )}
       </section>
     </div>
   );
