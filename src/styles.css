@@ -423,10 +423,14 @@
 
 @layer components {
   .lecture-sheet-prose {
-    color: hsl(var(--foreground));
+    color: #0f172a;
     font-size: 15px;
-    line-height: 1.8;
+    line-height: 1.85;
   }
+  .lecture-sheet-prose .katex { color: #0f172a; font-size: 1.02em; }
+  .lecture-sheet-prose .katex-display { margin: 0.9rem 0; overflow-x: auto; }
+  .lecture-sheet-prose svg { max-width: 100%; height: auto; }
+  .sheet-page { padding: 18mm 14mm; page-break-after: always; }
   .lecture-sheet-prose h1 {
     font-size: 1.75rem;
     font-weight: 800;
