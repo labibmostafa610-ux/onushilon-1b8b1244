@@ -48,7 +48,9 @@ function preprocessContent(md: string) {
       for (let i = 0; i < answers.length; i += COLS) {
         const slice = answers.slice(i, i + COLS);
         while (slice.length < COLS) slice.push({ num: "", ans: "" });
-        rows.push("| " + slice.map((a) => (a.num ? `**${a.num}.** ${a.ans}` : " ")).join(" | ") + " |");
+        rows.push(
+          "| " + slice.map((a) => (a.num ? `**${a.num}.** ${a.ans}` : " ")).join(" | ") + " |",
+        );
       }
       answerKey = "\n\n## উত্তরমালা (Answer Key)\n\n" + [header, sep, ...rows].join("\n") + "\n";
     }
@@ -78,6 +80,11 @@ function goldStars(count: number, keyPrefix: string) {
   );
 }
 
+type MarkdownComponentProps = {
+  children?: React.ReactNode;
+  inline?: boolean;
+};
+
 function decorateText(text: string) {
   return text.split(/(⭐{1,5}|★{1,5})/g).map((part, i) => {
     if (/^(⭐|★)+$/.test(part)) return goldStars(part.length, `star-${i}`);
@@ -97,20 +104,20 @@ function decorate(children: React.ReactNode): React.ReactNode {
 }
 
 const markdownComponents = {
-  h1: ({ children }: any) => <h1 className="pdf-h1">{decorate(children)}</h1>,
-  h2: ({ children }: any) => <h2 className="pdf-h2">{decorate(children)}</h2>,
-  h3: ({ children }: any) => <h3 className="pdf-h3">{decorate(children)}</h3>,
-  p: ({ children }: any) => <p className="pdf-p">{decorate(children)}</p>,
-  li: ({ children }: any) => <li className="pdf-li">{decorate(children)}</li>,
-  ul: ({ children }: any) => <ul className="pdf-ul">{children}</ul>,
-  ol: ({ children }: any) => <ol className="pdf-ol">{children}</ol>,
-  strong: ({ children }: any) => <strong className="pdf-strong">{decorate(children)}</strong>,
-  em: ({ children }: any) => <em className="pdf-em">{decorate(children)}</em>,
-  blockquote: ({ children }: any) => <blockquote className="pdf-quote">{children}</blockquote>,
-  table: ({ children }: any) => <table className="pdf-table">{children}</table>,
-  th: ({ children }: any) => <th>{decorate(children)}</th>,
-  td: ({ children }: any) => <td>{decorate(children)}</td>,
-  code: ({ inline, children }: any) => (
+  h1: ({ children }: MarkdownComponentProps) => <h1 className="pdf-h1">{decorate(children)}</h1>,
+  h2: ({ children }: MarkdownComponentProps) => <h2 className="pdf-h2">{decorate(children)}</h2>,
+  h3: ({ children }: MarkdownComponentProps) => <h3 className="pdf-h3">{decorate(children)}</h3>,
+  p: ({ children }: MarkdownComponentProps) => <p className="pdf-p">{decorate(children)}</p>,
+  li: ({ children }: MarkdownComponentProps) => <li className="pdf-li">{decorate(children)}</li>,
+  ul: ({ children }: MarkdownComponentProps) => <ul className="pdf-ul">{children}</ul>,
+  ol: ({ children }: MarkdownComponentProps) => <ol className="pdf-ol">{children}</ol>,
+  strong: ({ children }: MarkdownComponentProps) => <strong className="pdf-strong">{decorate(children)}</strong>,
+  em: ({ children }: MarkdownComponentProps) => <em className="pdf-em">{decorate(children)}</em>,
+  blockquote: ({ children }: MarkdownComponentProps) => <blockquote className="pdf-quote">{children}</blockquote>,
+  table: ({ children }: MarkdownComponentProps) => <table className="pdf-table">{children}</table>,
+  th: ({ children }: MarkdownComponentProps) => <th>{decorate(children)}</th>,
+  td: ({ children }: MarkdownComponentProps) => <td>{decorate(children)}</td>,
+  code: ({ inline, children }: MarkdownComponentProps) => (
     <code className={inline ? "pdf-code-inline" : "pdf-code-block"}>{children}</code>
   ),
   hr: () => <hr className="pdf-hr" />,
