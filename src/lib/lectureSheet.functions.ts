@@ -21,7 +21,7 @@ OUTPUT CONTRACT (STRICT):
 - Output raw Markdown only. Do NOT wrap the whole sheet in code fences.
 - Separate pages with a line containing exactly: <!-- PAGE -->
 - Math: inline $...$ and display $$...$$ (KaTeX). Never raw LaTeX without delimiters.
-- Diagrams (only when truly useful): fenced \`\`\`mermaid or \`\`\`svg blocks.
+- Diagrams/graphs (only when truly useful): fenced \`\`\`svg blocks only, with high-contrast labels. Never use mermaid.
 - End the final line with exactly: <!-- COMPLETE_LECTURE_SHEET -->
 - Generate sequentially: Page 1 index first, then concept deep-dive pages, then CQ page, then MCQ practice page. Do not stop mid-sentence.
 
