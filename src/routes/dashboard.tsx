@@ -3,7 +3,7 @@ import { DashboardBanner } from "@/components/DashboardBanner";
 import { useMemo } from "react";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Clock, Shield } from "lucide-react";
+import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Shield } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
@@ -85,9 +85,6 @@ function Dashboard() {
 
       {/* 2-column grid */}
       <div className="grid grid-cols-2 gap-3">
-        {/* Today's Schedule — compact card */}
-        <TodayScheduleCompact />
-
         {/* Routine */}
         <Link
           to="/routine"
@@ -255,41 +252,3 @@ function SectionHeader({
   );
 }
 
-function TodayScheduleCompact() {
-  const routines = useRoutines();
-  const today = new Date().toISOString().slice(0, 10);
-
-  const todayRoutines = useMemo(
-    () => routines.filter((r) => r.dayISO === today).sort((a, b) => a.time.localeCompare(b.time)),
-    [routines, today],
-  );
-
-  const count = todayRoutines.length;
-
-  return (
-    <Link
-      to="/routine"
-      className="dashboard-contrast-card block rounded-2xl border-2 border-emerald-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-emerald-500"
-    >
-      <SectionHeader
-        icon={<Clock className="h-4 w-4" />}
-        title="আজকের সময়সূচী"
-        tone="oklch(0.65 0.18 160)"
-      />
-      <div className="mt-2 flex items-center justify-between">
-        <div>
-          <p className="text-[24px] font-bold text-foreground leading-none">{count}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            {count === 0 ? "আজ কোনো ক্লাস নেই" : "টি ক্লাস আজ"}
-          </p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-muted-foreground" />
-      </div>
-      {count > 0 && (
-        <p className="mt-2 text-[12px] text-muted-foreground truncate">
-          পরবর্তী: {todayRoutines[0].subject}
-        </p>
-      )}
-    </Link>
-  );
-}
