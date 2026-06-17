@@ -131,13 +131,13 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
       const html2pdf = (await import("html2pdf.js")).default;
       const filename = `${title.replace(/\s+/g, "_")}_Lecture_Sheet.pdf`;
       const opt = {
-        margin: [12, 10, 14, 10],
+        margin: [12, 10, 14, 10] as [number, number, number, number],
         filename,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as const },
         pagebreak: { mode: ["css", "legacy"] },
-      } as const;
+      };
       await html2pdf().from(hiddenRef.current).set(opt).save();
       setDone(true);
     } catch (err) {
