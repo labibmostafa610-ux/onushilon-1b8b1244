@@ -830,22 +830,62 @@
     letter-spacing: 0.08em;
   }
 
-  .lecture-export-pages {
+  /* On-screen CQ double-column layout */
+  .lecture-cq-columns {
+    column-count: 2;
+    column-gap: 1.25rem;
+  }
+  .lecture-cq-columns > * {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  @media (max-width: 640px) {
+    .lecture-cq-columns { column-count: 1; }
+  }
+
+  /* PDF export — hidden off-screen container */
+  .lecture-export-root {
     position: fixed;
-    left: -9999px;
+    left: -10000px;
     top: 0;
-    width: 210mm;
+    width: 190mm; /* A4 width minus margins */
     background: #131B2E;
+    color: #e5edf6;
+    font-size: 11px;
+    line-height: 1.5;
   }
 
-  .lecture-export-page {
-    min-height: 100vh;
-    page-break-after: always;
-    padding: 1.45rem;
+  .lecture-pdf-page {
+    padding: 8mm;
     background: #131B2E;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
-  .lecture-export-page:last-child { page-break-after: auto; }
+  .lecture-pdf-page .lecture-title-heading { font-size: 18pt; margin: 0 0 8pt; padding-bottom: 6pt; }
+  .lecture-pdf-page .lecture-section-heading { font-size: 13pt; margin: 8pt 0 5pt; padding: 4pt 6pt; }
+  .lecture-pdf-page .lecture-sub-heading { font-size: 11pt; margin: 6pt 0 3pt; }
+  .lecture-pdf-page .lecture-paragraph { font-size: 10pt; line-height: 1.5; margin: 3pt 0; }
+  .lecture-pdf-page .lecture-list-item { font-size: 10pt; line-height: 1.45; margin: 1.5pt 0; }
+  .lecture-pdf-page .lecture-list { margin: 3pt 0 4pt; }
+  .lecture-pdf-page .lecture-table { font-size: 9pt; min-width: 0; }
+  .lecture-pdf-page .lecture-table th, .lecture-pdf-page .lecture-table td { padding: 3pt 5pt; }
+
+  /* CQ section: two columns of dense question blocks */
+  .lecture-pdf-columns {
+    column-count: 2;
+    column-gap: 6mm;
+  }
+  .lecture-pdf-columns > * { break-inside: avoid; page-break-inside: avoid; }
+  .lecture-pdf-columns .lecture-section-heading { column-span: all; }
+
+  /* keep individual question blocks together */
+  .lecture-pdf-page .lecture-paragraph,
+  .lecture-pdf-page .lecture-list,
+  .lecture-pdf-page .lecture-sub-heading {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 
   @media (max-width: 640px) {
     .lecture-viewer-shell { padding-inline: 0.75rem; }
