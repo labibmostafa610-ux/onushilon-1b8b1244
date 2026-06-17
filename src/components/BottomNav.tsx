@@ -30,8 +30,11 @@ export function BottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
-      <div className="mx-auto grid w-full max-w-md grid-cols-5 items-start px-0 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <nav data-bottom-nav="onushilon" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
+      <div
+        className="mx-auto grid w-full max-w-md items-start px-0 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
         {items.map(({ to, icon: Icon, label, ariaLabel, color, bg }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
           return (

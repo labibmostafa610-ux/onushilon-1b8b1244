@@ -79,6 +79,66 @@ try {
 }
 `;
 
+const bottomNavGuardScript = `
+(function () {
+  var tabs = [
+    ["/dashboard", "হোম", "⌂", "#3b82f6"],
+    ["/resources", "রিসোর্স", "▤", "#22c55e"],
+    ["/exam", "পরীক্ষা", "▣", "#f97316"],
+    ["/teachers-content", "শিক্ষক", "◉", "#6366f1"],
+    ["/profile", "প্রোফাইল", "♙", "#a855f7"]
+  ];
+  var fixing = false;
+  function fixNav() {
+    try {
+      if (fixing) return;
+      var nav = document.querySelector('nav[data-bottom-nav="onushilon"], nav.fixed.bottom-0, nav[class*="bottom-0"]');
+      if (!nav) return;
+      var links = nav.querySelectorAll('a[href]');
+      var hasTeacher = nav.querySelector('a[href$="/teachers-content"]');
+      if (links.length >= 5 && hasTeacher) return;
+      fixing = true;
+      nav.setAttribute("data-bottom-nav", "onushilon");
+      nav.innerHTML = tabs.map(function (tab) {
+        var active = location.pathname === tab[0] || location.pathname.indexOf(tab[0] + "/") === 0;
+        return '<a href="' + tab[0] + '" aria-label="' + tab[1] + '" style="min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;color:' + (active ? tab[3] : 'var(--muted-foreground)') + ';font-size:9px;font-weight:700;line-height:1.1;text-decoration:none"><span style="height:36px;width:36px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:' + (active ? 'color-mix(in oklab, ' + tab[3] + ' 18%, transparent)' : 'transparent') + ';font-size:22px;color:' + tab[3] + '">' + tab[2] + '</span><span>' + tab[1] + '</span></a>';
+      }).join("");
+      nav.style.display = "grid";
+      nav.style.gridTemplateColumns = "repeat(5,minmax(0,1fr))";
+      nav.style.alignItems = "start";
+      nav.style.padding = "6px max(0px,calc((100vw - 448px)/2)) max(8px,env(safe-area-inset-bottom))";
+      nav.style.background = "color-mix(in oklab, var(--card) 96%, transparent)";
+      nav.style.backdropFilter = "blur(18px)";
+      nav.style.webkitBackdropFilter = "blur(18px)";
+      nav.style.borderTop = "1px solid var(--border)";
+      fixing = false;
+    } catch (_) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fixNav); else fixNav();
+  setTimeout(fixNav, 400);
+  setTimeout(fixNav, 1400);
+  setTimeout(function () {
+    try { new MutationObserver(fixNav).observe(document.body, { childList: true, subtree: true }); } catch (_) {}
+  }, 0);
+})();
+`;
+
+const dashboardThemeGuardScript = `
+(function () {
+  var css = '.dark .dashboard-contrast-card,.dark a.dashboard-contrast-card,.dark section.dashboard-contrast-card{background:#131926!important;background-image:none!important;background-color:#131926!important;border-color:transparent!important;box-shadow:0 14px 40px -24px rgba(0,0,0,.75)!important}.dark .dashboard-contrast-card :is(h1,h2,h3,p,span){color:#fff!important}.dark .dashboard-contrast-card .text-muted-foreground,.dark .dashboard-contrast-card p:not(:first-child){color:#cbd5e1!important}.dark main:has(a[href$="/history"]) :is(a[href$="/admin"],a[href$="/routine"],a[href$="/syllabus"],a[href$="/history"],section){background:#131926!important;background-image:none!important;background-color:#131926!important}.dark main:has(a[href$="/history"]) :is(a[href$="/admin"],a[href$="/routine"],a[href$="/syllabus"],a[href$="/history"],section) :is(h1,h2,h3,p,span){color:#fff!important}.dark main:has(a[href$="/history"]) :is(a[href$="/admin"],a[href$="/routine"],a[href$="/syllabus"],a[href$="/history"],section) p:not(:first-child){color:#cbd5e1!important}';
+  function install() {
+    try {
+      if (document.getElementById('onushilon-theme-guard')) return;
+      var style = document.createElement('style');
+      style.id = 'onushilon-theme-guard';
+      style.textContent = css;
+      document.head.appendChild(style);
+    } catch (_) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
+})();
+`;
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -88,6 +148,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        <script dangerouslySetInnerHTML={{ __html: dashboardThemeGuardScript }} />
+        <script dangerouslySetInnerHTML={{ __html: bottomNavGuardScript }} />
         <Scripts />
       </body>
     </html>
