@@ -11,7 +11,11 @@ type NavItem = {
   bg: string;
 };
 
-const items: NavItem[] = [
+type FiveNavItems = readonly [NavItem, NavItem, NavItem, NavItem, NavItem];
+
+const NAV_ITEM_COUNT = 5;
+
+const items: FiveNavItems = [
   { to: "/dashboard", icon: Home, label: "হোম", color: "#3b82f6", bg: "rgba(59,130,246,0.15)" },
   { to: "/resources", icon: BookOpen, label: "রিসোর্স", color: "#22c55e", bg: "rgba(34,197,94,0.15)" },
   { to: "/exam", icon: ClipboardList, label: "পরীক্ষা", color: "#f97316", bg: "rgba(249,115,22,0.15)" },
@@ -32,12 +36,13 @@ export function BottomNav() {
   return (
     <nav
       data-bottom-nav="onushilon"
+      data-nav-count={NAV_ITEM_COUNT}
       aria-label="Primary navigation"
       className="app-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl"
     >
       <div
-        className="app-bottom-nav-grid mx-auto grid w-full max-w-[30rem] items-start px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-        style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}
+        className="app-bottom-nav-grid mx-auto grid w-full max-w-md items-start px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        style={{ gridTemplateColumns: `repeat(${NAV_ITEM_COUNT}, minmax(0, 1fr))` }}
       >
         {items.map(({ to, icon: Icon, label, ariaLabel, color, bg }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
