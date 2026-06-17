@@ -91,7 +91,7 @@ function normalizeQuestionText(text: unknown): string {
  *
  * Generic over T so it works with any object that exposes a string `id`.
  */
-export function pickUnseenShuffled<T extends { id: string; question?: unknown }>(
+export function pickUnseenShuffled<T extends { id: string }>(
   pool: T[],
   seenIds: string[],
   count: number,

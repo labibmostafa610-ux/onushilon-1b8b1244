@@ -4,7 +4,7 @@
 // client bundle by the createServerFn splitter.
 import { createServerFn } from "@tanstack/react-start";
 
-export const startMcqExtraction = createServerFn({ method: "POST" }).handler(async (ctx: any) => {
+export const startMcqExtraction = createServerFn({ method: "POST" }).inputValidator((data: any) => data).handler(async (ctx: any) => {
   const m = await import("./mcq.impl.server");
   return (m as any).startMcqExtraction(ctx.data === undefined ? undefined : { data: ctx.data });
 });
