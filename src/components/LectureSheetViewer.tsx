@@ -64,9 +64,13 @@ function preprocessContent(md: string) {
 /* ------------------------------- decoration ------------------------------ */
 
 function textFrom(children: React.ReactNode): string {
-  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (typeof children === "string" || typeof children === "number") {
+    return String(children);
+  }
   if (Array.isArray(children)) return children.map(textFrom).join("");
-  if (React.isValidElement<{ children?: React.ReactNode }>(children)) return textFrom(children.props.children);
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    return textFrom(children.props.children);
+  }
   return "";
 }
 
@@ -156,7 +160,10 @@ const EXPORT_PAGE_CSS = `
 `;
 
 function safeFilename(name: string) {
-  return `${name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80)}_Lecture_Sheet.pdf`;
+  return `${name
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, "_")
+    .slice(0, 80)}_Lecture_Sheet.pdf`;
 }
 
 function isAnswerKeyHeading(node: Element) {
@@ -180,14 +187,17 @@ function waitWithTimeout<T>(promise: Promise<T>, ms: number, label: string) {
 async function waitForFonts() {
   const fonts = document.fonts;
   if (!fonts?.ready) return;
-  await waitWithTimeout(fonts.ready, 1800, "Font loading skipped").catch(() => undefined);
+  await waitWithTimeout(fonts.ready, 1800, "Font loading skipped").catch(
+    () => undefined,
+  );
 }
 
 function buildPaginatedExport(source: HTMLElement) {
   const host = document.createElement("div");
   host.className = "pdf-export-host";
   host.setAttribute("aria-hidden", "true");
-  host.style.cssText = "position:absolute;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;";
+  host.style.cssText =
+    "position:absolute;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;";
   const style = document.createElement("style");
   style.textContent = EXPORT_PAGE_CSS;
   host.appendChild(style);
@@ -251,12 +261,19 @@ function buildPaginatedExport(source: HTMLElement) {
     addToCurrentPage(node);
   });
 
-  return { host, pages: Array.from(host.querySelectorAll<HTMLElement>(".pdf-export-page")) };
+  return {
+    host,
+    pages: Array.from(host.querySelectorAll<HTMLElement>(".pdf-export-page")),
+  };
 }
 
 /* --------------------------------- viewer -------------------------------- */
 
-export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, content, onBack }) => {
+export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
+  title,
+  content,
+  onBack,
+}) => {
   const processed = useMemo(() => preprocessContent(content), [content]);
   const [downloading, setDownloading] = useState(false);
   const [done, setDone] = useState(false);
@@ -269,13 +286,21 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
     let exportHost: HTMLElement | null = null;
     try {
       await waitForFonts();
-      const [{ jsPDF }, { default: html2canvas }] = await Promise.all([import("jspdf"), import("html2canvas")]);
+      const [{ jsPDF }, { default: html2canvas }] = await Promise.all([
+        import("jspdf"),
+        import("html2canvas"),
+      ]);
       const built = buildPaginatedExport(hiddenRef.current);
       exportHost = built.host;
 
       if (!built.pages.length) throw new Error("PDF content is empty");
 
-      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+      const pdf = new jsPDF({
+        unit: "mm",
+        format: "a4",
+        orientation: "portrait",
+        compress: true,
+      });
       const renderAllPages = async () => {
         for (let i = 0; i < built.pages.length; i += 1) {
           const canvas = await html2canvas(built.pages[i], {
