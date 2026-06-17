@@ -334,7 +334,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
       {/* Hidden export root — section-based capture for jsPDF */}
       <div ref={exportRef} className="lecture-export-root" aria-hidden="true">
         {pages.map((page, idx) => (
-          <section key={`pdf-${idx}`} data-pdf-section className={classForPage(page)}>
+          <section key={`pdf-${idx}`} data-pdf-section className={/##\s*সৃজনশীল/.test(page) ? "lecture-pdf-page lecture-pdf-columns" : "lecture-pdf-page"}>
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkMath]}
               rehypePlugins={[rehypeKatex]}
