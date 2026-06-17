@@ -549,13 +549,36 @@ function TeachersContentPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {status === "idle" ? (
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mb-5 inline-flex rounded-xl border border-border bg-card p-1 shadow-sm">
+          {([
+            { id: "lecture", label: "লেকচার শিট", icon: BookOpen },
+            { id: "exam", label: "এক্সাম রুম", icon: FileText },
+          ] as const).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all",
+                tab === id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "lecture" ? (
+          <LectureSheet subjects={SUBJECTS} chaptersBySubject={CHAPTERS_BY_SUBJECT} />
+        ) : status === "idle" ? (
           <EmptyHero onStart={openConfigurator} />
         ) : (
           <>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[35%_minmax(0,1fr)]">
-              {/* Left: configuration */}
               <ConfigCard
                 classLevel={classLevel}
                 setClassLevel={setClassLevel}
@@ -573,8 +596,6 @@ function TeachersContentPage() {
                 generating={generating}
                 onGenerate={handleGenerate}
               />
-
-              {/* Right: paper preview */}
               <PaperPreview
                 questions={questions}
                 roomCode={roomCode}
@@ -588,7 +609,6 @@ function TeachersContentPage() {
               />
             </div>
 
-            {/* Bottom: live analytics */}
             {(status === "active_live" || status === "completed") && (
               <LiveAnalytics
                 ranked={ranked}
