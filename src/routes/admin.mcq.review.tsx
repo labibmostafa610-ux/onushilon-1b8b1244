@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { SUBJECTS } from "@/data/mockTestData";
-import { listMcqs, setMcqStatus, updateMcq, deleteMcq } from "@/server/mcq.functions";
+import { listMcqs, setMcqStatus, updateMcq, deleteMcq } from "@/lib/mcq.functions";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Check, X, Trash2, Pencil, Save, RefreshCw } from "lucide-react";

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { SUBJECTS } from "@/data/mockTestData";
-import { bulkInsertMcqsJson } from "@/server/mcq.functions";
+import { bulkInsertMcqsJson } from "@/lib/mcq.functions";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Loader2, Code2, CheckCircle2, AlertCircle } from "lucide-react";

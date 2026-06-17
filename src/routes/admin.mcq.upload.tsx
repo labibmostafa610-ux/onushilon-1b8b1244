@@ -12,7 +12,7 @@ import {
   cancelMcqExtractionJob,
   restartMcqExtractionJob,
   extractMcqsFromText,
-} from "@/server/mcq.functions";
+} from "@/lib/mcq.functions";
 import { toast } from "sonner";
 import {
   Upload,
