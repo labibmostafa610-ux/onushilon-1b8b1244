@@ -295,6 +295,27 @@
     background: color-mix(in oklab, #070b12 92%, transparent) !important;
   }
 
+  .dashboard-contrast-card,
+  a.dashboard-contrast-card,
+  section.dashboard-contrast-card {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    box-shadow: 0 16px 42px -30px rgba(15, 23, 42, 0.45) !important;
+  }
+
+  .dashboard-contrast-card :is(h1, h2, h3, .text-foreground),
+  .dashboard-contrast-card :is(p, span, div, .text-muted-foreground) {
+    color: #0f172a !important;
+    opacity: 1 !important;
+  }
+
+  .dashboard-contrast-card .text-muted-foreground,
+  .dashboard-contrast-card p.text-muted-foreground,
+  .dashboard-contrast-card span.text-muted-foreground {
+    color: #475569 !important;
+  }
+
   .dark .dashboard-contrast-card,
   .dark a.dashboard-contrast-card,
   .dark section.dashboard-contrast-card {
@@ -302,19 +323,25 @@
     background-image: none !important;
     background-color: #131926 !important;
     border-color: transparent !important;
+    color: #ffffff !important;
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.04) inset,
       0 14px 34px -24px rgba(0, 0, 0, 0.85) !important;
   }
 
-  .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground) {
+  .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground),
+  .dark .dashboard-contrast-card :is(p, span, div, .text-muted-foreground) {
     color: #ffffff !important;
+    opacity: 1 !important;
   }
 
-  .dark .dashboard-contrast-card :is(p, .text-muted-foreground) {
+  .dark .dashboard-contrast-card .text-muted-foreground,
+  .dark .dashboard-contrast-card p.text-muted-foreground,
+  .dark .dashboard-contrast-card span.text-muted-foreground {
     color: #cbd5e1 !important;
   }
 
+  .dashboard-contrast-card svg,
   .dark .dashboard-contrast-card svg {
     color: currentColor;
   }
@@ -327,6 +354,7 @@
   nav[data-bottom-nav="onushilon"] > div {
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    max-width: 28rem !important;
   }
 
   .app-bottom-nav a,
