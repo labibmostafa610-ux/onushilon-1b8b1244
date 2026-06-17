@@ -295,6 +295,7 @@ function formatTime(sec: number) {
 // ───────────────────────── Page ─────────────────────────
 
 function TeachersContentPage() {
+  const [tab, setTab] = useState<"lecture" | "exam">("lecture");
   const [status, setStatus] = useState<RoomStatus>("idle");
   const [roomCode, setRoomCode] = useState<string>("");
 
