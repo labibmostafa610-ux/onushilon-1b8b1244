@@ -286,6 +286,15 @@
   .glass-dialog input::placeholder,
   .glass-dialog textarea::placeholder { color: oklch(0.75 0.02 90) !important; }
 
+  .dark body {
+    background:
+      linear-gradient(180deg, #05070c 0%, #070b12 42%, #090f18 100%);
+  }
+
+  .dark header {
+    background: color-mix(in oklab, #070b12 92%, transparent) !important;
+  }
+
   .dark .dashboard-contrast-card,
   .dark a.dashboard-contrast-card,
   .dark section.dashboard-contrast-card {
@@ -293,66 +302,47 @@
     background-image: none !important;
     background-color: #131926 !important;
     border-color: transparent !important;
-    box-shadow: 0 14px 40px -24px rgba(0, 0, 0, 0.6);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.04) inset,
+      0 14px 34px -24px rgba(0, 0, 0, 0.85) !important;
   }
 
-  .dark .dashboard-contrast-card *,
-  .dark .dashboard-contrast-card .text-foreground,
-  .dark .dashboard-contrast-card h1,
-  .dark .dashboard-contrast-card h2,
-  .dark .dashboard-contrast-card h3 {
+  .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground) {
     color: #ffffff !important;
   }
 
-  .dark .dashboard-contrast-card p,
-  .dark .dashboard-contrast-card .text-muted-foreground {
+  .dark .dashboard-contrast-card :is(p, .text-muted-foreground) {
     color: #cbd5e1 !important;
   }
 
-  /* Keep nested progress bars / colored chips visible */
-  .dark .dashboard-contrast-card [style*="background"] {
-    color: inherit;
+  .dark .dashboard-contrast-card svg {
+    color: currentColor;
   }
 
-  .dark main:has(a[href$="/history"]) a[href$="/admin"],
-  .dark main:has(a[href$="/history"]) a[href$="/routine"],
-  .dark main:has(a[href$="/history"]) a[href$="/syllabus"],
-  .dark main:has(a[href$="/history"]) a[href$="/history"],
-  .dark main:has(a[href$="/history"]) section {
-    background: #131926 !important;
-    background-image: none !important;
-    background-color: #131926 !important;
-    box-shadow: 0 14px 40px -24px rgba(0, 0, 0, 0.6) !important;
+  .app-bottom-nav {
+    box-shadow: 0 -18px 40px -32px rgba(0, 0, 0, 0.75);
   }
 
-  .dark main:has(a[href$="/history"]) a[href$="/admin"] { border-color: transparent !important; border-top: 4px solid #f43f5e !important; }
-  .dark main:has(a[href$="/history"]) a[href$="/routine"] { border-color: transparent !important; border-top: 4px solid #0ea5e9 !important; }
-  .dark main:has(a[href$="/history"]) a[href$="/syllabus"] { border-color: transparent !important; border-top: 4px solid #10b981 !important; }
-  .dark main:has(a[href$="/history"]) a[href$="/history"] { border-color: transparent !important; border-top: 4px solid #a855f7 !important; }
-  .dark main:has(a[href$="/history"]) section { border-color: transparent !important; border-top: 4px solid #f59e0b !important; }
-
-  .dark main:has(a[href$="/history"]) a[href$="/admin"] :is(p, h2, h3),
-  .dark main:has(a[href$="/history"]) a[href$="/routine"] :is(p, h2, h3),
-  .dark main:has(a[href$="/history"]) a[href$="/syllabus"] :is(p, h2, h3),
-  .dark main:has(a[href$="/history"]) a[href$="/history"] :is(p, h2, h3),
-  .dark main:has(a[href$="/history"]) section :is(p, h2, h3) {
-    color: #ffffff !important;
-  }
-
-  .dark main:has(a[href$="/history"]) a[href$="/admin"] p:not(:first-child),
-  .dark main:has(a[href$="/history"]) a[href$="/routine"] p:not(:first-child),
-  .dark main:has(a[href$="/history"]) a[href$="/syllabus"] p:not(:first-child),
-  .dark main:has(a[href$="/history"]) a[href$="/history"] p:not(:first-child),
-  .dark main:has(a[href$="/history"]) section p:not(:first-child) {
-    color: #cbd5e1 !important;
-  }
-
+  .app-bottom-nav-grid,
   nav[data-bottom-nav="onushilon"] > div {
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
 
+  .app-bottom-nav a,
   nav[data-bottom-nav="onushilon"] a {
     min-width: 0 !important;
+  }
+
+  @media (max-width: 360px) {
+    .app-bottom-nav svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .app-bottom-nav a > span:first-child {
+      width: 2rem;
+      height: 2rem;
+    }
   }
 }
