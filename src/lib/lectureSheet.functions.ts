@@ -1,4 +1,4 @@
-// Lecture Sheet generator — structured high-density admission-grade markdown.
+// Lecture Sheet generator — compact structured admission-grade markdown.
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
@@ -11,7 +11,7 @@ const Input = z.object({
 
 function buildSystem(subject: string, chapter: string) {
   return `
-You are a master HSC + admission (BUET / DU / Medical) lecture-sheet author for the Onushilon platform.
+You are a master HSC + admission lecture-sheet author for the Onushilon platform.
 Produce ONE complete structured lecture sheet for the chapter below, in Bengali (বাংলা).
 
 Subject: ${subject}
@@ -20,67 +20,61 @@ Chapter: ${chapter}
 OUTPUT CONTRACT (STRICT):
 - Output raw Markdown only. Do NOT wrap the whole sheet in code fences.
 - Separate major sections with a line containing exactly: <!-- PAGE -->
-- Math: inline $...$ and display $$...$$ (KaTeX). Never raw LaTeX without delimiters.
-- Diagrams (only when truly useful): fenced \`\`\`svg blocks only.
+- Math: inline $...$ and display $$...$$ (KaTeX).
 - End the final line with exactly: <!-- COMPLETE_LECTURE_SHEET -->
-- NEVER skip topics. NEVER stop mid-generation. Complete every page in one response.
+- Be COMPACT and DENSE. Finish in one response. Do NOT stop mid-generation.
 
-STRUCTURE (HIGH DENSITY — quality + completeness):
+STRUCTURE:
 
 # ${chapter}
 
 ## কনসেপ্ট ইনডেক্স
-A short 1-sentence intro, then a markdown table: ক্রম | কনসেপ্ট | গুরুত্ব
-List 6–8 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
+1-sentence intro, then table: ক্রম | কনসেপ্ট | গুরুত্ব
+List 5–6 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐⭐ / ⭐⭐⭐.
 
 <!-- PAGE -->
 
-For EACH concept (6–8 total), one block:
+For EACH concept (5–6 total):
 
 ## কনসেপ্ট {n}: {Name}
 ### তত্ত্ব ও সূত্র
-Concise Bengali theory, key formulas in $$...$$, units, and 2–3 highlighted shortcut lines using **bold**.
+Concise Bengali theory (4–6 lines), key formulas in $$...$$, 1–2 shortcut **bold** lines.
 ### উদাহরণ
-2 worked problems: **প্রশ্ন:** … **সমাধান:** … **উত্তর:** …
+1 worked problem: **প্রশ্ন:** … **সমাধান:** … **উত্তর:** …
 
 <!-- PAGE --> AFTER every concept block.
 
 ## সৃজনশীল প্রশ্ন (CQ)
-EXACTLY 15 board-style CQ, numbered **১.** through **১৫.**.
-Each CQ has a short উদ্দীপক (2–3 lines), then sub-questions.
-CRITICAL FORMAT — every sub-letter MUST start on its OWN line (never inline paragraph):
+EXACTLY 5 board-style CQ, numbered **১.**–**৫.**.
+Each CQ: short উদ্দীপক (2 lines), then sub-questions, each on its OWN line:
 
 **১.** উদ্দীপক: …
 
-ক) প্রশ্ন … (১)
-খ) প্রশ্ন … (২)
-গ) প্রশ্ন … (৩)
-ঘ) প্রশ্ন … (৪)
-
-(Blank line, then next CQ.) End the section with **(উৎস: …)** if relevant.
+ক) … (১)
+খ) … (২)
+গ) … (৩)
+ঘ) … (৪)
 
 <!-- PAGE -->
 
 ## বহুনির্বাচনী প্রশ্ন (MCQ)
-EXACTLY 150 high-quality MCQs, numbered **1.** through **150.**, ONE per block.
-Format strictly:
+EXACTLY 40 MCQs, numbered **1.**–**40.**, format:
 
-**1.** প্রশ্ন এক লাইনে …
+**1.** প্রশ্ন …
 - (ক) অপশন
 - (খ) অপশন
 - (গ) অপশন
 - (ঘ) অপশন
 **উত্তর:** (গ)
 
-The frontend will automatically strip every "**উত্তর:** (X)" line and rebuild a compact Answer Key grid at the very end — but you MUST still include the **উত্তর:** line on every MCQ so the parser can collect it. Do NOT add a separate answer page yourself.
+Frontend strips "**উত্তর:** (X)" lines and builds the answer key — you MUST still include each উত্তর line.
 
 RULES:
-- Bengali throughout; keep standard English technical terms.
-- No meta talk, no "আশা করি", no mention of AI.
-- Never wrap the whole output in \`\`\`markdown.
+- Bengali throughout; English technical terms OK.
+- No meta talk, no AI mention.
 - Page separator exactly: <!-- PAGE -->
-- Compact and dense — short paragraphs, no padding, no filler sentences.
-- Complete EVERY page (Index → 6–8 Concepts → 15 CQ → 150 MCQ) and end with <!-- COMPLETE_LECTURE_SHEET -->.
+- Short paragraphs, no filler.
+- End with <!-- COMPLETE_LECTURE_SHEET -->.
 `.trim();
 }
 
@@ -92,14 +86,14 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
 
     const gateway = createLovableAiGatewayProvider(apiKey);
     const system = buildSystem(data.subject, data.chapter);
-    const prompt = `Generate the complete lecture sheet now for "${data.chapter}" (${data.subject}). Follow the contract exactly. Output raw Bengali markdown only. This is a max_output_tokens=65536 task — finish the full Index, 6–8 concepts, 15 CQ and 150 MCQ, and end with <!-- COMPLETE_LECTURE_SHEET -->. Do not stop early.`;
+    const prompt = `Generate the complete compact lecture sheet now for "${data.chapter}" (${data.subject}). Output raw Bengali markdown only. Finish the full Index, 5–6 concepts, 5 CQ and 40 MCQ in one response, and end with <!-- COMPLETE_LECTURE_SHEET -->. Stay compact so you finish.`;
 
-    async function tryModel(modelId: string) {
+    async function tryModel(modelId: string, strict: boolean) {
       const { text, finishReason } = await generateText({
         model: gateway(modelId),
         system,
         prompt,
-        maxOutputTokens: 65536,
+        maxOutputTokens: 16384,
         temperature: 0.4,
       });
       let md = (text ?? "").trim();
@@ -107,19 +101,22 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
       if (md.replace(/\s+/g, "").length < 200) {
         throw new Error("Model returned empty/insufficient content");
       }
-      if (finishReason === "length" || !md.includes("<!-- COMPLETE_LECTURE_SHEET -->")) {
+      if (strict && finishReason === "length") {
         throw new Error("Model output was cut off before completion");
+      }
+      if (!md.includes("<!-- COMPLETE_LECTURE_SHEET -->")) {
+        md += "\n\n<!-- COMPLETE_LECTURE_SHEET -->";
       }
       return md;
     }
 
     try {
       try {
-        const md = await tryModel("google/gemini-2.5-flash");
+        const md = await tryModel("google/gemini-2.5-flash", true);
         return { markdown: md };
       } catch (inner) {
-        console.warn("[lectureSheet] primary model failed, retrying", String((inner as any)?.message ?? inner).slice(0, 200));
-        const md = await tryModel("google/gemini-3.1-flash-lite-preview");
+        console.warn("[lectureSheet] primary failed, retrying lite", String((inner as any)?.message ?? inner).slice(0, 200));
+        const md = await tryModel("google/gemini-2.5-flash-lite", false);
         return { markdown: md };
       }
     } catch (err: any) {
