@@ -8,7 +8,6 @@ import {
   useSyllabusProgress,
   useLeaderboard,
 } from "@/hooks/useDashboardData";
-import { useAuth } from "@/lib/auth";
 import { useIsAdmin } from "@/components/RequireAdmin";
 
 export const Route = createFileRoute("/dashboard")({
@@ -43,7 +42,6 @@ function subjectLabel(id: string) {
 }
 
 function Dashboard() {
-  const { user } = useAuth();
   const isAdmin = useIsAdmin();
 
   const routinesQ = useTodayRoutines();
