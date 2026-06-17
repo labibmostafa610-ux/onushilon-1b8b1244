@@ -4,8 +4,6 @@ import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 import "katex/dist/katex.min.css";
 
 interface LectureSheetViewerProps {
