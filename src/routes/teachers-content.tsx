@@ -534,15 +534,17 @@ function TeachersContentPage() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
-            <Button
-              onClick={openConfigurator}
-              className="gap-1.5 bg-primary text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md hover:-translate-y-[1px]"
-              size="sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">নতুন এক্সাম রুম তৈরি করো</span>
-              <span className="sm:hidden">নতুন রুম</span>
-            </Button>
+            {tab === "exam" && (
+              <Button
+                onClick={openConfigurator}
+                className="gap-1.5 bg-primary text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md hover:-translate-y-[1px]"
+                size="sm"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">নতুন এক্সাম রুম তৈরি করো</span>
+                <span className="sm:hidden">নতুন রুম</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
