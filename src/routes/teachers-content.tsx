@@ -17,6 +17,7 @@ import {
   FileText,
   ChevronDown,
   X,
+  BookOpen,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BottomNav } from "@/components/BottomNav";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { LectureSheet } from "@/components/LectureSheet";
 
 export const Route = createFileRoute("/teachers-content")({
   head: () => ({
