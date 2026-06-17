@@ -30,10 +30,14 @@ export function BottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
-    <nav data-bottom-nav="onushilon" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl">
+    <nav
+      data-bottom-nav="onushilon"
+      aria-label="Primary navigation"
+      className="app-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur-xl"
+    >
       <div
-        className="mx-auto grid w-full max-w-md items-start px-0 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+        className="app-bottom-nav-grid mx-auto grid w-full max-w-[30rem] items-start px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}
       >
         {items.map(({ to, icon: Icon, label, ariaLabel, color, bg }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
@@ -41,12 +45,13 @@ export function BottomNav() {
             <Link
               key={to}
               to={to}
+              data-nav-item={to}
               aria-label={ariaLabel ?? label}
               aria-current={isActive ? "page" : undefined}
-              className="group flex min-w-0 flex-col items-center gap-1 rounded-xl px-0 py-1.5 transition-colors"
+              className="group flex min-w-0 flex-col items-center gap-1 rounded-xl px-0 py-1.5 text-center transition-colors"
             >
               <span
-                className={cn("flex h-9 w-9 items-center justify-center rounded-2xl transition-all")}
+                className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl transition-all")}
                 style={{ background: isActive ? bg : "transparent" }}
               >
                 <Icon
@@ -55,7 +60,7 @@ export function BottomNav() {
                 />
               </span>
               <span
-                className="w-full text-center text-[8.5px] font-semibold leading-[1.1] transition-colors sm:text-[10px]"
+                className="block w-full max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[8px] font-semibold leading-[1.1] transition-colors min-[380px]:text-[8.5px] sm:text-[10px]"
                 style={{ color: isActive ? color : "var(--muted-foreground)" }}
               >
                 {label}
