@@ -59,7 +59,7 @@ function Dashboard() {
 
   return (
     <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
-      <div className="dashboard-action-grid grid grid-cols-2 gap-3">
+      <div className="dashboard-action-grid grid grid-cols-2 gap-4">
         {isAdmin && <AdminConsoleCard />}
         <RoutineCard loading={routinesQ.isLoading} routines={routines} />
         <SyllabusCard loading={syllabusQ.isLoading} syllabus={syllabus} />
@@ -133,8 +133,8 @@ function AdminConsoleCard() {
         <Shield className="h-4 w-4" />
       </CardIcon>
       <div className="min-w-0 flex-1">
-        <p className="dashboard-card-title text-[14px] leading-tight">অ্যাডমিন কনসোল</p>
-        <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">MCQ আপলোড</p>
+        <p className="dashboard-card-title text-[15px] leading-tight">অ্যাডমিন কনসোল</p>
+        <p className="dashboard-card-subtitle mt-0.5 text-[13px] leading-snug">MCQ আপলোড</p>
       </div>
       <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
     </Link>
@@ -154,7 +154,7 @@ function RoutineCard({
         <Calendar className="h-4 w-4" />
       </CardIcon>
       <div className="min-w-0 flex-1">
-        <p className="dashboard-card-title text-[14px] leading-tight">আজকের রুটিন</p>
+        <p className="dashboard-card-title text-[15px] leading-tight">আজকের রুটিন</p>
         {loading ? (
           <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">লোড হচ্ছে…</p>
         ) : routines.length === 0 ? (
