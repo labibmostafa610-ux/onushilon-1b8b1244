@@ -37,10 +37,22 @@ export function LectureSheet({
     setLoading(true);
     setMarkdown("");
     try {
-      const res = await fetchSheet({ data: { subject, chapter } });
-      setMarkdown(res.markdown);
+      const res: any = await fetchSheet({ data: { subject, chapter } });
+      // Be defensive: server-fn responses can be unwrapped or come in a
+      // `{ result: { data } }` envelope depending on transport.
+      const md: string | undefined =
+        res?.markdown ??
+        res?.data?.markdown ??
+        res?.result?.data?.markdown ??
+        (typeof res === "string" ? res : undefined);
+      if (!md) {
+        console.error("[LectureSheet] unexpected response", res);
+        throw new Error("সার্ভার থেকে শিট পাওয়া যায়নি");
+      }
+      setMarkdown(md);
       toast.success("লেকচার শিট প্রস্তুত");
     } catch (e: unknown) {
+      console.error("[LectureSheet] error", e);
       toast.error(e instanceof Error ? e.message : "শিট তৈরি করা যায়নি");
     } finally {
       setLoading(false);
