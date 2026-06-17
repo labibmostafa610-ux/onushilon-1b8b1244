@@ -297,7 +297,12 @@
 
   .dashboard-contrast-card,
   a.dashboard-contrast-card,
-  section.dashboard-contrast-card {
+  section.dashboard-contrast-card,
+  body main a[href$="/admin"],
+  body main a[href$="/routine"],
+  body main a[href$="/syllabus"],
+  body main a[href$="/history"],
+  body main section {
     background: #ffffff !important;
     background-image: none !important;
     color: #0f172a !important;
@@ -305,7 +310,9 @@
   }
 
   .dashboard-contrast-card :is(h1, h2, h3, .text-foreground),
-  .dashboard-contrast-card :is(p, span, div, .text-muted-foreground) {
+  body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(h1, h2, h3, .text-foreground),
+  .dashboard-contrast-card :is(p, .text-muted-foreground),
+  body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(p, .text-muted-foreground) {
     color: #0f172a !important;
     opacity: 1 !important;
   }
@@ -318,7 +325,12 @@
 
   .dark .dashboard-contrast-card,
   .dark a.dashboard-contrast-card,
-  .dark section.dashboard-contrast-card {
+  .dark section.dashboard-contrast-card,
+  .dark body main a[href$="/admin"],
+  .dark body main a[href$="/routine"],
+  .dark body main a[href$="/syllabus"],
+  .dark body main a[href$="/history"],
+  .dark body main section {
     background: #131926 !important;
     background-image: none !important;
     background-color: #131926 !important;
@@ -330,7 +342,9 @@
   }
 
   .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground),
-  .dark .dashboard-contrast-card :is(p, span, div, .text-muted-foreground) {
+  .dark body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(h1, h2, h3, .text-foreground),
+  .dark .dashboard-contrast-card :is(p, .text-muted-foreground),
+  .dark body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) :is(p, .text-muted-foreground) {
     color: #ffffff !important;
     opacity: 1 !important;
   }
@@ -342,7 +356,8 @@
   }
 
   .dashboard-contrast-card svg,
-  .dark .dashboard-contrast-card svg {
+  .dark .dashboard-contrast-card svg,
+  body main :is(a[href$="/admin"], a[href$="/routine"], a[href$="/syllabus"], a[href$="/history"], section) svg {
     color: currentColor;
   }
 
