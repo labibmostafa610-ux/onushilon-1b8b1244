@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, BookOpen, Play, AlertCircle, Loader2 } from "lucide-react";
 import { saveExam } from "@/lib/examSession";
 import { getRandomQuestionsFromFile } from "@/data/getQuestionsFromFile";
-import { getRandomMcqs } from "@/server/mcq.functions";
+import { getRandomMcqs } from "@/lib/mcq.functions";
 import { generateAcademicQuestions } from "@/lib/academic.functions";
 import { addSeenIds, clearSeenIds, getSeenIds, pickUnseenShuffled } from "@/lib/seenQuestions";
 import { useAuth } from "@/lib/auth";
