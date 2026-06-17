@@ -151,16 +151,16 @@ function RoutineCard({
   return (
     <Link to="/routine" className="dashboard-premium-card dashboard-action-card border-sky-200 dark:border-t-sky-500">
       <CardIcon tone="#0284c7">
-        <Calendar className="h-4 w-4" />
+        <Calendar className="h-5 w-5" />
       </CardIcon>
       <div className="min-w-0 flex-1">
         <p className="dashboard-card-title text-[15px] leading-tight">আজকের রুটিন</p>
         {loading ? (
-          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">লোড হচ্ছে…</p>
+          <p className="dashboard-card-subtitle mt-0.5 text-[13px] leading-snug">লোড হচ্ছে…</p>
         ) : routines.length === 0 ? (
-          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">কোনো রুটিন নেই</p>
+          <p className="dashboard-card-subtitle mt-0.5 text-[13px] leading-snug">কোনো রুটিন নেই</p>
         ) : (
-          <p className="dashboard-card-subtitle mt-0.5 truncate text-[11px] leading-snug">
+          <p className="dashboard-card-subtitle mt-0.5 truncate text-[13px] leading-snug">
             {routines[0].subject_name} · {routines[0].topic_name}
           </p>
         )}
@@ -181,18 +181,18 @@ function SyllabusCard({
   return (
     <Link to="/syllabus" className="dashboard-premium-card dashboard-action-card border-emerald-200 dark:border-t-emerald-500">
       <CardIcon tone="#059669">
-        <BookCheck className="h-4 w-4" />
+        <BookCheck className="h-5 w-5" />
       </CardIcon>
       <div className="min-w-0 flex-1">
-        <p className="dashboard-card-title text-[14px] leading-tight">সিলেবাস</p>
+        <p className="dashboard-card-title text-[15px] leading-tight">সিলেবাস</p>
         {loading ? (
-          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">লোড হচ্ছে…</p>
+          <p className="dashboard-card-subtitle mt-0.5 text-[13px] leading-snug">লোড হচ্ছে…</p>
         ) : first ? (
-          <p className="dashboard-card-subtitle mt-0.5 truncate text-[11px] leading-snug">
+          <p className="dashboard-card-subtitle mt-0.5 truncate text-[13px] leading-snug">
             {first.name} · {first.pct}%
           </p>
         ) : (
-          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">অগ্রগতি নেই</p>
+          <p className="dashboard-card-subtitle mt-0.5 text-[13px] leading-snug">অগ্রগতি নেই</p>
         )}
       </div>
       <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
@@ -204,11 +204,11 @@ function HistoryCard() {
   return (
     <Link to="/history" className="dashboard-premium-card dashboard-action-card border-purple-200 dark:border-t-purple-500">
       <CardIcon tone="#7c3aed">
-        <HistoryIcon className="h-4 w-4" />
+        <HistoryIcon className="h-5 w-5" />
       </CardIcon>
       <div className="min-w-0 flex-1">
-        <p className="dashboard-card-title text-[14px] leading-tight">ইতিহাস</p>
-        <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">ফলাফল ও মেধাক্রম</p>
+        <p className="dashboard-card-title text-[15px] leading-tight">ইতিহাস</p>
+        <p className="dashboard-card-subtitle mt-0.5 text-[13px] leading-snug">ফলাফল ও মেধাক্রম</p>
       </div>
       <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
     </Link>
@@ -218,7 +218,7 @@ function HistoryCard() {
 function CardIcon({ children, tone }: { children: React.ReactNode; tone: string }) {
   return (
     <span
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
       style={{ background: `color-mix(in oklab, ${tone} 15%, transparent)`, color: tone }}
     >
       {children}
