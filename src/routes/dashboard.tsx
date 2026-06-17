@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { DashboardBanner } from "@/components/DashboardBanner";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
-import { Trophy, Calendar, BookCheck, ChevronRight, History as HistoryIcon, Shield } from "lucide-react";
+import { Calendar, BookCheck, ChevronRight, History as HistoryIcon, Shield, Trophy } from "lucide-react";
 import {
   useTodayRoutines,
   useSyllabusProgress,
@@ -59,114 +59,17 @@ function Dashboard() {
 
   return (
     <PageShell title="ড্যাশবোর্ড" banner={<DashboardBanner />}>
-      {/* Admin console — full-width bar right under banner */}
-      {isAdmin && (
-        <Link
-          to="/admin"
-          className="dashboard-contrast-card mb-3 flex items-center gap-3 rounded-2xl border-2 border-rose-200 bg-dashboard-card px-4 py-3 transition-all hover:shadow-lg hover:scale-[1.005] dark:border-0 dark:border-t-4 dark:border-t-rose-500"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-orange-400 text-white">
-            <Shield className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold text-foreground leading-tight">অ্যাডমিন কনসোল</p>
-            <p className="text-[12px] text-muted-foreground leading-snug">
-              MCQ আপলোড ও ম্যানেজমেন্ট
-            </p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </Link>
-      )}
-
-
-      {/* 2-column grid */}
-      <div className="grid grid-cols-2 gap-3">
-        {/* Routine */}
-        <Link
-          to="/routine"
-          className="dashboard-contrast-card block rounded-2xl border-2 border-sky-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-sky-500"
-        >
-          <SectionHeader
-            icon={<Calendar className="h-4 w-4" />}
-            title="আজকের রুটিন"
-            tone="oklch(0.65 0.18 230)"
-          />
-          <div className="mt-2 space-y-2">
-            {routinesQ.isLoading ? (
-              <p className="text-[12px] text-muted-foreground">লোড হচ্ছে…</p>
-            ) : routines.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">আজকের জন্য কোনো রুটিন নেই।</p>
-            ) : (
-              routines.slice(0, 2).map((r) => (
-                <div key={r.id} className="rounded-lg border border-border/70 bg-background/50 p-2">
-                  <p className="text-[13px] font-semibold text-foreground truncate leading-tight">
-                    {r.subject_name}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground truncate">{r.topic_name}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </Link>
-
-        {/* Syllabus */}
-        <Link
-          to="/syllabus"
-          className="dashboard-contrast-card block rounded-2xl border-2 border-emerald-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-emerald-500"
-        >
-          <SectionHeader
-            icon={<BookCheck className="h-4 w-4" />}
-            title="সিলেবাস"
-            tone="oklch(0.65 0.18 160)"
-          />
-          <div className="mt-2 space-y-2">
-            {syllabusQ.isLoading ? (
-              <p className="text-[12px] text-muted-foreground">লোড হচ্ছে…</p>
-            ) : syllabus.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">
-                এখনো কোনো অধ্যায় যোগ করা হয়নি।
-              </p>
-            ) : (
-              syllabus.slice(0, 3).map((s) => (
-                <div key={s.name}>
-                  <div className="mb-0.5 flex items-center justify-between">
-                    <p className="text-[12px] font-semibold text-foreground truncate">{s.name}</p>
-                    <p className="text-[11px] font-semibold text-muted-foreground">{s.pct}%</p>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${s.pct}%`, background: s.color }}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </Link>
-
-        {/* History */}
-        <Link
-          to="/history"
-          className="dashboard-contrast-card flex items-center gap-2 rounded-2xl border-2 border-purple-200 bg-dashboard-card p-3 transition-all hover:shadow-lg hover:scale-[1.01] dark:border-0 dark:border-t-4 dark:border-t-purple-500"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-fuchsia-400 text-white">
-            <HistoryIcon className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold text-foreground leading-tight">ইতিহাস</p>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              ফলাফল ও মেধাক্রম
-            </p>
-          </div>
-        </Link>
+      <div className="dashboard-action-grid grid grid-cols-2 gap-3">
+        {isAdmin && <AdminConsoleCard />}
+        <RoutineCard loading={routinesQ.isLoading} routines={routines} />
+        <SyllabusCard loading={syllabusQ.isLoading} syllabus={syllabus} />
+        <HistoryCard />
       </div>
 
-      {/* Leaderboard - full width below grid */}
       <div className="mt-3 space-y-4">
 
         {/* Leaderboard */}
-        <section className="dashboard-contrast-card rounded-2xl border-2 border-amber-200 bg-dashboard-card p-4 dark:border-0 dark:border-t-4 dark:border-t-amber-500">
+        <section className="dashboard-premium-card rounded-2xl border-2 border-amber-200 p-4 dark:border-0 dark:border-t-4 dark:border-t-amber-500">
           <div className="mb-3">
             <SectionHeader
               icon={<Trophy className="h-4 w-4" />}
@@ -176,16 +79,16 @@ function Dashboard() {
           </div>
           <div className="space-y-2.5">
             {topQ.isLoading ? (
-              <p className="text-[13px] text-muted-foreground">লোড হচ্ছে…</p>
+              <p className="dashboard-card-subtitle text-[13px]">লোড হচ্ছে…</p>
             ) : leaderboard.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="dashboard-card-subtitle text-[13px]">
                 এখনো কোনো ফলাফল নেই। প্রথম পরীক্ষাটি দাও!
               </p>
             ) : (
               leaderboard.map((u) => (
                 <div
                   key={u.user_id}
-                  className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/50 p-3"
+                  className="dashboard-inner-row flex items-center gap-3 rounded-xl border p-3"
                 >
                   <div
                     className={
@@ -200,17 +103,17 @@ function Dashboard() {
                     {u.rank}
                   </div>
                   <div className="flex-1">
-                    <p className="text-[16px] font-semibold text-foreground leading-tight">{u.name}</p>
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="dashboard-card-title text-[16px] leading-tight">{u.name}</p>
+                    <p className="dashboard-card-subtitle text-[13px]">
                       {Number(u.total_points).toLocaleString("bn-BD")} পয়েন্ট
                     </p>
                   </div>
                 </div>
               ))
             )}
-            <div className="mt-2 flex items-center justify-between rounded-xl border border-dashed border-brand/40 bg-accent/30 p-3">
-              <span className="text-[14px] font-medium text-foreground">তোমার র‍্যাঙ্ক</span>
-              <span className="text-[14px] font-bold text-brand">
+            <div className="dashboard-inner-row mt-2 flex items-center justify-between rounded-xl border border-dashed p-3">
+              <span className="dashboard-card-title text-[14px]">তোমার র‍্যাঙ্ক</span>
+              <span className="text-[14px] font-black text-brand">
                 {myRank && myRank.rank > 0
                   ? `#${Number(myRank.rank).toLocaleString("bn-BD")}`
                   : "—"}
@@ -220,6 +123,106 @@ function Dashboard() {
         </section>
       </div>
     </PageShell>
+  );
+}
+
+function AdminConsoleCard() {
+  return (
+    <Link to="/admin" className="dashboard-premium-card dashboard-action-card border-rose-200 dark:border-t-rose-500">
+      <CardIcon tone="#e11d48">
+        <Shield className="h-4 w-4" />
+      </CardIcon>
+      <div className="min-w-0 flex-1">
+        <p className="dashboard-card-title text-[14px] leading-tight">অ্যাডমিন কনসোল</p>
+        <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">MCQ আপলোড</p>
+      </div>
+      <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
+    </Link>
+  );
+}
+
+function RoutineCard({
+  loading,
+  routines,
+}: {
+  loading: boolean;
+  routines: Array<{ id: string; subject_name: string; topic_name: string }>;
+}) {
+  return (
+    <Link to="/routine" className="dashboard-premium-card dashboard-action-card border-sky-200 dark:border-t-sky-500">
+      <CardIcon tone="#0284c7">
+        <Calendar className="h-4 w-4" />
+      </CardIcon>
+      <div className="min-w-0 flex-1">
+        <p className="dashboard-card-title text-[14px] leading-tight">আজকের রুটিন</p>
+        {loading ? (
+          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">লোড হচ্ছে…</p>
+        ) : routines.length === 0 ? (
+          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">কোনো রুটিন নেই</p>
+        ) : (
+          <p className="dashboard-card-subtitle mt-0.5 truncate text-[11px] leading-snug">
+            {routines[0].subject_name} · {routines[0].topic_name}
+          </p>
+        )}
+      </div>
+      <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
+    </Link>
+  );
+}
+
+function SyllabusCard({
+  loading,
+  syllabus,
+}: {
+  loading: boolean;
+  syllabus: Array<{ name: string; pct: number; color: string }>;
+}) {
+  const first = syllabus[0];
+  return (
+    <Link to="/syllabus" className="dashboard-premium-card dashboard-action-card border-emerald-200 dark:border-t-emerald-500">
+      <CardIcon tone="#059669">
+        <BookCheck className="h-4 w-4" />
+      </CardIcon>
+      <div className="min-w-0 flex-1">
+        <p className="dashboard-card-title text-[14px] leading-tight">সিলেবাস</p>
+        {loading ? (
+          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">লোড হচ্ছে…</p>
+        ) : first ? (
+          <p className="dashboard-card-subtitle mt-0.5 truncate text-[11px] leading-snug">
+            {first.name} · {first.pct}%
+          </p>
+        ) : (
+          <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">অগ্রগতি নেই</p>
+        )}
+      </div>
+      <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
+    </Link>
+  );
+}
+
+function HistoryCard() {
+  return (
+    <Link to="/history" className="dashboard-premium-card dashboard-action-card border-purple-200 dark:border-t-purple-500">
+      <CardIcon tone="#7c3aed">
+        <HistoryIcon className="h-4 w-4" />
+      </CardIcon>
+      <div className="min-w-0 flex-1">
+        <p className="dashboard-card-title text-[14px] leading-tight">ইতিহাস</p>
+        <p className="dashboard-card-subtitle mt-0.5 text-[11px] leading-snug">ফলাফল ও মেধাক্রম</p>
+      </div>
+      <ChevronRight className="dashboard-card-chevron h-4 w-4 shrink-0" />
+    </Link>
+  );
+}
+
+function CardIcon({ children, tone }: { children: React.ReactNode; tone: string }) {
+  return (
+    <span
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+      style={{ background: `color-mix(in oklab, ${tone} 15%, transparent)`, color: tone }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -233,7 +236,7 @@ function SectionHeader({
   tone: string;
 }) {
   return (
-    <h2 className="flex items-center gap-1.5 text-[14px] font-bold text-foreground leading-tight">
+    <h2 className="dashboard-card-title flex items-center gap-1.5 text-[14px] leading-tight">
       <span
         className="flex h-6 w-6 items-center justify-center rounded-md"
         style={{
