@@ -21,7 +21,9 @@ OUTPUT CONTRACT (STRICT):
 - Output raw Markdown only. Do NOT wrap the whole sheet in code fences.
 - Separate pages with a line containing exactly: <!-- PAGE -->
 - Math: inline $...$ and display $$...$$ (KaTeX). Never raw LaTeX without delimiters.
-- Diagrams (only when truly useful): fenced \`\`\`mermaid or \`\`\`svg blocks.
+- Diagrams/graphs (only when truly useful): fenced \`\`\`svg blocks only, with high-contrast labels. Never use mermaid.
+- End the final line with exactly: <!-- COMPLETE_LECTURE_SHEET -->
+- Generate sequentially: Page 1 index first, then concept deep-dive pages, then CQ page, then MCQ practice page. Do not stop mid-sentence.
 
 STRUCTURE (keep it tight — quality over volume):
 
@@ -29,15 +31,15 @@ STRUCTURE (keep it tight — quality over volume):
 
 ## কনসেপ্ট ইনডেক্স
 A short 1-sentence intro, then a markdown table: ক্রম | কনসেপ্ট | গুরুত্ব
-List 5–8 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
+List 5–6 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
 
 <!-- PAGE -->
 
-For EACH concept (5–8 total), one page:
+For EACH concept (5–6 total), one page:
 
 ## কনসেপ্ট {n}: {Name}
 ### তত্ত্ব ও সূত্র
-Concise Bengali theory, key formulas in $$...$$, units, 1 small diagram if it really helps.
+Concise Bengali theory, key formulas in $$...$$, units, and 2–3 highlighted shortcut lines using bold text.
 ### উদাহরণ
 2 worked problems: **প্রশ্ন:** … **সমাধান:** … **উত্তর:** …
 
@@ -59,7 +61,7 @@ RULES:
 - No meta talk, no "আশা করি", no mention of AI.
 - Never wrap whole output in \`\`\`markdown.
 - Page separator exactly: <!-- PAGE -->
-- Be concise — do not pad. Finish the full sheet in one response.
+- Be concise but complete — do not pad. Finish the full sheet in one response and include the completion marker.
 `.trim();
 }
 
@@ -71,14 +73,15 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
 
     const gateway = createLovableAiGatewayProvider(apiKey);
     const system = buildSystem(data.subject, data.chapter);
-    const prompt = `Generate the complete lecture sheet now for "${data.chapter}" (${data.subject}). Follow the page contract exactly. Output raw Bengali markdown only.`;
+    const prompt = `Generate the complete lecture sheet now for "${data.chapter}" (${data.subject}). Follow the page contract exactly. Output raw Bengali markdown only. Treat this as a max_output_tokens=65536 complete sequential generation task; finish every page and end with <!-- COMPLETE_LECTURE_SHEET -->.`;
 
     async function tryModel(modelId: string) {
-      const { text } = await generateText({
+      const { text, finishReason } = await generateText({
         model: gateway(modelId),
         system,
         prompt,
-        maxOutputTokens: 12000,
+        maxOutputTokens: 65536,
+        temperature: 0.45,
       });
       let md = (text ?? "").trim();
       md = md.replace(/^```(?:markdown|md)?\s*/i, "").replace(/\s*```$/i, "").trim();
@@ -86,16 +89,19 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
       if (md.replace(/\s+/g, "").length < 200) {
         throw new Error("Model returned empty/insufficient content");
       }
+      if (finishReason === "length" || !md.includes("<!-- COMPLETE_LECTURE_SHEET -->")) {
+        throw new Error("Model output was cut off before completion");
+      }
       return md;
     }
 
     try {
       try {
-        const md = await tryModel("google/gemini-3-flash-preview");
+        const md = await tryModel("google/gemini-2.5-flash");
         return { markdown: md };
       } catch (inner) {
         console.warn("[lectureSheet] primary model failed, retrying", String((inner as any)?.message ?? inner).slice(0, 200));
-        const md = await tryModel("google/gemini-2.5-flash");
+        const md = await tryModel("google/gemini-3.1-flash-lite-preview");
         return { markdown: md };
       }
     } catch (err: any) {

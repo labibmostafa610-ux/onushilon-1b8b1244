@@ -1,7 +1,8 @@
-import React, { useState } from "react";
-import { ChevronLeft, ChevronRight, ArrowLeft, Download } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, ArrowLeft, Download, Star } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
+import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 
@@ -11,172 +12,156 @@ interface LectureSheetViewerProps {
   onBack: () => void;
 }
 
+const PAGE_SPLIT_PATTERN = /\n\s*(?:---+|<!--\s*PAGE\s*-->)\s*\n/gi;
+
+function splitPages(markdown: string) {
+  const cleaned = markdown
+    .replace(/^```(?:markdown|md)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .replace(/<!--\s*COMPLETE_LECTURE_SHEET\s*-->/gi, "")
+    .trim();
+
+  const pages = cleaned
+    .split(PAGE_SPLIT_PATTERN)
+    .map((page) => page.trim())
+    .filter(Boolean);
+
+  return pages.length ? pages : cleaned ? [cleaned] : [];
+}
+
+function textFrom(children: React.ReactNode): string {
+  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (Array.isArray(children)) return children.map(textFrom).join("");
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) return textFrom(children.props.children);
+  return "";
+}
+
+function goldStars(count: number, keyPrefix: string) {
+  return (
+    <span className="lecture-gold-stars" aria-label={`${count} star importance`}>
+      {Array.from({ length: count }).map((_, index) => (
+        <Star key={`${keyPrefix}-${index}`} className="lecture-star-icon" fill="currentColor" />
+      ))}
+    </span>
+  );
+}
+
+function decorateText(text: string) {
+  return text.split(/(⭐{1,5}|★{1,5})/g).map((part, index) => {
+    if (/^(⭐|★)+$/.test(part)) return goldStars(part.length, `star-${index}`);
+    return part;
+  });
+}
+
+function decorate(children: React.ReactNode): React.ReactNode {
+  return React.Children.map(children, (child) => {
+    if (typeof child === "string") return decorateText(child);
+    if (typeof child === "number") return child;
+    if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.props.children) {
+      return React.cloneElement(child, {}, decorate(child.props.children));
+    }
+    return child;
+  });
+}
+
+function sanitizeSvg(svg: string) {
+  return svg
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/\son\w+=("[^"]*"|'[^']*')/gi, "")
+    .replace(/javascript:/gi, "");
+}
+
 export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   title,
   content,
   onBack,
 }) => {
-  // Parsing the content into distinct simulated sections/pages based on --- delimiters
-  const pages = content
-    .split(/---/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const pages = useMemo(() => splitPages(content), [content]);
   const [currentPage, setCurrentPage] = useState(0);
+  const activePage = pages[Math.min(currentPage, Math.max(0, pages.length - 1))] ?? "";
 
   const downloadPDF = () => {
-    const win = window.open("", "_blank", "width=900,height=1000");
-    if (!win) return;
-    const katexHref =
-      "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css";
-    const fullHtml = pages
-      .map(
-        (p, i) => `<div class="sheet-page" key="${i}">${p}</div>`,
-      )
-      .join("\n<hr class=\"page-break\">\n");
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8">
-<title>${title} — লেকচার শিট</title>
-<link rel="stylesheet" href="${katexHref}">
-<style>
-  @page { size: A4; margin: 16mm 14mm; }
-  body { font-family:'SolaimanLipi','Hind Siliguri',system-ui,sans-serif; color:#111; line-height:1.7; font-size:12pt; }
-  .sheet-page { page-break-after: always; padding-bottom: 8mm; }
-  .sheet-page:last-child { page-break-after: auto; }
-  h1 { font-size:22pt; border-bottom:2px solid #111; padding-bottom:8px; margin:0 0 14px; }
-  h2 { font-size:16pt; margin-top:20px; color:#0f172a; border-left:4px solid #10b981; padding-left:10px; }
-  h3 { font-size:13pt; margin-top:14px; color:#1e293b; }
-  table { border-collapse:collapse; width:100%; margin:10px 0; }
-  th,td { border:1px solid #cbd5e1; padding:6px 10px; text-align:left; }
-  th { background:#f1f5f9; }
-  code { background:#f1f5f9; padding:2px 5px; border-radius:4px; font-size:11pt; }
-  blockquote { border-left:3px solid #94a3b8; padding-left:12px; color:#475569; }
-  .page-break { page-break-after: always; border: none; margin: 0; }
-</style></head><body>${fullHtml}
-<script>window.onload=()=>setTimeout(()=>window.print(),500);</script>
-</body></html>`);
-    win.document.close();
+    window.print();
+  };
+
+  const markdownComponents = {
+    h1: ({ children }: any) => <h1 className="lecture-title-heading">{decorate(children)}</h1>,
+    h2: ({ children }: any) => <h2 className="lecture-section-heading">{decorate(children)}</h2>,
+    h3: ({ children }: any) => <h3 className="lecture-sub-heading">{decorate(children)}</h3>,
+    p: ({ children }: any) => {
+      const text = textFrom(children);
+      const isHighlight = /মনে রাখ|শর্টকাট|formula|hack|ফর্মুলা|টিপস|গুরুত্বপূর্ণ|important|নোট|⭐|★/i.test(text);
+      return <p className={isHighlight ? "lecture-paragraph lecture-highlight-line" : "lecture-paragraph"}>{decorate(children)}</p>;
+    },
+    li: ({ children }: any) => <li className="lecture-list-item">{decorate(children)}</li>,
+    ul: ({ children }: any) => <ul className="lecture-list lecture-list-unordered">{children}</ul>,
+    ol: ({ children }: any) => <ol className="lecture-list lecture-list-ordered">{children}</ol>,
+    strong: ({ children }: any) => {
+      const text = textFrom(children);
+      return <strong className={/উত্তর|answer/i.test(text) ? "lecture-badge lecture-badge-answer" : "lecture-badge"}>{decorate(children)}</strong>;
+    },
+    em: ({ children }: any) => <em className="lecture-emphasis">{decorate(children)}</em>,
+    blockquote: ({ children }: any) => <div className="lecture-note-box">{children}</div>,
+    table: ({ children }: any) => <div className="lecture-table-wrap"><table className="lecture-table">{children}</table></div>,
+    th: ({ children }: any) => <th>{decorate(children)}</th>,
+    td: ({ children }: any) => <td>{decorate(children)}</td>,
+    code: ({ inline, className, children }: any) => {
+      const raw = String(children ?? "");
+      const language = /language-(\w+)/.exec(className ?? "")?.[1];
+      if (!inline && language === "svg" && raw.trim().startsWith("<svg")) {
+        return <div className="lecture-visual-box" dangerouslySetInnerHTML={{ __html: sanitizeSvg(raw) }} />;
+      }
+      return <code className={inline ? "lecture-inline-code" : "lecture-code-block"}>{children}</code>;
+    },
+    hr: () => <hr className="lecture-divider" />,
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white p-4 pb-24 flex flex-col items-center">
-      <div className="w-full max-w-4xl flex items-center justify-between border-b border-gray-800 pb-4 mb-6 sticky top-0 bg-[#0B0F19]/90 backdrop-blur-md z-10">
+    <div className="lecture-viewer-shell">
+      <div className="lecture-viewer-screen">
+      <div className="lecture-viewer-toolbar">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-gray-400 hover:text-emerald-400 transition-colors"
+          className="lecture-toolbar-button lecture-back-button"
         >
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="lecture-toolbar-icon" />
           <span className="font-medium">ফিরে যান</span>
         </button>
-        <h1 className="text-xl md:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 max-w-[60%] truncate">
+        <h1 className="lecture-viewer-title">
           {title}
         </h1>
         <button
           onClick={downloadPDF}
-          className="flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-emerald-950/40 hover:opacity-90 transition-opacity"
+          className="lecture-toolbar-button lecture-download-button"
         >
-          <Download className="w-4 h-4" />
+          <Download className="lecture-toolbar-icon" />
           <span className="hidden sm:inline">PDF ডাউনলোড</span>
         </button>
       </div>
 
-      <div className="w-full max-w-4xl bg-[#131B2E] border border-gray-800/80 rounded-2xl shadow-2xl p-6 md:p-10 min-h-[600px] flex flex-col justify-between relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-emerald-500 via-cyan-500 to-purple-500" />
+      <div className="lecture-book-page">
+        <div className="lecture-book-ribbon" />
 
-        <div className="prose prose-invert max-w-none mb-8">
+        <div className="lecture-book-prose">
           <ReactMarkdown
-            remarkPlugins={[remarkMath]}
+            remarkPlugins={[remarkGfm, remarkMath]}
             rehypePlugins={[rehypeKatex]}
-            components={{
-              h1: ({ children }: any) => (
-                <h1 className="text-2xl md:text-3xl font-extrabold text-emerald-400 border-l-4 border-cyan-500 pl-3 my-6 tracking-wide leading-tight">
-                  {children}
-                </h1>
-              ),
-              h2: ({ children }: any) => (
-                <h2 className="text-xl md:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400 my-5">
-                  {children}
-                </h2>
-              ),
-              h3: ({ children }: any) => (
-                <h3 className="text-lg md:text-xl font-semibold text-purple-400 my-4">
-                  {children}
-                </h3>
-              ),
-              p: ({ children }: any) => (
-                <p className="text-base text-gray-300 leading-relaxed font-normal my-4 tracking-normal text-justify">
-                  {children}
-                </p>
-              ),
-              li: ({ children }: any) => (
-                <li className="text-gray-300 my-1.5 leading-relaxed">
-                  {children}
-                </li>
-              ),
-              ul: ({ children }: any) => (
-                <ul className="list-disc pl-6 my-3 space-y-1">{children}</ul>
-              ),
-              ol: ({ children }: any) => (
-                <ol className="list-decimal pl-6 my-3 space-y-1">{children}</ol>
-              ),
-              strong: ({ children }: any) => (
-                <strong className="text-yellow-400 font-bold bg-yellow-500/10 px-1.5 py-0.5 rounded border border-yellow-500/20 shadow-sm mx-0.5">
-                  {children}
-                </strong>
-              ),
-              em: ({ children }: any) => (
-                <em className="text-cyan-300 not-italic font-medium">
-                  {children}
-                </em>
-              ),
-              blockquote: ({ children }: any) => (
-                <div className="bg-[#1E294B]/60 border-l-4 border-purple-500 rounded-r-xl p-4 my-6 shadow-inner text-gray-200 italic">
-                  {children}
-                </div>
-              ),
-              table: ({ children }: any) => (
-                <div className="overflow-x-auto my-5">
-                  <table className="w-full border-collapse text-sm">
-                    {children}
-                  </table>
-                </div>
-              ),
-              th: ({ children }: any) => (
-                <th className="border border-gray-700 bg-[#1E294B]/70 px-3 py-2 text-left text-cyan-300 font-semibold">
-                  {children}
-                </th>
-              ),
-              td: ({ children }: any) => (
-                <td className="border border-gray-800 px-3 py-2 text-gray-200">
-                  {children}
-                </td>
-              ),
-              code: ({ inline, className, children }: any) => (
-                <code
-                  className={
-                    inline
-                      ? "bg-gray-800 px-1.5 py-0.5 rounded text-cyan-300 text-[0.9em]"
-                      : `block bg-[#090D1A] p-4 rounded-xl border border-gray-800 text-emerald-300 overflow-x-auto text-sm my-4 font-mono shadow-inner ${className ?? ""}`
-                  }
-                >
-                  {children}
-                </code>
-              ),
-              hr: () => <hr className="border-gray-800 my-6" />,
-            }}
+            components={markdownComponents}
           >
-            {pages[currentPage] || content}
+            {activePage}
           </ReactMarkdown>
         </div>
 
         {pages.length > 1 && (
-          <div className="flex items-center justify-between border-t border-gray-800/60 pt-4 mt-auto">
+          <div className="lecture-pagination">
             <button
               disabled={currentPage === 0}
               onClick={() => setCurrentPage((prev) => Math.max(0, prev - 1))}
-              className="flex items-center gap-1 text-sm font-medium text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400 transition-colors"
+              className="lecture-page-button"
             >
-              <ChevronLeft className="w-4 h-4" /> Previous
+              <ChevronLeft className="lecture-page-icon" /> Previous
             </button>
-            <span className="text-xs text-gray-500 tracking-widest font-mono">
+            <span className="lecture-page-counter">
               PAGE {currentPage + 1} OF {pages.length}
             </span>
             <button
@@ -184,12 +169,23 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
               onClick={() =>
                 setCurrentPage((prev) => Math.min(pages.length - 1, prev + 1))
               }
-              className="flex items-center gap-1 text-sm font-medium text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400 transition-colors"
+              className="lecture-page-button"
             >
-              Next <ChevronRight className="w-4 h-4" />
+              Next <ChevronRight className="lecture-page-icon" />
             </button>
           </div>
         )}
+      </div>
+      </div>
+
+      <div className="lecture-print-pages" aria-hidden="true">
+        {pages.map((page, index) => (
+          <article className="lecture-print-page lecture-book-prose" key={`print-page-${index}`}>
+            <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]} components={markdownComponents}>
+              {page}
+            </ReactMarkdown>
+          </article>
+        ))}
       </div>
     </div>
   );
