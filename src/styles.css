@@ -830,9 +830,22 @@
     letter-spacing: 0.08em;
   }
 
-  .lecture-print-pages {
-    display: none;
+  .lecture-export-pages {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 210mm;
+    background: #131B2E;
   }
+
+  .lecture-export-page {
+    min-height: 100vh;
+    page-break-after: always;
+    padding: 1.45rem;
+    background: #131B2E;
+  }
+
+  .lecture-export-page:last-child { page-break-after: auto; }
 
   @media (max-width: 640px) {
     .lecture-viewer-shell { padding-inline: 0.75rem; }
@@ -842,54 +855,4 @@
     .lecture-pagination { gap: 0.45rem; }
   }
 
-  @media print {
-    body * { visibility: hidden !important; }
-    .lecture-viewer-shell {
-      min-height: auto;
-      padding: 0;
-      color: #0f172a;
-      background: #ffffff;
-    }
-    .lecture-viewer-screen { display: none !important; }
-    .lecture-print-pages,
-    .lecture-print-pages * { visibility: visible !important; }
-    .lecture-print-pages {
-      display: block;
-      position: absolute;
-      inset: 0 auto auto 0;
-      width: 100%;
-      color: #0f172a;
-      background: #ffffff;
-    }
-    .lecture-print-page {
-      min-height: 100vh;
-      page-break-after: always;
-      padding: 0;
-      color: #0f172a;
-      background: #ffffff;
-    }
-    .lecture-print-page:last-child { page-break-after: auto; }
-    .lecture-book-prose,
-    .lecture-paragraph,
-    .lecture-list-item,
-    .lecture-table th,
-    .lecture-table td,
-    .lecture-book-prose .katex { color: #0f172a !important; }
-    .lecture-title-heading { color: #0f172a; font-size: 26pt; }
-    .lecture-section-heading { color: #047857; background: #ecfdf5; }
-    .lecture-sub-heading { color: #92400e; }
-    .lecture-note-box,
-    .lecture-code-block,
-    .lecture-visual-box,
-    .lecture-book-prose .katex-display,
-    .lecture-table-wrap {
-      border-color: #99f6e4;
-      background: #f8fafc;
-      box-shadow: none;
-    }
-    .lecture-highlight-line { color: #422006; background: #fffbeb; border-color: #f59e0b; }
-    .lecture-badge { color: #78350f; background: #fef3c7; border-color: #f59e0b; }
-    .lecture-badge-answer { color: #064e3b; background: #d1fae5; border-color: #10b981; }
-    .lecture-gold-stars { color: #f59e0b; filter: none; }
-  }
 }

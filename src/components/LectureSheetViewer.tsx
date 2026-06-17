@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
 import { ChevronLeft, ChevronRight, ArrowLeft, Download, Star } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
+import html2pdf from "html2pdf.js";
 import "katex/dist/katex.min.css";
 
 interface LectureSheetViewerProps {
@@ -79,9 +80,21 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   const pages = useMemo(() => splitPages(content), [content]);
   const [currentPage, setCurrentPage] = useState(0);
   const activePage = pages[Math.min(currentPage, Math.max(0, pages.length - 1))] ?? "";
+  const sheetTemplateRef = useRef<HTMLDivElement>(null);
 
-  const downloadPDF = () => {
-    window.print();
+  const handleDownloadPDF = () => {
+    const element = sheetTemplateRef.current;
+    if (!element) return;
+
+    const opt = {
+      margin: [15, 15, 20, 15],
+      filename: `${title.replace(/\s+/g, '_')}_Lecture_Sheet.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#131B2E' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    html2pdf().from(element).set(opt).save();
   };
 
   const markdownComponents = {
@@ -131,7 +144,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
           {title}
         </h1>
         <button
-          onClick={downloadPDF}
+          onClick={handleDownloadPDF}
           className="lecture-toolbar-button lecture-download-button"
         >
           <Download className="lecture-toolbar-icon" />
@@ -178,9 +191,14 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
       </div>
       </div>
 
-      <div className="lecture-print-pages" aria-hidden="true">
+      {/* Hidden export container for html2pdf — all pages rendered here for PDF capture */}
+      <div
+        ref={sheetTemplateRef}
+        className="lecture-export-pages"
+        aria-hidden="true"
+      >
         {pages.map((page, index) => (
-          <article className="lecture-print-page lecture-book-prose" key={`print-page-${index}`}>
+          <article className="lecture-export-page" key={`export-page-${index}`}>
             <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]} components={markdownComponents}>
               {page}
             </ReactMarkdown>
