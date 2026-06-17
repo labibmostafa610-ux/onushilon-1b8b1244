@@ -1,21 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
-import rehypeRaw from "rehype-raw";
-import "katex/dist/katex.min.css";
-import mermaid from "mermaid";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  BookOpen,
-  Download,
-  Loader2,
-  FileText,
-  Sparkles,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import { BookOpen, Loader2, Sparkles } from "lucide-react";
+import { LectureSheetViewer } from "@/components/LectureSheetViewer";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
