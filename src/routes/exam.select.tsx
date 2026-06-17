@@ -114,35 +114,52 @@ function PaperCard({ entry, onClick }: { entry: PaperEntry; onClick: () => void 
   const { subject, paper } = entry;
   // Hide the paper sub-label when the subject has only one paper (e.g. ICT)
   const showPaperBadge = subject.papers.length > 1;
+  // Isolate each card on its own GPU layer to prevent Android Chromium
+  // tile-rasterization tearing (green scanlines) across adjacent cards.
+  const layerStyle = {
+    transform: "translateZ(0)",
+    willChange: "transform",
+    contain: "paint" as const,
+    backgroundColor: "var(--card)",
+    borderColor: subject.color,
+  };
+  const tintStyle = {
+    backgroundColor: subject.color,
+    color: subject.color,
+  };
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group flex aspect-square w-full flex-col items-center justify-center gap-4 rounded-2xl border-2 bg-card p-5 text-center transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98]"
-      style={{ borderColor: `color-mix(in oklab, ${subject.color} 40%, transparent)` }}
+      className="group relative isolate flex aspect-square w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border-2 p-5 text-center transition-transform duration-150 active:scale-[0.98]"
+      style={layerStyle}
     >
       <span
-        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
-        style={{
-          background: `color-mix(in oklab, ${subject.color} 18%, transparent)`,
-          color: subject.color,
-        }}
+        className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
+        style={{ color: subject.color }}
       >
-        <BookOpen className="h-8 w-8" />
+        <span
+          className="absolute inset-0 rounded-2xl opacity-20"
+          style={tintStyle}
+          aria-hidden="true"
+        />
+        <BookOpen className="relative h-8 w-8" />
       </span>
-      <div className="flex flex-col items-center gap-2">
+      <div className="relative flex flex-col items-center gap-2">
         <p className="text-[20px] font-extrabold leading-tight text-foreground sm:text-[22px]">
           {subject.name}
         </p>
         {showPaperBadge && (
           <span
-            className="rounded-full px-3 py-1 text-[12px] font-bold"
-            style={{
-              background: `color-mix(in oklab, ${subject.color} 22%, transparent)`,
-              color: subject.color,
-            }}
+            className="relative overflow-hidden rounded-full px-3 py-1 text-[12px] font-bold"
+            style={{ color: subject.color }}
           >
-            {paper.name}
+            <span
+              className="absolute inset-0 rounded-full opacity-25"
+              style={tintStyle}
+              aria-hidden="true"
+            />
+            <span className="relative">{paper.name}</span>
           </span>
         )}
       </div>
