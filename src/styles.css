@@ -346,4 +346,13 @@
   .dark main:has(a[href$="/history"]) section p:not(:first-child) {
     color: #cbd5e1 !important;
   }
+
+  nav[data-bottom-nav="onushilon"] > div {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+
+  nav[data-bottom-nav="onushilon"] a {
+    min-width: 0 !important;
+  }
 }
