@@ -1,19 +1,19 @@
 // Auto-sync the revision syllabus / routine localStorage state to Lovable Cloud
-// `revision_syllabus` table, scoped by the signed-in personal-Supabase user_id.
-// Pull-on-login: when the user signs in and local store is empty, hydrate from cloud.
+// `revision_syllabus` via authenticated TanStack server functions.
+// The browser never reads/writes the table directly — RLS now blocks anon/authenticated.
 
-import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
+import {
+  listRevisionSyllabus,
+  upsertRevisionSyllabus,
+  deleteRevisionSyllabus,
+} from "./revisionSync.functions";
 import { loadAll, saveAll, type RevisionSyllabus } from "./revisionSyllabus";
 
 const PUSH_DEBOUNCE_MS = 1200;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
 
-export async function pullFromCloud(userId: string): Promise<RevisionSyllabus[]> {
-  const { data, error } = await supabaseLovable
-    .from("revision_syllabus")
-    .select("client_id,name,chapters,routine,updated_at")
-    .eq("user_id", userId);
-  if (error) throw error;
+export async function pullFromCloud(_userId: string): Promise<RevisionSyllabus[]> {
+  const data = await listRevisionSyllabus();
   return (data ?? []).map((r) => ({
     id: r.client_id as string,
     name: r.name as string,
@@ -24,21 +24,19 @@ export async function pullFromCloud(userId: string): Promise<RevisionSyllabus[]>
   }));
 }
 
-export async function pushAllToCloud(userId: string) {
+export async function pushAllToCloud(_userId: string) {
   const list = loadAll();
   if (list.length === 0) return;
   const rows = list.map((s) => ({
-    user_id: userId,
     client_id: s.id,
     name: s.name,
-    chapters: s.chapters,
-    routine: s.routine ?? {},
+    chapters: s.chapters as unknown as Parameters<typeof upsertRevisionSyllabus>[0]["data"]["rows"][number]["chapters"],
+    routine: (s.routine ?? {}) as unknown as Parameters<typeof upsertRevisionSyllabus>[0]["data"]["rows"][number]["routine"],
   }));
-  const { error } = await supabaseLovable
-    .from("revision_syllabus")
-    .upsert(rows, { onConflict: "user_id,client_id" });
-  if (error) {
-    console.warn("[revisionSync] push failed", error);
+  try {
+    await upsertRevisionSyllabus({ data: { rows } });
+  } catch (e) {
+    console.warn("[revisionSync] push failed", e);
   }
 }
 
@@ -50,13 +48,12 @@ export function schedulePush(userId: string | undefined | null) {
   }, PUSH_DEBOUNCE_MS);
 }
 
-export async function deleteFromCloud(userId: string, clientId: string) {
-  const { error } = await supabaseLovable
-    .from("revision_syllabus")
-    .delete()
-    .eq("user_id", userId)
-    .eq("client_id", clientId);
-  if (error) console.warn("[revisionSync] delete failed", error);
+export async function deleteFromCloud(_userId: string, clientId: string) {
+  try {
+    await deleteRevisionSyllabus({ data: { clientId } });
+  } catch (e) {
+    console.warn("[revisionSync] delete failed", e);
+  }
 }
 
 // Hydrate local from cloud only if local is empty (avoids overwriting fresh edits).
