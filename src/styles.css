@@ -295,23 +295,57 @@
     background: color-mix(in oklab, #070b12 92%, transparent) !important;
   }
 
+  .dashboard-premium-card,
   .dashboard-contrast-card {
     background: #ffffff !important;
     background-image: none !important;
-    color: #0f172a !important;
-    box-shadow: 0 16px 42px -30px rgba(15, 23, 42, 0.45) !important;
+    color: #1a1a1a !important;
+    box-shadow: 0 16px 42px -30px rgba(15, 23, 42, 0.5) !important;
   }
 
+  .dashboard-action-card {
+    display: flex;
+    min-height: 4.75rem;
+    align-items: center;
+    gap: 0.625rem;
+    border-width: 2px;
+    border-radius: 1rem;
+    padding: 0.75rem;
+    transition: transform 150ms ease, box-shadow 150ms ease;
+  }
+
+  .dashboard-action-card:hover {
+    transform: translateY(-1px);
+  }
+
+  .dashboard-card-title,
+  .dashboard-premium-card :is(h1, h2, h3, .text-foreground),
   .dashboard-contrast-card :is(h1, h2, h3, .text-foreground) {
-    color: #0f172a !important;
+    color: #000000 !important;
+    font-weight: 800 !important;
     opacity: 1 !important;
   }
 
+  .dashboard-card-subtitle,
+  .dashboard-premium-card :is(.text-muted-foreground, p.text-muted-foreground, span.text-muted-foreground),
   .dashboard-contrast-card :is(.text-muted-foreground, p.text-muted-foreground, span.text-muted-foreground) {
-    color: #475569 !important;
+    color: #1a1a1a !important;
+    font-weight: 700 !important;
     opacity: 1 !important;
   }
 
+  .dashboard-card-chevron {
+    color: #1a1a1a !important;
+    opacity: 1 !important;
+  }
+
+  .dashboard-inner-row {
+    background: #f8fafc !important;
+    border-color: #dbe3ee !important;
+    color: #1a1a1a !important;
+  }
+
+  .dark .dashboard-premium-card,
   .dark .dashboard-contrast-card {
     background: #131926 !important;
     background-image: none !important;
@@ -321,19 +355,30 @@
       0 16px 36px -24px rgba(0, 0, 0, 0.9) !important;
   }
 
+  .dark .dashboard-card-title,
+  .dark .dashboard-premium-card :is(h1, h2, h3, .text-foreground),
   .dark .dashboard-contrast-card :is(h1, h2, h3, .text-foreground) {
     color: #ffffff !important;
+    font-weight: 800 !important;
     opacity: 1 !important;
   }
 
+  .dark .dashboard-card-subtitle,
+  .dark .dashboard-premium-card :is(.text-muted-foreground, p.text-muted-foreground, span.text-muted-foreground),
   .dark .dashboard-contrast-card :is(.text-muted-foreground, p.text-muted-foreground, span.text-muted-foreground) {
     color: #cbd5e1 !important;
+    font-weight: 700 !important;
     opacity: 1 !important;
   }
 
-  .dashboard-contrast-card svg,
-  .dark .dashboard-contrast-card svg {
-    color: currentColor;
+  .dark .dashboard-card-chevron {
+    color: #cbd5e1 !important;
+  }
+
+  .dark .dashboard-inner-row {
+    background: #0f1520 !important;
+    border-color: #263244 !important;
+    color: #ffffff !important;
   }
 
   .app-bottom-nav {
