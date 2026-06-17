@@ -179,9 +179,11 @@ function isBlockHeading(node: Element) {
 }
 
 function waitWithTimeout<T>(promise: Promise<T>, ms: number, label: string) {
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
-    promise.finally(() => clearTimeout(timer)),
+    promise.finally(() => {
+      if (timer) clearTimeout(timer);
+    }),
     new Promise<T>((_, reject) => {
       timer = setTimeout(() => reject(new Error(label)), ms);
     }),
