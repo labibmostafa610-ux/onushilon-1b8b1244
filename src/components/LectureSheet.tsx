@@ -40,21 +40,15 @@ export function LectureSheet({
       const res = await fetchSheet({ data: { subject, chapter } });
       setMarkdown(res.markdown);
       toast.success("লেকচার শিট প্রস্তুত");
-    } catch (e: any) {
-      toast.error(e?.message ?? "শিট তৈরি করা যায়নি");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "শিট তৈরি করা যায়নি");
     } finally {
       setLoading(false);
     }
   }
 
   if (markdown) {
-    return (
-      <LectureSheetViewer
-        title={chapter}
-        content={markdown}
-        onBack={() => setMarkdown("")}
-      />
-    );
+    return <LectureSheetViewer title={chapter} content={markdown} onBack={() => setMarkdown("")} />;
   }
 
   return (

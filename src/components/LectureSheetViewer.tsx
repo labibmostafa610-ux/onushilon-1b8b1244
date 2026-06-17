@@ -48,7 +48,9 @@ function preprocessContent(md: string) {
       for (let i = 0; i < answers.length; i += COLS) {
         const slice = answers.slice(i, i + COLS);
         while (slice.length < COLS) slice.push({ num: "", ans: "" });
-        rows.push("| " + slice.map((a) => (a.num ? `**${a.num}.** ${a.ans}` : " ")).join(" | ") + " |");
+        rows.push(
+          "| " + slice.map((a) => (a.num ? `**${a.num}.** ${a.ans}` : " ")).join(" | ") + " |",
+        );
       }
       answerKey = "\n\n## উত্তরমালা (Answer Key)\n\n" + [header, sep, ...rows].join("\n") + "\n";
     }
@@ -62,9 +64,13 @@ function preprocessContent(md: string) {
 /* ------------------------------- decoration ------------------------------ */
 
 function textFrom(children: React.ReactNode): string {
-  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (typeof children === "string" || typeof children === "number") {
+    return String(children);
+  }
   if (Array.isArray(children)) return children.map(textFrom).join("");
-  if (React.isValidElement<{ children?: React.ReactNode }>(children)) return textFrom(children.props.children);
+  if (React.isValidElement<{ children?: React.ReactNode }>(children)) {
+    return textFrom(children.props.children);
+  }
   return "";
 }
 
@@ -77,6 +83,11 @@ function goldStars(count: number, keyPrefix: string) {
     </span>
   );
 }
+
+type MarkdownComponentProps = {
+  children?: React.ReactNode;
+  inline?: boolean;
+};
 
 function decorateText(text: string) {
   return text.split(/(⭐{1,5}|★{1,5})/g).map((part, i) => {
@@ -97,28 +108,176 @@ function decorate(children: React.ReactNode): React.ReactNode {
 }
 
 const markdownComponents = {
-  h1: ({ children }: any) => <h1 className="pdf-h1">{decorate(children)}</h1>,
-  h2: ({ children }: any) => <h2 className="pdf-h2">{decorate(children)}</h2>,
-  h3: ({ children }: any) => <h3 className="pdf-h3">{decorate(children)}</h3>,
-  p: ({ children }: any) => <p className="pdf-p">{decorate(children)}</p>,
-  li: ({ children }: any) => <li className="pdf-li">{decorate(children)}</li>,
-  ul: ({ children }: any) => <ul className="pdf-ul">{children}</ul>,
-  ol: ({ children }: any) => <ol className="pdf-ol">{children}</ol>,
-  strong: ({ children }: any) => <strong className="pdf-strong">{decorate(children)}</strong>,
-  em: ({ children }: any) => <em className="pdf-em">{decorate(children)}</em>,
-  blockquote: ({ children }: any) => <blockquote className="pdf-quote">{children}</blockquote>,
-  table: ({ children }: any) => <table className="pdf-table">{children}</table>,
-  th: ({ children }: any) => <th>{decorate(children)}</th>,
-  td: ({ children }: any) => <td>{decorate(children)}</td>,
-  code: ({ inline, children }: any) => (
+  h1: ({ children }: MarkdownComponentProps) => <h1 className="pdf-h1">{decorate(children)}</h1>,
+  h2: ({ children }: MarkdownComponentProps) => <h2 className="pdf-h2">{decorate(children)}</h2>,
+  h3: ({ children }: MarkdownComponentProps) => <h3 className="pdf-h3">{decorate(children)}</h3>,
+  p: ({ children }: MarkdownComponentProps) => <p className="pdf-p">{decorate(children)}</p>,
+  li: ({ children }: MarkdownComponentProps) => <li className="pdf-li">{decorate(children)}</li>,
+  ul: ({ children }: MarkdownComponentProps) => <ul className="pdf-ul">{children}</ul>,
+  ol: ({ children }: MarkdownComponentProps) => <ol className="pdf-ol">{children}</ol>,
+  strong: ({ children }: MarkdownComponentProps) => (
+    <strong className="pdf-strong">{decorate(children)}</strong>
+  ),
+  em: ({ children }: MarkdownComponentProps) => <em className="pdf-em">{decorate(children)}</em>,
+  blockquote: ({ children }: MarkdownComponentProps) => (
+    <blockquote className="pdf-quote">{children}</blockquote>
+  ),
+  table: ({ children }: MarkdownComponentProps) => <table className="pdf-table">{children}</table>,
+  th: ({ children }: MarkdownComponentProps) => <th>{decorate(children)}</th>,
+  td: ({ children }: MarkdownComponentProps) => <td>{decorate(children)}</td>,
+  code: ({ inline, children }: MarkdownComponentProps) => (
     <code className={inline ? "pdf-code-inline" : "pdf-code-block"}>{children}</code>
   ),
   hr: () => <hr className="pdf-hr" />,
 };
 
+/* ---------------------------- fast pdf engine ---------------------------- */
+
+const A4_PX_W = 794;
+const A4_PX_H = 1123;
+const PDF_TIME_LIMIT_MS = 56_000;
+
+const EXPORT_PAGE_CSS = `
+  .pdf-export-host, .pdf-export-host * { box-sizing: border-box; color: #111827 !important; border-color: #94a3b8 !important; box-shadow: none !important; }
+  .pdf-export-page { width: 794px; height: 1123px; overflow: hidden; background: #ffffff; padding: 22px 24px 24px; font-family: 'Hind Siliguri', 'Noto Sans Bengali', Arial, sans-serif; }
+  .pdf-export-page + .pdf-export-page { margin-top: 12px; }
+  .pdf-export-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px; height: 1077px; }
+  .pdf-export-col, .pdf-export-single { min-width: 0; height: 1077px; overflow: hidden; }
+  .pdf-export-single { width: 100%; }
+  .pdf-h1 { font-size: 19px; line-height: 1.18; color:#0b1f4d !important; border-bottom:2px solid #0b1f4d; padding-bottom:4px; margin:0 0 7px; }
+  .pdf-h2 { font-size: 13.2px; line-height: 1.18; color:#0b1f4d !important; background:#e8efff !important; border-left:4px solid #2563eb !important; padding:4px 6px; margin:7px 0 5px; break-after: avoid; }
+  .pdf-h3 { font-size: 11.8px; line-height: 1.18; color:#1e3a8a !important; margin:5px 0 3px; break-after: avoid; }
+  .pdf-p { margin: 2px 0; font-size: 10.4px; line-height: 1.34; }
+  .pdf-li { margin: 1px 0; font-size: 10.2px; line-height: 1.28; }
+  .pdf-ul, .pdf-ol { margin: 2px 0 4px 14px; padding:0; }
+  .pdf-strong { color:#b91c1c !important; font-weight: 700; }
+  .pdf-em { color:#047857 !important; font-style: normal; font-weight: 700; }
+  .pdf-quote { background:#fff7ed !important; border-left:3px solid #f59e0b !important; padding:4px 6px; margin:4px 0; font-size:10.2px; line-height:1.3; }
+  .pdf-table { width:100%; border-collapse: collapse; table-layout: fixed; font-size: 8.8px; line-height:1.15; margin: 4px 0; }
+  .pdf-table th, .pdf-table td { border: 1px solid #94a3b8 !important; padding: 2px 3px; vertical-align: top; word-break: break-word; }
+  .pdf-table th { background:#dbeafe !important; color:#0b1f4d !important; font-weight:700; }
+  .pdf-hr { border:0; border-top:1px dashed #94a3b8 !important; margin:5px 0; }
+  .pdf-code-inline { font-family: monospace; background:#f1f5f9 !important; padding:0 2px; border-radius:2px; font-size:9.5px; }
+  .lecture-gold-stars { color:#f59e0b !important; display:inline-flex; gap:1px; vertical-align:-1px; }
+  .lecture-star-icon { width:10px; height:10px; }
+  .katex { font-size: 0.96em !important; }
+`;
+
+function safeFilename(name: string) {
+  return `${name
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, "_")
+    .slice(0, 80)}_Lecture_Sheet.pdf`;
+}
+
+function isAnswerKeyHeading(node: Element) {
+  return node.tagName === "H2" && /উত্তরমালা|Answer\s*Key/i.test(node.textContent ?? "");
+}
+
+function isBlockHeading(node: Element) {
+  return /^H[1-3]$/.test(node.tagName);
+}
+
+function waitWithTimeout<T>(promise: Promise<T>, ms: number, label: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise.finally(() => {
+      if (timer) clearTimeout(timer);
+    }),
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label)), ms);
+    }),
+  ]);
+}
+
+async function waitForFonts() {
+  const fonts = document.fonts;
+  if (!fonts?.ready) return;
+  await waitWithTimeout(fonts.ready, 1800, "Font loading skipped").catch(() => undefined);
+}
+
+function buildPaginatedExport(source: HTMLElement) {
+  const host = document.createElement("div");
+  host.className = "pdf-export-host";
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText =
+    "position:absolute;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;";
+  const style = document.createElement("style");
+  style.textContent = EXPORT_PAGE_CSS;
+  host.appendChild(style);
+  document.body.appendChild(host);
+
+  type PageMode = "columns" | "single";
+  let mode: PageMode = "columns";
+  let columns: HTMLElement[] = [];
+  let activeCol = 0;
+
+  const createPage = (nextMode: PageMode) => {
+    mode = nextMode;
+    activeCol = 0;
+    const page = document.createElement("section");
+    page.className = `pdf-export-page pdf-export-${nextMode}-page`;
+    if (nextMode === "columns") {
+      const grid = document.createElement("div");
+      grid.className = "pdf-export-columns";
+      const left = document.createElement("div");
+      const right = document.createElement("div");
+      left.className = "pdf-export-col";
+      right.className = "pdf-export-col";
+      grid.append(left, right);
+      page.appendChild(grid);
+      columns = [left, right];
+    } else {
+      const single = document.createElement("div");
+      single.className = "pdf-export-single";
+      page.appendChild(single);
+      columns = [single];
+    }
+    host.appendChild(page);
+  };
+
+  const addToCurrentPage = (node: Element) => {
+    const clone = node.cloneNode(true) as HTMLElement;
+    let target = columns[activeCol];
+
+    if (isBlockHeading(clone) && target.scrollHeight > target.clientHeight - 95) {
+      if (mode === "columns" && activeCol === 0) activeCol = 1;
+      else createPage(mode);
+      target = columns[activeCol];
+    }
+
+    target.appendChild(clone);
+    if (target.scrollHeight <= target.clientHeight + 2 || target.childElementCount <= 1) return;
+
+    target.removeChild(clone);
+    if (mode === "columns" && activeCol === 0) {
+      activeCol = 1;
+    } else {
+      createPage(mode);
+    }
+    columns[activeCol].appendChild(clone);
+  };
+
+  createPage("columns");
+  Array.from(source.children).forEach((node) => {
+    if (!(node instanceof Element)) return;
+    if (isAnswerKeyHeading(node)) createPage("single");
+    addToCurrentPage(node);
+  });
+
+  return {
+    host,
+    pages: Array.from(host.querySelectorAll<HTMLElement>(".pdf-export-page")),
+  };
+}
+
 /* --------------------------------- viewer -------------------------------- */
 
-export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, content, onBack }) => {
+export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
+  title,
+  content,
+  onBack,
+}) => {
   const processed = useMemo(() => preprocessContent(content), [content]);
   const [downloading, setDownloading] = useState(false);
   const [done, setDone] = useState(false);
@@ -127,23 +286,64 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
   async function handleDirectDownload() {
     if (!hiddenRef.current || downloading) return;
     setDownloading(true);
+    setDone(false);
+    let exportHost: HTMLElement | null = null;
     try {
-      const html2pdf = (await import("html2pdf.js")).default;
-      const filename = `${title.replace(/\s+/g, "_")}_Lecture_Sheet.pdf`;
-      const opt: any = {
-        margin: [12, 10, 14, 10],
-        filename,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"] },
+      await waitForFonts();
+      const [{ jsPDF }, { default: html2canvas }] = await Promise.all([
+        import("jspdf"),
+        import("html2canvas"),
+      ]);
+      const built = buildPaginatedExport(hiddenRef.current);
+      exportHost = built.host;
+
+      if (!built.pages.length) throw new Error("PDF content is empty");
+
+      const pdf = new jsPDF({
+        unit: "mm",
+        format: "a4",
+        orientation: "portrait",
+        compress: true,
+      });
+      const renderAllPages = async () => {
+        for (let i = 0; i < built.pages.length; i += 1) {
+          const canvas = await html2canvas(built.pages[i], {
+            scale: 1.15,
+            backgroundColor: "#ffffff",
+            useCORS: true,
+            logging: false,
+            removeContainer: true,
+            windowWidth: A4_PX_W,
+            windowHeight: A4_PX_H,
+            onclone: (doc) => {
+              const safe = doc.createElement("style");
+              safe.textContent = `
+                * { color: #111827 !important; border-color: #94a3b8 !important; text-shadow: none !important; box-shadow: none !important; }
+                .pdf-export-page { background: #ffffff !important; }
+                .pdf-h2 { background: #e8efff !important; }
+                .pdf-table th { background: #dbeafe !important; }
+                .pdf-quote { background: #fff7ed !important; }
+              `;
+              doc.head.appendChild(safe);
+            },
+          });
+          const img = canvas.toDataURL("image/jpeg", 0.84);
+          if (i > 0) pdf.addPage("a4", "portrait");
+          pdf.addImage(img, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+          canvas.width = 1;
+          canvas.height = 1;
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
       };
-      await html2pdf().from(hiddenRef.current).set(opt).save();
+
+      await waitWithTimeout(renderAllPages(), PDF_TIME_LIMIT_MS, "PDF timed out");
+      pdf.save(safeFilename(title));
       setDone(true);
     } catch (err) {
       console.error("PDF export failed", err);
-      alert("PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।");
+      alert("PDF তৈরি করা যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");
     } finally {
+      exportHost?.remove();
       setDownloading(false);
     }
   }
@@ -215,7 +415,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
           .pdf-root .pdf-h1 { font-size: 22px; color:#0b1f4d; border-bottom:2px solid #0b1f4d; padding-bottom:6px; margin:8px 0 10px; }
           .pdf-root .pdf-h2 { font-size: 16px; color:#0b1f4d; background:#eef2ff; border-left:4px solid #0b1f4d; padding:5px 8px; margin:14px 0 8px; page-break-after: avoid; }
           .pdf-root .pdf-h3 { font-size: 14px; color:#1e3a8a; margin:8px 0 4px; page-break-after: avoid; }
-          .pdf-root .pdf-p { margin: 3px 0; font-size: 12.5px; }
+          .pdf-root .pdf-p { margin: 3px 0; font-size: 12.5px; white-space: pre-wrap; }
           .pdf-root .pdf-strong { color:#b91c1c; }
           .pdf-root .pdf-em { color:#047857; font-style: normal; font-weight: 600; }
           .pdf-root .pdf-ul, .pdf-root .pdf-ol { margin: 4px 0 6px 20px; padding:0; }
