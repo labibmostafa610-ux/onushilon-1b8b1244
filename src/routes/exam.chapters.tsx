@@ -128,7 +128,7 @@ function ChaptersPage() {
       try {
         const res = await getRandomMcqs({ data: { chapterIds: picked, count: Math.min(quota * 3, 1000) } });
         const rows = (res?.questions ?? []).filter((r: any) => hasRealOptionsRaw(r));
-        let unseen = pickUnseenShuffled(
+        let unseen = pickUnseenShuffled<{ id: string; raw: any }>(
           rows.map((r: any) => ({ id: String(r.id), raw: r })),
           seenIds,
           quota,
@@ -136,7 +136,7 @@ function ChaptersPage() {
         if (unseen.length === 0 && rows.length > 0 && seenIds.length > 0) {
           clearSeenIds(userKey, subject.id);
           seenIds = [];
-          unseen = pickUnseenShuffled(
+          unseen = pickUnseenShuffled<{ id: string; raw: any }>(
             rows.map((r: any) => ({ id: String(r.id), raw: r })),
             seenIds,
             quota,

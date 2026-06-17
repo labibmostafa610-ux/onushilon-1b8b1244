@@ -121,7 +121,7 @@ function PracticeChapterPage() {
       try {
         const res = await getRandomMcqs({ data: { chapterIds: picked, count: targetCount } });
         const rows = (res?.questions ?? []).filter((r: any) => hasRealOptionsRaw(r));
-        let unseen = pickUnseenShuffled(
+        let unseen = pickUnseenShuffled<{ id: string; raw: any }>(
           rows.map((r: any) => ({ id: String(r.id), raw: r })),
           seenIds,
           targetCount,
@@ -131,7 +131,7 @@ function PracticeChapterPage() {
           clearSeenIds(userKey, subject.id);
           seenIds = [];
           didReset = true;
-          unseen = pickUnseenShuffled(
+          unseen = pickUnseenShuffled<{ id: string; raw: any }>(
             rows.map((r: any) => ({ id: String(r.id), raw: r })),
             seenIds,
             targetCount,
