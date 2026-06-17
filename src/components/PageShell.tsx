@@ -14,7 +14,7 @@ interface PageShellProps {
 export function PageShell({ children, title, greeting, banner }: PageShellProps) {
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/92 backdrop-blur-xl">
         <div className="mx-auto flex max-w-md items-center justify-between gap-3 px-5 py-3">
           <Logo size="sm" />
           {greeting && (
@@ -28,7 +28,7 @@ export function PageShell({ children, title, greeting, banner }: PageShellProps)
       <main className="py-6">
         <div className="mx-auto max-w-md px-5">
           {title && (
-            <h1 className="mb-5 text-3xl font-bold text-foreground leading-tight">{title}</h1>
+            <h1 className="mb-5 text-3xl font-extrabold text-foreground leading-tight tracking-normal">{title}</h1>
           )}
           {banner && <div className="mb-5">{banner}</div>}
           {children}
