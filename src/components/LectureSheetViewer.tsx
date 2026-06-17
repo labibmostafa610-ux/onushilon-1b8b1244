@@ -262,7 +262,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
     let exportHost: HTMLElement | null = null;
     try {
       await waitForFonts();
-      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([import("jspdf"), import("html2canvas")]);
+      const [{ jsPDF }, { default: html2canvas }] = await Promise.all([import("jspdf"), import("html2canvas")]);
       const built = buildPaginatedExport(hiddenRef.current);
       exportHost = built.host;
 
@@ -379,7 +379,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
           .pdf-root .pdf-h1 { font-size: 22px; color:#0b1f4d; border-bottom:2px solid #0b1f4d; padding-bottom:6px; margin:8px 0 10px; }
           .pdf-root .pdf-h2 { font-size: 16px; color:#0b1f4d; background:#eef2ff; border-left:4px solid #0b1f4d; padding:5px 8px; margin:14px 0 8px; page-break-after: avoid; }
           .pdf-root .pdf-h3 { font-size: 14px; color:#1e3a8a; margin:8px 0 4px; page-break-after: avoid; }
-          .pdf-root .pdf-p { margin: 3px 0; font-size: 12.5px; }
+          .pdf-root .pdf-p { margin: 3px 0; font-size: 12.5px; white-space: pre-wrap; }
           .pdf-root .pdf-strong { color:#b91c1c; }
           .pdf-root .pdf-em { color:#047857; font-style: normal; font-weight: 600; }
           .pdf-root .pdf-ul, .pdf-root .pdf-ol { margin: 4px 0 6px 20px; padding:0; }
