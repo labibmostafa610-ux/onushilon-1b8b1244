@@ -18,12 +18,14 @@ export const listRevisionSyllabus = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+type Json = string | number | boolean | null | { [k: string]: Json } | Json[];
 type UpsertRow = {
   client_id: string;
   name: string;
-  chapters: unknown;
-  routine: unknown;
+  chapters: Json;
+  routine: Json;
 };
+
 
 export const upsertRevisionSyllabus = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
