@@ -17,6 +17,7 @@ import {
   FileText,
   ChevronDown,
   X,
+  BookOpen,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BottomNav } from "@/components/BottomNav";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { LectureSheet } from "@/components/LectureSheet";
 
 export const Route = createFileRoute("/teachers-content")({
   head: () => ({
@@ -293,6 +295,7 @@ function formatTime(sec: number) {
 // ───────────────────────── Page ─────────────────────────
 
 function TeachersContentPage() {
+  const [tab, setTab] = useState<"lecture" | "exam">("lecture");
   const [status, setStatus] = useState<RoomStatus>("idle");
   const [roomCode, setRoomCode] = useState<string>("");
 
@@ -525,32 +528,57 @@ function TeachersContentPage() {
                 শিক্ষকের বিষয়বস্তু
               </h1>
               <p className="truncate text-[12px] text-muted-foreground sm:text-[13px]">
-                স্বয়ংক্রিয় পরীক্ষা তৈরি ও লাইভ মূল্যায়ন কেন্দ্র
+                লেকচার শিট ও লাইভ এক্সাম রুম
               </p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
-            <Button
-              onClick={openConfigurator}
-              className="gap-1.5 bg-primary text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md hover:-translate-y-[1px]"
-              size="sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">নতুন এক্সাম রুম তৈরি করো</span>
-              <span className="sm:hidden">নতুন রুম</span>
-            </Button>
+            {tab === "exam" && (
+              <Button
+                onClick={openConfigurator}
+                className="gap-1.5 bg-primary text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:shadow-md hover:-translate-y-[1px]"
+                size="sm"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">নতুন এক্সাম রুম তৈরি করো</span>
+                <span className="sm:hidden">নতুন রুম</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {status === "idle" ? (
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+        <div className="mb-5 inline-flex rounded-xl border border-border bg-card p-1 shadow-sm">
+          {([
+            { id: "lecture", label: "লেকচার শিট", icon: BookOpen },
+            { id: "exam", label: "এক্সাম রুম", icon: FileText },
+          ] as const).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all",
+                tab === id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "lecture" ? (
+          <LectureSheet subjects={SUBJECTS} chaptersBySubject={CHAPTERS_BY_SUBJECT} />
+        ) : status === "idle" ? (
           <EmptyHero onStart={openConfigurator} />
         ) : (
           <>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[35%_minmax(0,1fr)]">
-              {/* Left: configuration */}
               <ConfigCard
                 classLevel={classLevel}
                 setClassLevel={setClassLevel}
@@ -568,8 +596,6 @@ function TeachersContentPage() {
                 generating={generating}
                 onGenerate={handleGenerate}
               />
-
-              {/* Right: paper preview */}
               <PaperPreview
                 questions={questions}
                 roomCode={roomCode}
@@ -583,7 +609,6 @@ function TeachersContentPage() {
               />
             </div>
 
-            {/* Bottom: live analytics */}
             {(status === "active_live" || status === "completed") && (
               <LiveAnalytics
                 ranked={ranked}
