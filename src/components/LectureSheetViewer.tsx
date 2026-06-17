@@ -116,6 +116,137 @@ const markdownComponents = {
   hr: () => <hr className="pdf-hr" />,
 };
 
+/* ---------------------------- fast pdf engine ---------------------------- */
+
+const A4_PX_W = 794;
+const A4_PX_H = 1123;
+const PDF_TIME_LIMIT_MS = 56_000;
+
+const EXPORT_PAGE_CSS = `
+  .pdf-export-host, .pdf-export-host * { box-sizing: border-box; color: #111827 !important; border-color: #94a3b8 !important; box-shadow: none !important; }
+  .pdf-export-page { width: 794px; height: 1123px; overflow: hidden; background: #ffffff; padding: 22px 24px 24px; font-family: 'Hind Siliguri', 'Noto Sans Bengali', Arial, sans-serif; }
+  .pdf-export-page + .pdf-export-page { margin-top: 12px; }
+  .pdf-export-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px; height: 1077px; }
+  .pdf-export-col, .pdf-export-single { min-width: 0; height: 1077px; overflow: hidden; }
+  .pdf-export-single { width: 100%; }
+  .pdf-h1 { font-size: 19px; line-height: 1.18; color:#0b1f4d !important; border-bottom:2px solid #0b1f4d; padding-bottom:4px; margin:0 0 7px; }
+  .pdf-h2 { font-size: 13.2px; line-height: 1.18; color:#0b1f4d !important; background:#e8efff !important; border-left:4px solid #2563eb !important; padding:4px 6px; margin:7px 0 5px; break-after: avoid; }
+  .pdf-h3 { font-size: 11.8px; line-height: 1.18; color:#1e3a8a !important; margin:5px 0 3px; break-after: avoid; }
+  .pdf-p { margin: 2px 0; font-size: 10.4px; line-height: 1.34; }
+  .pdf-li { margin: 1px 0; font-size: 10.2px; line-height: 1.28; }
+  .pdf-ul, .pdf-ol { margin: 2px 0 4px 14px; padding:0; }
+  .pdf-strong { color:#b91c1c !important; font-weight: 700; }
+  .pdf-em { color:#047857 !important; font-style: normal; font-weight: 700; }
+  .pdf-quote { background:#fff7ed !important; border-left:3px solid #f59e0b !important; padding:4px 6px; margin:4px 0; font-size:10.2px; line-height:1.3; }
+  .pdf-table { width:100%; border-collapse: collapse; table-layout: fixed; font-size: 8.8px; line-height:1.15; margin: 4px 0; }
+  .pdf-table th, .pdf-table td { border: 1px solid #94a3b8 !important; padding: 2px 3px; vertical-align: top; word-break: break-word; }
+  .pdf-table th { background:#dbeafe !important; color:#0b1f4d !important; font-weight:700; }
+  .pdf-hr { border:0; border-top:1px dashed #94a3b8 !important; margin:5px 0; }
+  .pdf-code-inline { font-family: monospace; background:#f1f5f9 !important; padding:0 2px; border-radius:2px; font-size:9.5px; }
+  .lecture-gold-stars { color:#f59e0b !important; display:inline-flex; gap:1px; vertical-align:-1px; }
+  .lecture-star-icon { width:10px; height:10px; }
+  .katex { font-size: 0.96em !important; }
+`;
+
+function safeFilename(name: string) {
+  return `${name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80)}_Lecture_Sheet.pdf`;
+}
+
+function isAnswerKeyHeading(node: Element) {
+  return node.tagName === "H2" && /উত্তরমালা|Answer\s*Key/i.test(node.textContent ?? "");
+}
+
+function isBlockHeading(node: Element) {
+  return /^H[1-3]$/.test(node.tagName);
+}
+
+function waitWithTimeout<T>(promise: Promise<T>, ms: number, label: string) {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label)), ms);
+    }),
+  ]);
+}
+
+async function waitForFonts() {
+  const fonts = document.fonts;
+  if (!fonts?.ready) return;
+  await waitWithTimeout(fonts.ready, 1800, "Font loading skipped").catch(() => undefined);
+}
+
+function buildPaginatedExport(source: HTMLElement) {
+  const host = document.createElement("div");
+  host.className = "pdf-export-host";
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:absolute;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none;";
+  const style = document.createElement("style");
+  style.textContent = EXPORT_PAGE_CSS;
+  host.appendChild(style);
+  document.body.appendChild(host);
+
+  type PageMode = "columns" | "single";
+  let mode: PageMode = "columns";
+  let columns: HTMLElement[] = [];
+  let activeCol = 0;
+
+  const createPage = (nextMode: PageMode) => {
+    mode = nextMode;
+    activeCol = 0;
+    const page = document.createElement("section");
+    page.className = `pdf-export-page pdf-export-${nextMode}-page`;
+    if (nextMode === "columns") {
+      const grid = document.createElement("div");
+      grid.className = "pdf-export-columns";
+      const left = document.createElement("div");
+      const right = document.createElement("div");
+      left.className = "pdf-export-col";
+      right.className = "pdf-export-col";
+      grid.append(left, right);
+      page.appendChild(grid);
+      columns = [left, right];
+    } else {
+      const single = document.createElement("div");
+      single.className = "pdf-export-single";
+      page.appendChild(single);
+      columns = [single];
+    }
+    host.appendChild(page);
+  };
+
+  const addToCurrentPage = (node: Element) => {
+    const clone = node.cloneNode(true) as HTMLElement;
+    let target = columns[activeCol];
+
+    if (isBlockHeading(clone) && target.scrollHeight > target.clientHeight - 95) {
+      if (mode === "columns" && activeCol === 0) activeCol = 1;
+      else createPage(mode);
+      target = columns[activeCol];
+    }
+
+    target.appendChild(clone);
+    if (target.scrollHeight <= target.clientHeight + 2 || target.childElementCount <= 1) return;
+
+    target.removeChild(clone);
+    if (mode === "columns" && activeCol === 0) {
+      activeCol = 1;
+    } else {
+      createPage(mode);
+    }
+    columns[activeCol].appendChild(clone);
+  };
+
+  createPage("columns");
+  Array.from(source.children).forEach((node) => {
+    if (!(node instanceof Element)) return;
+    if (isAnswerKeyHeading(node)) createPage("single");
+    addToCurrentPage(node);
+  });
+
+  return { host, pages: Array.from(host.querySelectorAll<HTMLElement>(".pdf-export-page")) };
+}
+
 /* --------------------------------- viewer -------------------------------- */
 
 export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, content, onBack }) => {
