@@ -528,7 +528,7 @@ function TeachersContentPage() {
                 শিক্ষকের বিষয়বস্তু
               </h1>
               <p className="truncate text-[12px] text-muted-foreground sm:text-[13px]">
-                স্বয়ংক্রিয় পরীক্ষা তৈরি ও লাইভ মূল্যায়ন কেন্দ্র
+                লেকচার শিট ও লাইভ এক্সাম রুম
               </p>
             </div>
           </div>
