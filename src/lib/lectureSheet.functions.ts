@@ -1,4 +1,4 @@
-// Lecture Sheet generator — structured multi-page admission-grade markdown.
+// Lecture Sheet generator — structured high-density admission-grade markdown.
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
 import { z } from "zod";
@@ -19,49 +19,68 @@ Chapter: ${chapter}
 
 OUTPUT CONTRACT (STRICT):
 - Output raw Markdown only. Do NOT wrap the whole sheet in code fences.
-- Separate pages with a line containing exactly: <!-- PAGE -->
+- Separate major sections with a line containing exactly: <!-- PAGE -->
 - Math: inline $...$ and display $$...$$ (KaTeX). Never raw LaTeX without delimiters.
-- Diagrams/graphs (only when truly useful): fenced \`\`\`svg blocks only, with high-contrast labels. Never use mermaid.
+- Diagrams (only when truly useful): fenced \`\`\`svg blocks only.
 - End the final line with exactly: <!-- COMPLETE_LECTURE_SHEET -->
-- Generate sequentially: Page 1 index first, then concept deep-dive pages, then CQ page, then MCQ practice page. Do not stop mid-sentence.
+- NEVER skip topics. NEVER stop mid-generation. Complete every page in one response.
 
-STRUCTURE (keep it tight — quality over volume):
+STRUCTURE (HIGH DENSITY — quality + completeness):
 
 # ${chapter}
 
 ## কনসেপ্ট ইনডেক্স
 A short 1-sentence intro, then a markdown table: ক্রম | কনসেপ্ট | গুরুত্ব
-List 5–6 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
+List 6–8 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
 
 <!-- PAGE -->
 
-For EACH concept (5–6 total), one page:
+For EACH concept (6–8 total), one block:
 
 ## কনসেপ্ট {n}: {Name}
 ### তত্ত্ব ও সূত্র
-Concise Bengali theory, key formulas in $$...$$, units, and 2–3 highlighted shortcut lines using bold text.
+Concise Bengali theory, key formulas in $$...$$, units, and 2–3 highlighted shortcut lines using **bold**.
 ### উদাহরণ
 2 worked problems: **প্রশ্ন:** … **সমাধান:** … **উত্তর:** …
 
-<!-- PAGE --> after each concept.
+<!-- PAGE --> AFTER every concept block.
 
 ## সৃজনশীল প্রশ্ন (CQ)
-6 board-style CQ with উদ্দীপক + ক/খ/গ/ঘ. End with **(উৎস: …)**.
+EXACTLY 15 board-style CQ, numbered **১.** through **১৫.**.
+Each CQ has a short উদ্দীপক (2–3 lines), then sub-questions.
+CRITICAL FORMAT — every sub-letter MUST start on its OWN line (never inline paragraph):
+
+**১.** উদ্দীপক: …
+
+ক) প্রশ্ন … (১)
+খ) প্রশ্ন … (২)
+গ) প্রশ্ন … (৩)
+ঘ) প্রশ্ন … (৪)
+
+(Blank line, then next CQ.) End the section with **(উৎস: …)** if relevant.
 
 <!-- PAGE -->
 
 ## বহুনির্বাচনী প্রশ্ন (MCQ)
-Exactly 30 high-quality MCQs, numbered 1–30:
-**1.** প্রশ্ন …
-   - (ক) … - (খ) … - (গ) … - (ঘ) …
-   **উত্তর:** (গ)
+EXACTLY 150 high-quality MCQs, numbered **1.** through **150.**, ONE per block.
+Format strictly:
+
+**1.** প্রশ্ন এক লাইনে …
+- (ক) অপশন
+- (খ) অপশন
+- (গ) অপশন
+- (ঘ) অপশন
+**উত্তর:** (গ)
+
+The frontend will automatically strip every "**উত্তর:** (X)" line and rebuild a compact Answer Key grid at the very end — but you MUST still include the **উত্তর:** line on every MCQ so the parser can collect it. Do NOT add a separate answer page yourself.
 
 RULES:
 - Bengali throughout; keep standard English technical terms.
 - No meta talk, no "আশা করি", no mention of AI.
-- Never wrap whole output in \`\`\`markdown.
+- Never wrap the whole output in \`\`\`markdown.
 - Page separator exactly: <!-- PAGE -->
-- Be concise but complete — do not pad. Finish the full sheet in one response and include the completion marker.
+- Compact and dense — short paragraphs, no padding, no filler sentences.
+- Complete EVERY page (Index → 6–8 Concepts → 15 CQ → 150 MCQ) and end with <!-- COMPLETE_LECTURE_SHEET -->.
 `.trim();
 }
 
@@ -73,7 +92,7 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
 
     const gateway = createLovableAiGatewayProvider(apiKey);
     const system = buildSystem(data.subject, data.chapter);
-    const prompt = `Generate the complete lecture sheet now for "${data.chapter}" (${data.subject}). Follow the page contract exactly. Output raw Bengali markdown only. Treat this as a max_output_tokens=65536 complete sequential generation task; finish every page and end with <!-- COMPLETE_LECTURE_SHEET -->.`;
+    const prompt = `Generate the complete lecture sheet now for "${data.chapter}" (${data.subject}). Follow the contract exactly. Output raw Bengali markdown only. This is a max_output_tokens=65536 task — finish the full Index, 6–8 concepts, 15 CQ and 150 MCQ, and end with <!-- COMPLETE_LECTURE_SHEET -->. Do not stop early.`;
 
     async function tryModel(modelId: string) {
       const { text, finishReason } = await generateText({
@@ -81,11 +100,10 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
         system,
         prompt,
         maxOutputTokens: 65536,
-        temperature: 0.45,
+        temperature: 0.4,
       });
       let md = (text ?? "").trim();
       md = md.replace(/^```(?:markdown|md)?\s*/i, "").replace(/\s*```$/i, "").trim();
-      // Whitespace / near-empty guard
       if (md.replace(/\s+/g, "").length < 200) {
         throw new Error("Model returned empty/insufficient content");
       }
