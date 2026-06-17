@@ -155,92 +155,107 @@ const markdownComponents = {
 };
 
 /* --------------------------------- PDF ----------------------------------- */
+/* Lightweight print-stream pipeline: clone the rendered markdown HTML into a
+   hidden iframe with compact guidebook print CSS and trigger the native
+   "Save as PDF" dialog. No html2canvas, no jsPDF — compiles in milliseconds. */
 
-function classForPage(text: string): string {
-  // Use double-column layout for the dense CQ section.
-  if (/##\s*সৃজনশীল/.test(text)) return "lecture-pdf-page lecture-pdf-columns";
-  return "lecture-pdf-page";
-}
-
-async function exportPdf(rootEl: HTMLElement, filename: string) {
-  const A4_W = 210;
-  const A4_H = 297;
-  const MARGIN = 10;
-  const CONTENT_W = A4_W - MARGIN * 2;
-  const CONTENT_H = A4_H - MARGIN * 2;
-
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-
-  const sections = Array.from(rootEl.querySelectorAll<HTMLElement>("[data-pdf-section]"));
-  if (!sections.length) throw new Error("No content to export");
-
-  // Render each section to its own canvas, then slice across A4 pages.
-  // onclone injects a safe stylesheet so html2canvas never sees oklch/color-mix.
-  const renderOptions: Parameters<typeof html2canvas>[1] = {
-    scale: 2,
-    useCORS: true,
-    backgroundColor: "#131B2E",
-    logging: false,
-    onclone: (doc) => {
-      const style = doc.createElement("style");
-      style.textContent = `
-        * { color: #e5edf6 !important; border-color: #2a3550 !important;
-            background-image: none !important; box-shadow: none !important;
-            text-shadow: none !important; filter: none !important;
-            background-color: transparent !important; }
-        .lecture-export-root, .lecture-pdf-page { background-color: #131B2E !important; }
-        h1,h2,h3,h4,strong { color: #ffd166 !important; }
-        a { color: #7cc4ff !important; }
-        table, th, td { border-color: #2a3550 !important; }
-      `;
-      doc.head.appendChild(style);
-    },
-  };
-
-  let cursorY = MARGIN;
-  let firstSection = true;
-
-  for (const section of sections) {
-    const canvas = await html2canvas(section, renderOptions);
-    const pagePxH = (canvas.width * CONTENT_H) / CONTENT_W;
-    const imgH = (canvas.height * CONTENT_W) / canvas.width;
-
-    if (imgH <= CONTENT_H) {
-      if (!firstSection && cursorY + imgH > A4_H - MARGIN) {
-        pdf.addPage();
-        cursorY = MARGIN;
-      }
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", MARGIN, cursorY, CONTENT_W, imgH);
-      cursorY += imgH + 3;
-      firstSection = false;
-      continue;
-    }
-
-    // Section bigger than a page — slice vertically.
-    let sy = 0;
-    while (sy < canvas.height) {
-      if (!firstSection) {
-        pdf.addPage();
-        cursorY = MARGIN;
-      }
-      const sliceH = Math.min(pagePxH, canvas.height - sy);
-      const slice = document.createElement("canvas");
-      slice.width = canvas.width;
-      slice.height = sliceH;
-      const ctx = slice.getContext("2d")!;
-      ctx.fillStyle = "#131B2E";
-      ctx.fillRect(0, 0, slice.width, slice.height);
-      ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-      const sliceMm = (sliceH * CONTENT_W) / canvas.width;
-      pdf.addImage(slice.toDataURL("image/jpeg", 0.9), "JPEG", MARGIN, MARGIN, CONTENT_W, sliceMm);
-      cursorY = MARGIN + sliceMm + 3;
-      firstSection = false;
-      sy += sliceH;
-    }
+const PRINT_CSS = `
+  @page { size: A4; margin: 12mm 10mm; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+    font-size: 10.5pt; line-height: 1.45;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
+  .lecture-sheet-container { display: block; padding: 0; }
+  h1, h2, h3, h4 { color: #0b1f4d !important; margin: 6pt 0 4pt; break-after: avoid; page-break-after: avoid; }
+  h1 { font-size: 18pt; border-bottom: 2pt solid #0b1f4d; padding-bottom: 4pt; }
+  h2 { font-size: 13pt; background: #eef2ff; padding: 4pt 6pt; border-left: 3pt solid #0b1f4d; }
+  h3 { font-size: 11pt; color: #1e3a8a !important; }
+  p, li { font-size: 10pt; margin: 2pt 0; }
+  strong { color: #b91c1c !important; }
+  em { color: #047857 !important; font-style: normal; font-weight: 600; }
+  ul, ol { margin: 3pt 0 4pt 16pt; padding: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 4pt 0; }
+  th, td { border: 0.5pt solid #94a3b8; padding: 3pt 5pt; vertical-align: top; }
+  th { background: #e0e7ff; color: #0b1f4d; }
+  code { font-family: 'JetBrains Mono', monospace; font-size: 9pt; background: #f1f5f9; padding: 0 3pt; border-radius: 2pt; }
+  hr { border: 0; border-top: 0.5pt dashed #94a3b8; margin: 6pt 0; }
+  blockquote { background: #fff7ed; border-left: 3pt solid #f59e0b; padding: 4pt 6pt; margin: 4pt 0; }
 
-  pdf.save(filename);
+  /* CQ sub-questions ALWAYS stack vertically */
+  .lecture-pdf-page p { white-space: pre-wrap; }
+  .cq-sub-question { display: block !important; margin-left: 0 !important; margin-top: 4pt !important; }
+
+  /* Two-column dense layout for CQ pages */
+  .lecture-pdf-columns {
+    column-count: 2; column-gap: 6mm;
+  }
+  .lecture-pdf-columns > * { break-inside: avoid; page-break-inside: avoid; }
+  .lecture-pdf-columns h2 { column-span: all; }
+
+  /* Section page-breaks */
+  section.lecture-pdf-page { page-break-before: auto; break-inside: auto; padding: 0 0 4mm; }
+  section.lecture-pdf-page + section.lecture-pdf-page { page-break-before: always; }
+
+  /* Keep headings + question blocks intact */
+  h1, h2, h3 { break-inside: avoid !important; page-break-inside: avoid !important; }
+  table, blockquote { break-inside: avoid; page-break-inside: avoid; }
+
+  .nav-controls-class, .html2pdf__page-break-skip { display: none !important; }
+`;
+
+async function exportPdf(rootEl: HTMLElement, title: string) {
+  // Mark sub-question paragraphs so print CSS can stack them.
+  const clone = rootEl.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll("p").forEach((p) => {
+    if (/^[কখগঘ]\)/.test((p.textContent ?? "").trim())) {
+      p.classList.add("cq-sub-question");
+    }
+  });
+
+  const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8">
+<title>${title.replace(/[<>&]/g, "")}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>${PRINT_CSS}</style>
+</head><body><div class="lecture-sheet-container">${clone.innerHTML}</div>
+<script>
+  (function(){
+    function go(){ try { window.focus(); window.print(); } catch(e){} }
+    if (document.readyState === 'complete') setTimeout(go, 250);
+    else window.addEventListener('load', function(){ setTimeout(go, 250); });
+    // 30s hard safety: if print never fires, close anyway.
+    setTimeout(function(){ try { window.close(); } catch(e){} }, 30000);
+  })();
+<\/script></body></html>`;
+
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  document.body.appendChild(iframe);
+
+  await new Promise<void>((resolve) => {
+    const idoc = iframe.contentDocument!;
+    idoc.open();
+    idoc.write(html);
+    idoc.close();
+    const cleanup = () => { setTimeout(() => iframe.remove(), 1000); };
+    iframe.contentWindow?.addEventListener("afterprint", cleanup, { once: true });
+    // resolve quickly so spinner clears
+    setTimeout(resolve, 600);
+    // hard 30s budget
+    setTimeout(cleanup, 30000);
+  });
 }
+
 
 /* -------------------------------- viewer --------------------------------- */
 
