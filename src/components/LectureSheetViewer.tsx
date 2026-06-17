@@ -1,5 +1,7 @@
 import React, { useMemo } from "react";
 import { ArrowLeft, Download, CheckCircle2 } from "lucide-react";
+import { marked } from "marked";
+import katex from "katex";
 
 interface LectureSheetViewerProps {
   title: string;
@@ -12,9 +14,9 @@ function preprocessContent(md: string) {
     .replace(/^```(?:markdown|md)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .replace(/<!--\s*COMPLETE_LECTURE_SHEET\s*-->/gi, "")
-    .replace(/<!--\s*PAGE\s*-->/gi, "")
     .trim();
 
+  // Normalize MCQ option spacing
   cleaned = cleaned.replace(/([^\n])\s+(?=[কখগঘ]\))/g, "$1\n");
 
   const mcqIdx = cleaned.search(/^##\s*বহুনির্বাচনী/m);
@@ -46,17 +48,26 @@ function preprocessContent(md: string) {
         );
       }
       answerKey =
-        "\n\n## উত্তরমালা (Answer Key)\n\n" + [header, sep, ...rows].join("\n") + "\n";
+        "\n\n<!--PAGEBREAK-->\n\n## উত্তরমালা (Answer Key)\n\n" +
+        [header, sep, ...rows].join("\n") +
+        "\n";
     }
 
-    cleaned = before + mcqPart.trimEnd() + answerKey;
+    // Insert page break before MCQ section
+    cleaned = before.trimEnd() + "\n\n<!--PAGEBREAK-->\n\n" + mcqPart.trimEnd() + answerKey;
   }
+
+  // Insert page break before CQ section
+  cleaned = cleaned.replace(
+    /(^|\n)(##\s*সৃজনশীল[^\n]*)/m,
+    "$1<!--PAGEBREAK-->\n\n$2",
+  );
 
   return cleaned;
 }
 
 function safeFilename(name: string) {
-  return `${name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80)}_Lecture_Sheet.html`;
+  return `${name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80)}_Premium_Sheet.html`;
 }
 
 function escapeHtml(value: string) {
@@ -68,6 +79,44 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#039;");
 }
 
+// Render KaTeX expressions inside an HTML string. We extract math BEFORE markdown
+// parsing using placeholders so $ and \ don't get mangled, then re-inject.
+function extractMath(src: string): { text: string; tokens: string[] } {
+  const tokens: string[] = [];
+  const re = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)/g;
+  const text = src.replace(re, (_m, b1, b2, i1, i2) => {
+    const display = b1 ?? b2;
+    const inline = i1 ?? i2;
+    const expr = (display ?? inline ?? "").trim();
+    let html = "";
+    try {
+      html = katex.renderToString(expr, {
+        displayMode: display !== undefined,
+        throwOnError: false,
+        strict: "ignore",
+        output: "html",
+      });
+    } catch {
+      html = escapeHtml(expr);
+    }
+    tokens.push(html);
+    return `@@MATH${tokens.length - 1}@@`;
+  });
+  return { text, tokens };
+}
+
+function renderMarkdownWithMath(md: string): string {
+  const { text, tokens } = extractMath(md);
+  // Split on pagebreak markers to preserve them through marked
+  const parts = text.split(/<!--PAGEBREAK-->/g);
+  const htmlParts = parts.map((part) => {
+    let html = marked.parse(part, { async: false, gfm: true, breaks: false }) as string;
+    html = html.replace(/@@MATH(\d+)@@/g, (_m, i) => tokens[Number(i)] ?? "");
+    return `<section class="page">${html}</section>`;
+  });
+  return htmlParts.join("\n");
+}
+
 export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   title,
   content,
@@ -75,35 +124,151 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
 }) => {
   const processed = useMemo(() => preprocessContent(content), [content]);
 
-  const handleDirectStorageDownload = () => {
+  const handlePremiumSheetDownload = () => {
     try {
-      const rawHTMLTemplate = `
-<!DOCTYPE html>
+      const bodyHtml = renderMarkdownWithMath(processed);
+      const safeTitle = escapeHtml(title || "Lecture Sheet");
+
+      const styledTemplate = `<!DOCTYPE html>
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<title>${escapeHtml(title || "Lecture_Sheet")}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${safeTitle} — Premium Lecture Sheet</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 <style>
-  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #000000; background: #ffffff; line-height: 1.6; }
-  .book-wrapper { max-width: 900px; margin: 0 auto; columns: 2; column-gap: 40px; }
-  h1, h2, h3 { color: #047857; page-break-inside: avoid; break-inside: avoid; }
-  .lecture-content { white-space: pre-wrap; font-size: 14px; }
-  .cq-block { margin-bottom: 25px; page-break-inside: avoid; break-inside: avoid; border-bottom: 1px dashed #ccc; padding-bottom: 15px; }
-  .sub-question { display: block; margin-top: 6px; font-weight: bold; padding-left: 10px; }
-  .mcq-container { page-break-inside: avoid; break-inside: avoid; margin-bottom: 15px; }
-  .answer-matrix { display: grid; grid-template-columns: repeat(10, 1fr); gap: 10px; margin-top: 50px; page-break-before: always; }
-  .matrix-cell { border: 1px solid #000; padding: 5px; text-align: center; font-weight: bold; }
+  @page { size: A4; margin: 18mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background-color: #0B0F19;
+    color: #F3F4F6;
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', Tahoma, Arial, sans-serif;
+    line-height: 1.75;
+    font-size: 15px;
+    padding: 24px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet { max-width: 900px; margin: 0 auto; }
+  .cover {
+    text-align: center;
+    padding: 60px 20px 40px;
+    border: 1px solid #1F2937;
+    border-radius: 16px;
+    background: linear-gradient(160deg, #111827 0%, #0B0F19 100%);
+    margin-bottom: 28px;
+  }
+  .cover .brand {
+    color: #10B981;
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+  .cover h1 {
+    color: #10B981;
+    font-size: 32px;
+    margin: 0 0 14px;
+    border: none;
+    padding: 0;
+  }
+  .cover .sub { color: #9CA3AF; font-size: 14px; }
+  .page {
+    background: #0F172A;
+    border: 1px solid #1F2937;
+    border-radius: 14px;
+    padding: 32px;
+    margin-bottom: 24px;
+    page-break-after: always;
+    break-after: page;
+  }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  h1 {
+    color: #10B981;
+    border-bottom: 2px solid #10B981;
+    padding-bottom: 10px;
+    font-size: 26px;
+    margin-top: 0;
+  }
+  h2 {
+    color: #34D399;
+    margin-top: 28px;
+    font-size: 20px;
+    border-left: 4px solid #10B981;
+    padding-left: 12px;
+  }
+  h3 { color: #6EE7B7; font-size: 17px; margin-top: 22px; }
+  p { margin: 10px 0; color: #E5E7EB; }
+  strong { color: #FBBF24; }
+  em { color: #A7F3D0; }
+  ul, ol { padding-left: 24px; color: #E5E7EB; }
+  li { margin: 6px 0; }
+  blockquote {
+    border-left: 4px solid #10B981;
+    background: #111827;
+    margin: 16px 0;
+    padding: 12px 18px;
+    color: #D1D5DB;
+    border-radius: 0 8px 8px 0;
+  }
+  code {
+    background: #111827;
+    color: #FCD34D;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.92em;
+  }
+  pre {
+    background: #111827;
+    color: #E5E7EB;
+    padding: 14px;
+    border-radius: 8px;
+    overflow-x: auto;
+    border: 1px solid #1F2937;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    background: #111827;
+    border-radius: 8px;
+    overflow: hidden;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid #374151;
+    padding: 10px 12px;
+    text-align: left;
+    color: #E5E7EB;
+    vertical-align: top;
+  }
+  th { background-color: #10B981; color: #ffffff; font-weight: 600; }
+  tr:nth-child(even) td { background: #0F172A; }
+  hr { border: none; border-top: 1px dashed #374151; margin: 24px 0; }
+  a { color: #34D399; }
+  .katex { color: #F3F4F6; font-size: 1.05em; }
+  .katex-display { margin: 16px 0; overflow-x: auto; overflow-y: hidden; }
+  @media print {
+    body { background: #0B0F19; padding: 0; }
+    .page { border: none; border-radius: 0; margin: 0; padding: 0; }
+  }
 </style>
 </head>
 <body>
-  <div class="book-wrapper">
-    <h1 style="text-align: center; columns: 1; margin-bottom: 40px;">${escapeHtml(title || "Lecture Sheet")}</h1>
-    <div class="lecture-content">${escapeHtml(processed)}</div>
+  <div class="sheet">
+    <header class="cover">
+      <div class="brand">Onushilon · Lecture Sheet</div>
+      <h1>${safeTitle}</h1>
+      <div class="sub">সম্পূর্ণ গাইড — কনসেপ্ট · সৃজনশীল · বহুনির্বাচনী</div>
+    </header>
+    ${bodyHtml}
   </div>
 </body>
 </html>`;
 
-      const fileBlob = new Blob([rawHTMLTemplate], { type: "text/html;charset=utf-8" });
+      const fileBlob = new Blob([styledTemplate], { type: "text/html;charset=utf-8" });
       const downloadBlobUrl = URL.createObjectURL(fileBlob);
       const triggerLink = document.createElement("a");
       triggerLink.href = downloadBlobUrl;
@@ -136,19 +301,18 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
         <div className="space-y-1">
           <h2 className="text-lg font-semibold text-foreground">লেকচার শিট প্রস্তুত!</h2>
           <p className="text-[13px] text-muted-foreground">
-            {title} — সম্পূর্ণ গাইড তৈরি হয়েছে। নিচের বাটনে ট্যাপ করে ফাইল ডাউনলোড করো।
+            {title} — প্রিমিয়াম ডার্ক টেমপ্লেটে সাজানো সম্পূর্ণ গাইড। নিচের বাটনে ট্যাপ করে ডাউনলোড করো।
           </p>
         </div>
 
         <button
-          onClick={handleDirectStorageDownload}
+          onClick={handlePremiumSheetDownload}
           aria-label="download"
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-[15px] font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-[1px]"
         >
           <Download className="h-5 w-5" />
           📥 সরাসরি লেকচার শিট ডাউনলোড করুন
         </button>
-
       </section>
     </div>
   );
