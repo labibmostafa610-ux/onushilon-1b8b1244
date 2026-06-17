@@ -261,6 +261,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
       await exportPdf(exportRef.current, `${title.replace(/\s+/g, "_")}_Lecture_Sheet.pdf`);
     } catch (err) {
       console.error("PDF export failed", err);
+      alert("PDF তৈরি করা যায়নি। দয়া করে আবার চেষ্টা করুন।\n\n" + (err instanceof Error ? err.message : ""));
     } finally {
       setDownloading(false);
     }
