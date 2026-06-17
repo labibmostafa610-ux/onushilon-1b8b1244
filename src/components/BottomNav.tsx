@@ -2,11 +2,11 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { BookOpen, ClipboardList, GraduationCap, Home, User } from "lucide-react";
 
 const bottomNavItems = [
-  { to: "/dashboard", icon: Home, label: "হোম", tone: "#2563eb" },
-  { to: "/resources", icon: BookOpen, label: "রিসোর্স", tone: "#059669" },
-  { to: "/exam", icon: ClipboardList, label: "পরীক্ষা", tone: "#ea580c" },
+  { to: "/dashboard", icon: Home, label: "হোম", ariaLabel: "হোম", tone: "#2563eb" },
+  { to: "/resources", icon: BookOpen, label: "রিসোর্স", ariaLabel: "রিসোর্স", tone: "#059669" },
+  { to: "/exam", icon: ClipboardList, label: "পরীক্ষা", ariaLabel: "পরীক্ষা", tone: "#ea580c" },
   { to: "/teachers-content", icon: GraduationCap, label: "শিক্ষক", ariaLabel: "শিক্ষকের বিষয়বস্তু", tone: "#4f46e5" },
-  { to: "/profile", icon: User, label: "প্রোফাইল", tone: "#9333ea" },
+  { to: "/profile", icon: User, label: "প্রোফাইল", ariaLabel: "প্রোফাইল", tone: "#9333ea" },
 ] as const;
 
 export function BottomNav() {
