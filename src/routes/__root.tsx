@@ -83,18 +83,21 @@ const bottomNavGuardScript = `
 (function () {
   var tabs = [
     ["/dashboard", "হোম", "⌂", "#3b82f6"],
-    ["/resources", "রিসোর্স", "▯", "#22c55e"],
+    ["/resources", "রিসোর্স", "▤", "#22c55e"],
     ["/exam", "পরীক্ষা", "▣", "#f97316"],
-    ["/teachers-content", "শিক্ষক", "♜", "#6366f1"],
+    ["/teachers-content", "শিক্ষক", "◉", "#6366f1"],
     ["/profile", "প্রোফাইল", "♙", "#a855f7"]
   ];
+  var fixing = false;
   function fixNav() {
     try {
+      if (fixing) return;
       var nav = document.querySelector('nav[data-bottom-nav="onushilon"], nav.fixed.bottom-0, nav[class*="bottom-0"]');
       if (!nav) return;
       var links = nav.querySelectorAll('a[href]');
       var hasTeacher = nav.querySelector('a[href$="/teachers-content"]');
       if (links.length >= 5 && hasTeacher) return;
+      fixing = true;
       nav.setAttribute("data-bottom-nav", "onushilon");
       nav.innerHTML = tabs.map(function (tab) {
         var active = location.pathname === tab[0] || location.pathname.indexOf(tab[0] + "/") === 0;
@@ -108,11 +111,15 @@ const bottomNavGuardScript = `
       nav.style.backdropFilter = "blur(18px)";
       nav.style.webkitBackdropFilter = "blur(18px)";
       nav.style.borderTop = "1px solid var(--border)";
+      fixing = false;
     } catch (_) {}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fixNav); else fixNav();
   setTimeout(fixNav, 400);
   setTimeout(fixNav, 1400);
+  setTimeout(function () {
+    try { new MutationObserver(fixNav).observe(document.body, { childList: true, subtree: true }); } catch (_) {}
+  }, 0);
 })();
 `;
 
