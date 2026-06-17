@@ -258,23 +258,56 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({ title, c
   async function handleDirectDownload() {
     if (!hiddenRef.current || downloading) return;
     setDownloading(true);
+    setDone(false);
+    let exportHost: HTMLElement | null = null;
     try {
-      const html2pdf = (await import("html2pdf.js")).default;
-      const filename = `${title.replace(/\s+/g, "_")}_Lecture_Sheet.pdf`;
-      const opt: any = {
-        margin: [12, 10, 14, 10],
-        filename,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"] },
+      await waitForFonts();
+      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([import("jspdf"), import("html2canvas")]);
+      const built = buildPaginatedExport(hiddenRef.current);
+      exportHost = built.host;
+
+      if (!built.pages.length) throw new Error("PDF content is empty");
+
+      const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+      const renderAllPages = async () => {
+        for (let i = 0; i < built.pages.length; i += 1) {
+          const canvas = await html2canvas(built.pages[i], {
+            scale: 1.15,
+            backgroundColor: "#ffffff",
+            useCORS: true,
+            logging: false,
+            removeContainer: true,
+            windowWidth: A4_PX_W,
+            windowHeight: A4_PX_H,
+            onclone: (doc) => {
+              const safe = doc.createElement("style");
+              safe.textContent = `
+                * { color: #111827 !important; border-color: #94a3b8 !important; text-shadow: none !important; box-shadow: none !important; }
+                .pdf-export-page { background: #ffffff !important; }
+                .pdf-h2 { background: #e8efff !important; }
+                .pdf-table th { background: #dbeafe !important; }
+                .pdf-quote { background: #fff7ed !important; }
+              `;
+              doc.head.appendChild(safe);
+            },
+          });
+          const img = canvas.toDataURL("image/jpeg", 0.84);
+          if (i > 0) pdf.addPage("a4", "portrait");
+          pdf.addImage(img, "JPEG", 0, 0, 210, 297, undefined, "FAST");
+          canvas.width = 1;
+          canvas.height = 1;
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
       };
-      await html2pdf().from(hiddenRef.current).set(opt).save();
+
+      await waitWithTimeout(renderAllPages(), PDF_TIME_LIMIT_MS, "PDF timed out");
+      pdf.save(safeFilename(title));
       setDone(true);
     } catch (err) {
       console.error("PDF export failed", err);
-      alert("PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।");
+      alert("PDF তৈরি করা যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।");
     } finally {
+      exportHost?.remove();
       setDownloading(false);
     }
   }
