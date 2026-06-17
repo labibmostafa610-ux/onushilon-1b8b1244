@@ -115,9 +115,13 @@ const markdownComponents = {
   li: ({ children }: MarkdownComponentProps) => <li className="pdf-li">{decorate(children)}</li>,
   ul: ({ children }: MarkdownComponentProps) => <ul className="pdf-ul">{children}</ul>,
   ol: ({ children }: MarkdownComponentProps) => <ol className="pdf-ol">{children}</ol>,
-  strong: ({ children }: MarkdownComponentProps) => <strong className="pdf-strong">{decorate(children)}</strong>,
+  strong: ({ children }: MarkdownComponentProps) => (
+    <strong className="pdf-strong">{decorate(children)}</strong>
+  ),
   em: ({ children }: MarkdownComponentProps) => <em className="pdf-em">{decorate(children)}</em>,
-  blockquote: ({ children }: MarkdownComponentProps) => <blockquote className="pdf-quote">{children}</blockquote>,
+  blockquote: ({ children }: MarkdownComponentProps) => (
+    <blockquote className="pdf-quote">{children}</blockquote>
+  ),
   table: ({ children }: MarkdownComponentProps) => <table className="pdf-table">{children}</table>,
   th: ({ children }: MarkdownComponentProps) => <th>{decorate(children)}</th>,
   td: ({ children }: MarkdownComponentProps) => <td>{decorate(children)}</td>,
@@ -187,9 +191,7 @@ function waitWithTimeout<T>(promise: Promise<T>, ms: number, label: string) {
 async function waitForFonts() {
   const fonts = document.fonts;
   if (!fonts?.ready) return;
-  await waitWithTimeout(fonts.ready, 1800, "Font loading skipped").catch(
-    () => undefined,
-  );
+  await waitWithTimeout(fonts.ready, 1800, "Font loading skipped").catch(() => undefined);
 }
 
 function buildPaginatedExport(source: HTMLElement) {
