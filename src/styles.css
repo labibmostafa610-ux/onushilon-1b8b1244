@@ -372,6 +372,17 @@
     max-width: 28rem !important;
   }
 
+  .app-bottom-nav-grid > a,
+  nav[data-bottom-nav="onushilon"] > div > a {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  nav[data-bottom-nav="onushilon"] a[data-nav-item="/teachers-content"] {
+    display: flex !important;
+  }
+
   .app-bottom-nav a,
   nav[data-bottom-nav="onushilon"] a {
     min-width: 0 !important;
