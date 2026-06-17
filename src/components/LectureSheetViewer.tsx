@@ -169,58 +169,76 @@ async function exportPdf(rootEl: HTMLElement, filename: string) {
   const A4_H = 297;
   const MARGIN = 10;
   const CONTENT_W = A4_W - MARGIN * 2;
-  const GAP = 3;
+  const CONTENT_H = A4_H - MARGIN * 2;
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  let cursorY = MARGIN;
 
   const sections = Array.from(rootEl.querySelectorAll<HTMLElement>("[data-pdf-section]"));
-  for (const section of sections) {
-    const canvas = await html2canvas(section, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: "#131B2E",
-      logging: false,
-    });
-    const imgH = (canvas.height * CONTENT_W) / canvas.width;
-    let remaining = A4_H - MARGIN - cursorY;
+  if (!sections.length) throw new Error("No content to export");
 
-    // If section taller than a full page, paginate by slicing the canvas vertically.
-    if (imgH > A4_H - MARGIN * 2) {
-      const pagePxH = ((A4_H - MARGIN * 2) * canvas.width) / CONTENT_W;
-      let sy = 0;
-      while (sy < canvas.height) {
-        if (cursorY > MARGIN) {
-          pdf.addPage();
-          cursorY = MARGIN;
-        }
-        const sliceH = Math.min(pagePxH, canvas.height - sy);
-        const slice = document.createElement("canvas");
-        slice.width = canvas.width;
-        slice.height = sliceH;
-        const ctx = slice.getContext("2d")!;
-        ctx.fillStyle = "#131B2E";
-        ctx.fillRect(0, 0, slice.width, slice.height);
-        ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-        const sliceMm = (sliceH * CONTENT_W) / canvas.width;
-        pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", MARGIN, cursorY, CONTENT_W, sliceMm);
-        cursorY += sliceMm + GAP;
-        sy += sliceH;
-        if (sy < canvas.height) {
-          pdf.addPage();
-          cursorY = MARGIN;
-        }
+  // Render each section to its own canvas, then slice across A4 pages.
+  // onclone injects a safe stylesheet so html2canvas never sees oklch/color-mix.
+  const renderOptions: Parameters<typeof html2canvas>[1] = {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: "#131B2E",
+    logging: false,
+    onclone: (doc) => {
+      const style = doc.createElement("style");
+      style.textContent = `
+        * { color: #e5edf6 !important; border-color: #2a3550 !important;
+            background-image: none !important; box-shadow: none !important;
+            text-shadow: none !important; filter: none !important;
+            background-color: transparent !important; }
+        .lecture-export-root, .lecture-pdf-page { background-color: #131B2E !important; }
+        h1,h2,h3,h4,strong { color: #ffd166 !important; }
+        a { color: #7cc4ff !important; }
+        table, th, td { border-color: #2a3550 !important; }
+      `;
+      doc.head.appendChild(style);
+    },
+  };
+
+  let cursorY = MARGIN;
+  let firstSection = true;
+
+  for (const section of sections) {
+    const canvas = await html2canvas(section, renderOptions);
+    const pagePxH = (canvas.width * CONTENT_H) / CONTENT_W;
+    const imgH = (canvas.height * CONTENT_W) / canvas.width;
+
+    if (imgH <= CONTENT_H) {
+      if (!firstSection && cursorY + imgH > A4_H - MARGIN) {
+        pdf.addPage();
+        cursorY = MARGIN;
       }
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", MARGIN, cursorY, CONTENT_W, imgH);
+      cursorY += imgH + 3;
+      firstSection = false;
       continue;
     }
 
-    if (imgH > remaining && cursorY > MARGIN) {
-      pdf.addPage();
-      cursorY = MARGIN;
-      remaining = A4_H - MARGIN * 2;
+    // Section bigger than a page — slice vertically.
+    let sy = 0;
+    while (sy < canvas.height) {
+      if (!firstSection) {
+        pdf.addPage();
+        cursorY = MARGIN;
+      }
+      const sliceH = Math.min(pagePxH, canvas.height - sy);
+      const slice = document.createElement("canvas");
+      slice.width = canvas.width;
+      slice.height = sliceH;
+      const ctx = slice.getContext("2d")!;
+      ctx.fillStyle = "#131B2E";
+      ctx.fillRect(0, 0, slice.width, slice.height);
+      ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+      const sliceMm = (sliceH * CONTENT_W) / canvas.width;
+      pdf.addImage(slice.toDataURL("image/jpeg", 0.9), "JPEG", MARGIN, MARGIN, CONTENT_W, sliceMm);
+      cursorY = MARGIN + sliceMm + 3;
+      firstSection = false;
+      sy += sliceH;
     }
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", MARGIN, cursorY, CONTENT_W, imgH);
-    cursorY += imgH + GAP;
   }
 
   pdf.save(filename);
