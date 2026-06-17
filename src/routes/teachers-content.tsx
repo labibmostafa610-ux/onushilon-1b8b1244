@@ -2,10 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowLeft,
+  BookOpen,
+  ChevronRight,
   FileText,
   Loader2,
   Printer,
+  Radio,
   Sparkles,
+  Users,
+  Video,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BottomNav } from "@/components/BottomNav";
@@ -30,7 +35,7 @@ export const Route = createFileRoute("/teachers-content")({
       {
         name: "description",
         content:
-          "শিক্ষকদের জন্য লেকচার শিট ও অফলাইন প্রশ্নপত্র তৈরির প্রিমিয়াম টুলস।",
+          "শিক্ষকদের জন্য লেকচার শিট, অফলাইন প্রশ্নপত্র ও লাইভ এক্সাম রুমের প্রিমিয়াম টুলস।",
       },
     ],
   }),
@@ -207,25 +212,48 @@ const CHAPTERS_BY_SUBJECT: Record<string, string[]> = {
 const EXAM_TYPES = ["MCQ", "CQ (সৃজনশীল)", "MCQ + CQ মিশ্র", "মডেল টেস্ট"];
 const QUESTION_COUNTS = [25, 50, 100] as const;
 
+type View = "menu" | "lecture" | "paper" | "live";
+
 function TeachersContentPage() {
+  const [view, setView] = useState<View>("menu");
+
+  const back = () => setView("menu");
+
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <Link
-              to="/dashboard"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              aria-label="Back"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+            {view === "menu" ? (
+              <Link
+                to="/dashboard"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                aria-label="Back to dashboard"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={back}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                aria-label="Back to teachers menu"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold text-foreground sm:text-2xl">
-                শিক্ষকের বিষয়বস্তু
+                {view === "menu" && "শিক্ষকের বিষয়বস্তু"}
+                {view === "lecture" && "লেকচার শিট"}
+                {view === "paper" && "অফলাইন প্রশ্নপত্র তৈরি"}
+                {view === "live" && "লাইভ এক্সাম রুম"}
               </h1>
               <p className="truncate text-[12px] text-muted-foreground sm:text-[13px]">
-                লেকচার শিট ও অফলাইন প্রশ্নপত্র — এক পাতায় সবকিছু
+                {view === "menu" && "প্রিমিয়াম টিচিং টুলস — এক ট্যাপে"}
+                {view === "lecture" && "অধ্যায়ভিত্তিক প্রিমিয়াম সিট"}
+                {view === "paper" && "কাস্টম প্রশ্নপত্র — PDF রেডি"}
+                {view === "live" && "রিয়েল-টাইম এক্সাম মনিটরিং"}
               </p>
             </div>
           </div>
@@ -233,43 +261,161 @@ function TeachersContentPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6">
-        {/* Segment 1: Lecture Sheets */}
-        <section aria-labelledby="seg-lecture">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="inline-flex h-6 items-center rounded-full bg-primary/10 px-2.5 text-[11px] font-bold uppercase tracking-wide text-primary">
-              ১
-            </span>
-            <h2
-              id="seg-lecture"
-              className="text-[17px] font-bold text-foreground"
-            >
-              লেকচার শিট
-            </h2>
-          </div>
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+        {view === "menu" && <MenuGrid onSelect={setView} />}
+        {view === "lecture" && (
           <LectureSheet
             subjects={SUBJECTS}
             chaptersBySubject={CHAPTERS_BY_SUBJECT}
           />
-        </section>
-
-        {/* Segment 2: Offline Question Paper Maker */}
-        <section aria-labelledby="seg-paper">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="inline-flex h-6 items-center rounded-full bg-primary/10 px-2.5 text-[11px] font-bold uppercase tracking-wide text-primary">
-              ২
-            </span>
-            <h2 id="seg-paper" className="text-[17px] font-bold text-foreground">
-              অফলাইন প্রশ্নপত্র তৈরি
-            </h2>
-          </div>
+        )}
+        {view === "paper" && (
           <OfflinePaperMaker
             subjects={SUBJECTS}
             chaptersBySubject={CHAPTERS_BY_SUBJECT}
           />
-        </section>
+        )}
+        {view === "live" && <LiveExamRoom />}
       </main>
       <BottomNav />
+    </div>
+  );
+}
+
+// ───────────────────────── Menu Grid ─────────────────────────
+
+type MenuTone = {
+  bg: string;
+  ring: string;
+  iconBg: string;
+  iconColor: string;
+  accent: string;
+};
+
+const TONES: Record<"green" | "blue" | "purple", MenuTone> = {
+  green: {
+    bg: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 60%, #a7f3d0 100%)",
+    ring: "rgba(16,185,129,0.45)",
+    iconBg: "linear-gradient(135deg, #10b981, #059669)",
+    iconColor: "#ffffff",
+    accent: "#047857",
+  },
+  blue: {
+    bg: "linear-gradient(135deg, #eff6ff 0%, #dbeafe 60%, #bfdbfe 100%)",
+    ring: "rgba(37,99,235,0.45)",
+    iconBg: "linear-gradient(135deg, #3b82f6, #1d4ed8)",
+    iconColor: "#ffffff",
+    accent: "#1d4ed8",
+  },
+  purple: {
+    bg: "linear-gradient(135deg, #faf5ff 0%, #ede9fe 60%, #ddd6fe 100%)",
+    ring: "rgba(124,58,237,0.45)",
+    iconBg: "linear-gradient(135deg, #8b5cf6, #6d28d9)",
+    iconColor: "#ffffff",
+    accent: "#6d28d9",
+  },
+};
+
+function MenuGrid({ onSelect }: { onSelect: (v: View) => void }) {
+  const items: Array<{
+    key: View;
+    title: string;
+    subtitle: string;
+    icon: typeof BookOpen;
+    tone: MenuTone;
+    badge: string;
+  }> = [
+    {
+      key: "lecture",
+      title: "লেকচার শিট",
+      subtitle:
+        "অধ্যায়ভিত্তিক কনসেপ্ট, ইমপর্টেন্স স্টার রেটিং, গ্রাফ এবং প্র্যাকটিস পার্ট",
+      icon: BookOpen,
+      tone: TONES.green,
+      badge: "প্রিমিয়াম",
+    },
+    {
+      key: "paper",
+      title: "অফলাইন প্রশ্নপত্র তৈরি",
+      subtitle:
+        "অফলাইন পরীক্ষার জন্য কাস্টমাইজড প্রশ্নপত্র তৈরি ও পিডিএফ ডাউনলোড",
+      icon: Printer,
+      tone: TONES.blue,
+      badge: "PDF রেডি",
+    },
+    {
+      key: "live",
+      title: "লাইভ এক্সাম রুম",
+      subtitle:
+        "শিক্ষার্থীদের জন্য রিয়েল-টাইম লাইভ এক্সাম সেটআপ এবং লাইভ মনিটরিং",
+      icon: Radio,
+      tone: TONES.purple,
+      badge: "লাইভ",
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map(({ key, title, subtitle, icon: Icon, tone, badge }) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onSelect(key)}
+          className="group relative overflow-hidden rounded-2xl p-5 text-left shadow-[0_10px_30px_-18px_rgba(15,23,42,0.45)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_20px_50px_-20px_rgba(15,23,42,0.55)] focus-visible:outline-none focus-visible:ring-2"
+          style={{
+            background: tone.bg,
+            border: `1.5px solid ${tone.ring}`,
+            color: "#0a0a0a",
+          }}
+        >
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-30 blur-2xl"
+            style={{ background: tone.iconBg }}
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <span
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-md"
+              style={{ background: tone.iconBg }}
+            >
+              <Icon className="h-6 w-6" style={{ color: tone.iconColor }} strokeWidth={2.4} />
+            </span>
+            <span
+              className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
+              style={{
+                background: "rgba(255,255,255,0.7)",
+                color: tone.accent,
+                border: `1px solid ${tone.ring}`,
+              }}
+            >
+              {badge}
+            </span>
+          </div>
+
+          <div className="relative mt-4">
+            <h3
+              className="text-[18px] font-extrabold leading-tight"
+              style={{ color: "#0a0a0a" }}
+            >
+              {title}
+            </h3>
+            <p
+              className="mt-1.5 text-[13px] font-medium leading-snug"
+              style={{ color: "#1f2937" }}
+            >
+              {subtitle}
+            </p>
+          </div>
+
+          <div
+            className="relative mt-5 flex items-center justify-between border-t pt-3 text-[12px] font-semibold"
+            style={{ borderColor: tone.ring, color: tone.accent }}
+          >
+            <span>খুলুন</span>
+            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </div>
+        </button>
+      ))}
     </div>
   );
 }
@@ -392,14 +538,14 @@ function OfflinePaperMaker({
     <div className="space-y-5">
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Printer className="h-4 w-4" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+            <Printer className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-[15px] font-semibold text-foreground">
+            <h3 className="text-[15px] font-extrabold text-foreground">
               অফলাইন প্রশ্নপত্র তৈরি
             </h3>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[12px] font-medium text-foreground/70">
               শুধু অফলাইন প্রিন্টের জন্য — প্রিভিউ দেখো এবং A4 PDF ডাউনলোড
               করো
             </p>
@@ -408,7 +554,7 @@ function OfflinePaperMaker({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium text-foreground">
+            <Label className="text-[12px] font-semibold text-foreground">
               বিষয়
             </Label>
             <Select
@@ -432,7 +578,7 @@ function OfflinePaperMaker({
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium text-foreground">
+            <Label className="text-[12px] font-semibold text-foreground">
               অধ্যায়
             </Label>
             <Select value={chapter} onValueChange={setChapter} disabled={!subject}>
@@ -452,7 +598,7 @@ function OfflinePaperMaker({
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-[12px] font-medium text-foreground">
+            <Label className="text-[12px] font-semibold text-foreground">
               মোট প্রশ্ন
             </Label>
             <div className="grid grid-cols-3 gap-2">
@@ -462,7 +608,7 @@ function OfflinePaperMaker({
                   type="button"
                   onClick={() => setCount(n)}
                   className={cn(
-                    "rounded-lg border px-3 py-2 text-[13px] font-semibold transition-all",
+                    "rounded-lg border px-3 py-2 text-[13px] font-bold transition-all",
                     count === n
                       ? "border-primary bg-primary text-primary-foreground shadow-sm"
                       : "border-border bg-background text-foreground hover:border-primary/40 hover:bg-accent",
@@ -475,7 +621,7 @@ function OfflinePaperMaker({
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-[12px] font-medium text-foreground">
+            <Label className="text-[12px] font-semibold text-foreground">
               পরীক্ষার শিরোনাম
             </Label>
             <Input
@@ -487,7 +633,7 @@ function OfflinePaperMaker({
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-[12px] font-medium text-foreground">
+            <Label className="text-[12px] font-semibold text-foreground">
               পরীক্ষার ধরন
             </Label>
             <Select value={examType} onValueChange={setExamType}>
@@ -531,10 +677,10 @@ function OfflinePaperMaker({
             <div className="flex items-center gap-2 min-w-0">
               <FileText className="h-4 w-4 text-primary shrink-0" />
               <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-foreground/70">
                   প্রিভিউ — অফলাইন প্রশ্নপত্র
                 </p>
-                <p className="truncate text-[14px] font-semibold text-foreground">
+                <p className="truncate text-[14px] font-bold text-foreground">
                   {title || "শিরোনামহীন"} • {paper.length} টি প্রশ্ন
                 </p>
               </div>
@@ -548,22 +694,22 @@ function OfflinePaperMaker({
           <div className="max-h-[60vh] overflow-y-auto px-5 py-5 sm:px-8">
             <div className="mx-auto max-w-3xl">
               <div className="mb-4 border-b border-border pb-3 text-center">
-                <h4 className="text-lg font-bold text-foreground">
+                <h4 className="text-lg font-extrabold text-foreground">
                   {title || "শিরোনামহীন"}
                 </h4>
-                <p className="mt-1 text-[12px] text-muted-foreground">
+                <p className="mt-1 text-[12px] font-medium text-foreground/70">
                   {subject} • {chapter} • {examType}
                 </p>
               </div>
               <ol className="space-y-3">
                 {paper.slice(0, 10).map((q, i) => (
                   <li key={i} className="text-[13.5px] text-foreground">
-                    <p className="font-medium">
+                    <p className="font-semibold">
                       {i + 1}. {q.question}
                     </p>
                     <ul className="ml-5 mt-1 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
                       {q.options.map((o, j) => (
-                        <li key={j} className="text-muted-foreground">
+                        <li key={j} className="text-foreground/80">
                           ({"কখগঘ"[j]}) {o}
                         </li>
                       ))}
@@ -572,13 +718,176 @@ function OfflinePaperMaker({
                 ))}
               </ol>
               {paper.length > 10 && (
-                <p className="mt-4 text-center text-[12px] text-muted-foreground">
+                <p className="mt-4 text-center text-[12px] font-medium text-foreground/70">
                   …এবং আরও {paper.length - 10} টি প্রশ্ন। সম্পূর্ণ প্রশ্নপত্র
                   PDF-এ পাবে।
                 </p>
               )}
             </div>
           </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ───────────────────────── Live Exam Room ─────────────────────────
+
+function LiveExamRoom() {
+  const [examName, setExamName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [duration, setDuration] = useState("60");
+  const [started, setStarted] = useState(false);
+  const [roomCode] = useState(() =>
+    Math.random().toString(36).slice(2, 8).toUpperCase(),
+  );
+
+  function start() {
+    if (!examName.trim() || !subject) {
+      toast.error("পরীক্ষার নাম ও বিষয় দাও");
+      return;
+    }
+    setStarted(true);
+    toast.success("লাইভ এক্সাম রুম চালু হয়েছে");
+  }
+
+  return (
+    <div className="space-y-5">
+      <section
+        className="rounded-2xl p-5 shadow-sm"
+        style={{
+          background:
+            "linear-gradient(135deg, #faf5ff 0%, #f3e8ff 60%, #e9d5ff 100%)",
+          border: "1.5px solid rgba(124,58,237,0.35)",
+          color: "#0a0a0a",
+        }}
+      >
+        <div className="mb-4 flex items-center gap-3">
+          <span
+            className="flex h-11 w-11 items-center justify-center rounded-xl shadow-md"
+            style={{ background: "linear-gradient(135deg,#8b5cf6,#6d28d9)" }}
+          >
+            <Video className="h-5 w-5 text-white" />
+          </span>
+          <div>
+            <h3 className="text-[16px] font-extrabold" style={{ color: "#0a0a0a" }}>
+              লাইভ এক্সাম রুম সেটআপ
+            </h3>
+            <p className="text-[12px] font-medium" style={{ color: "#1f2937" }}>
+              রিয়েল-টাইম মনিটরিং সহ লাইভ ক্লাস পরীক্ষা
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label className="text-[12px] font-semibold" style={{ color: "#0a0a0a" }}>
+              পরীক্ষার নাম
+            </Label>
+            <Input
+              value={examName}
+              onChange={(e) => setExamName(e.target.value)}
+              placeholder="যেমন: সাপ্তাহিক লাইভ এক্সাম ০৫"
+              className="bg-white text-foreground placeholder:text-muted-foreground"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[12px] font-semibold" style={{ color: "#0a0a0a" }}>
+              বিষয়
+            </Label>
+            <Select value={subject} onValueChange={setSubject}>
+              <SelectTrigger className="bg-white">
+                <SelectValue placeholder="বিষয় বেছে নাও" />
+              </SelectTrigger>
+              <SelectContent>
+                {SUBJECTS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label className="text-[12px] font-semibold" style={{ color: "#0a0a0a" }}>
+              সময়সীমা (মিনিট)
+            </Label>
+            <div className="grid grid-cols-4 gap-2">
+              {["30", "45", "60", "90"].map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDuration(d)}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-[13px] font-bold transition-all",
+                    duration === d
+                      ? "border-purple-600 bg-purple-600 text-white shadow-sm"
+                      : "border-purple-200 bg-white text-foreground hover:bg-purple-50",
+                  )}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Button
+          onClick={start}
+          className="mt-5 w-full gap-2 shadow-sm"
+          size="lg"
+          style={{
+            background: "linear-gradient(135deg,#8b5cf6,#6d28d9)",
+            color: "#ffffff",
+          }}
+        >
+          <Radio className="h-4 w-4" />
+          {started ? "রুম চলছে — নতুন সেশন শুরু করো" : "লাইভ রুম শুরু করো"}
+        </Button>
+      </section>
+
+      {started && (
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-foreground/70">
+                রুম কোড
+              </p>
+              <p className="font-mono text-2xl font-extrabold tracking-[0.25em] text-foreground">
+                {roomCode}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1.5 text-[12px] font-bold text-emerald-700">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              লাইভ
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+            {[
+              { label: "যোগ দিয়েছে", value: "0", icon: Users },
+              { label: "সময়সীমা", value: `${duration} মি`, icon: Sparkles },
+              { label: "অবস্থা", value: "চালু", icon: Radio },
+            ].map(({ label, value, icon: I }) => (
+              <div
+                key={label}
+                className="rounded-xl border border-border bg-background p-3"
+              >
+                <I className="mx-auto h-4 w-4 text-primary" />
+                <p className="mt-1 text-[11px] font-semibold text-foreground/70">
+                  {label}
+                </p>
+                <p className="text-[15px] font-extrabold text-foreground">
+                  {value}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-4 rounded-lg border border-dashed border-border bg-muted/40 p-3 text-center text-[12px] font-medium text-foreground/80">
+            শিক্ষার্থীদের রুম কোড <b>{roomCode}</b> দিয়ে যোগ দিতে বলো। লাইভ
+            মনিটরিং ড্যাশবোর্ড এখানে আপডেট হবে।
+          </p>
         </section>
       )}
     </div>
