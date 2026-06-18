@@ -738,8 +738,13 @@ function LiveExamRoom() {
   const [subject, setSubject] = useState("");
   const [duration, setDuration] = useState("60");
   const [started, setStarted] = useState(false);
-  const [roomCode] = useState(() =>
-    Math.random().toString(36).slice(2, 8).toUpperCase(),
+  const [roomCode] = useState(
+    () =>
+      "ONUSHILON-" +
+      Array.from({ length: 4 }, () => {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        return chars[Math.floor(Math.random() * chars.length)];
+      }).join(""),
   );
 
   function start() {
