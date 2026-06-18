@@ -83,16 +83,23 @@ Chapter: ${chapter}
 TASK: Produce ${count} MCQs for this chapter, numbered **${startNum}.** through **${startNum + count - 1}.**, ONE per block.
 ${isFirst ? "Begin your output with this heading line then a blank line:\n\n## বহুনির্বাচনী প্রশ্ন (MCQ)\n\nThen the questions." : "Output the questions directly with no extra heading or intro text."}
 
-Strict format for every question:
+CRITICAL FORMAT for every question — each line stands ALONE on its own line, and there is ONE BLANK LINE between every question:
 
 **${startNum}.** প্রশ্ন এক লাইনে …
-- (ক) অপশন
-- (খ) অপশন
-- (গ) অপশন
-- (ঘ) অপশন
-**উত্তর:** (গ)
+- (i) অপশন
+- (ii) অপশন
+- (iii) অপশন
+- (iv) অপশন
+**উত্তর:** (iii)
 
-The frontend strips the উত্তর line and builds an Answer Key automatically — you MUST still include the **উত্তর:** line for every MCQ. Cover diverse difficulty: conceptual, formula, applied, board-style. No duplicates. No closing marker.
+(blank line)
+**${startNum + 1}.** পরবর্তী প্রশ্ন …
+
+Rules:
+- Use Roman numerals (i), (ii), (iii), (iv) for options — NEVER ক/খ/গ/ঘ.
+- The question number (e.g. **2.**) must start on its OWN new line — never inline after an option.
+- Always include the **উত্তর:** line (frontend strips it and builds the Answer Key).
+- Cover diverse difficulty. No duplicates. No closing marker.
 
 ${heading ? "" : ""}`;
 }

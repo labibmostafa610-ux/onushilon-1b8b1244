@@ -16,13 +16,17 @@ function preprocessContent(md: string) {
     .replace(/<!--\s*COMPLETE_LECTURE_SHEET\s*-->/gi, "")
     .trim();
 
-  // Normalize MCQ option spacing
-  cleaned = cleaned.replace(/([^\n])\s+(?=[কখগঘ]\))/g, "$1\n");
+  // Normalize MCQ option/question line breaks (both Roman and Bangla option markers)
+  cleaned = cleaned.replace(/([^\n])\s+(?=-\s*\((?:[ivxIVX]+|[কখগঘ])\))/g, "$1\n");
+  cleaned = cleaned.replace(/([^\n])\s+(?=\*\*\d+\.\*\*)/g, "$1\n\n");
 
   const mcqIdx = cleaned.search(/^##\s*বহুনির্বাচনী/m);
   if (mcqIdx >= 0) {
     const before = cleaned.slice(0, mcqIdx);
     let mcqPart = cleaned.slice(mcqIdx);
+
+    // Force each question marker onto its own line, with a blank line before it.
+    mcqPart = mcqPart.replace(/([^\n])\s*(\*\*\d+\.\*\*)/g, "$1\n\n$2");
 
     const answers: { num: string; ans: string }[] = [];
     mcqPart = mcqPart.replace(
