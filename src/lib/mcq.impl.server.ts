@@ -1130,9 +1130,17 @@ export const getRandomMcqs = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    // Use admin client so we can call the SECURITY DEFINER RPC even for
-    // anonymous-context server calls. The RPC only ever returns 'approved' rows.
-    const { data: rows, error } = await supabaseAdmin.rpc("get_random_mcqs", {
+    // Use the publishable (anon) key — Lovable Cloud's service-role key is in
+    // the new `sb_secret_*` format which PostgREST rejects with "Expected 3
+    // parts in JWT; got 1". The RPC is SECURITY DEFINER and granted EXECUTE
+    // to anon, and only ever returns 'approved' rows.
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.SUPABASE_URL!;
+    const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY!;
+    const client = createClient(url, key, {
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data: rows, error } = await client.rpc("get_random_mcqs", {
       _chapter_ids: data.chapterIds,
       _count: data.count,
     });
