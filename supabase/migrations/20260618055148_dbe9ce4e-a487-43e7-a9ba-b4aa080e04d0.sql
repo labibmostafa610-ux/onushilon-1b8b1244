@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.get_random_mcqs(text[], integer) TO anon, authenticated;
