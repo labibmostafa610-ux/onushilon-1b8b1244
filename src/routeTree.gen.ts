@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as TrustRouteImport } from './routes/trust'
 import { Route as TeachersContentRouteImport } from './routes/teachers-content'
 import { Route as SyllabusRouteImport } from './routes/syllabus'
 import { Route as SupportRouteImport } from './routes/support'
@@ -39,6 +40,11 @@ import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
 import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
 import { Route as AdminMcqJsonRouteImport } from './routes/admin.mcq.json'
 
+const TrustRoute = TrustRouteImport.update({
+  id: '/trust',
+  path: '/trust',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeachersContentRoute = TeachersContentRouteImport.update({
   id: '/teachers-content',
   path: '/teachers-content',
@@ -200,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
+  '/trust': typeof TrustRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
+  '/trust': typeof TrustRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
+  '/trust': typeof TrustRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/syllabus'
     | '/teachers-content'
+    | '/trust'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/syllabus'
     | '/teachers-content'
+    | '/trust'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/syllabus'
     | '/teachers-content'
+    | '/trust'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -388,10 +400,18 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   SyllabusRoute: typeof SyllabusRoute
   TeachersContentRoute: typeof TeachersContentRoute
+  TrustRoute: typeof TrustRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/trust': {
+      id: '/trust'
+      path: '/trust'
+      fullPath: '/trust'
+      preLoaderRoute: typeof TrustRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/teachers-content': {
       id: '/teachers-content'
       path: '/teachers-content'
@@ -669,16 +689,8 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   SyllabusRoute: SyllabusRoute,
   TeachersContentRoute: TeachersContentRoute,
+  TrustRoute: TrustRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
