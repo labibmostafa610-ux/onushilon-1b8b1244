@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.get_mcq_chapter_stats() TO authenticated, anon;
