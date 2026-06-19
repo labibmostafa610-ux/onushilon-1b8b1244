@@ -15,10 +15,16 @@ import {
   School,
   Library,
   ArrowLeft,
+  NotebookPen,
+  FileText,
+  Loader2,
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { books, medicalBooks, engineeringBooks, type Book } from "@/data/booksData";
 import { toDrivePreviewUrl, toDriveDownloadUrl } from "@/lib/driveUrl";
+import { SUBJECTS } from "@/data/mockTestData";
+import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/resources")({
   head: () => ({
@@ -97,11 +103,12 @@ const questionBankCategories = [
 function ResourcesPage() {
   const [activeCategory, setActiveCategory] = useState<null | "engineering" | "medical" | "varsity">(null);
   const [query, setQuery] = useState("");
-  // Mutually exclusive level selector — HSC click korle SSC band hoye jabe ebong vice-versa.
-  const [activeLevel, setActiveLevel] = useState<"ssc" | "hsc">("ssc");
+  // Mutually exclusive level selector — SSC / HSC / Hand Notes
+  const [activeLevel, setActiveLevel] = useState<"ssc" | "hsc" | "notes">("ssc");
   const sscOpen = activeLevel === "ssc";
   const hscOpen = activeLevel === "hsc";
-  const selectLevel = (lvl: "ssc" | "hsc") => setActiveLevel((cur) => (cur === lvl ? cur : lvl));
+  const notesOpen = activeLevel === "notes";
+  const selectLevel = (lvl: "ssc" | "hsc" | "notes") => setActiveLevel((cur) => (cur === lvl ? cur : lvl));
   const [hscBooksOpen, setHscBooksOpen] = useState(false);
   const [hscGuidesOpen, setHscGuidesOpen] = useState(false);
 
@@ -300,6 +307,27 @@ function ResourcesPage() {
           </SubAccordion>
         </section>
       )}
+
+      {/* হ্যান্ড নোট Segment */}
+      <SegmentHeader
+        open={notesOpen}
+        active={notesOpen}
+        onToggle={() => selectLevel("notes")}
+        title="হ্যান্ড নোট"
+        subtitle="চ্যাপ্টার ভিত্তিক পিডিএফ নোট"
+        tone="var(--chart-1)"
+        icon={<NotebookPen className="h-5 w-5" />}
+      />
+      {notesOpen && (
+        <section
+          className="mb-5 rounded-2xl border-2 bg-card/50 p-4 animate-fade-in"
+          style={{ borderColor: "color-mix(in oklab, var(--chart-1) 35%, transparent)" }}
+        >
+          <HandNotesSegment query={q} />
+        </section>
+      )}
+
+
 
       {/* Question Bank */}
       <section
@@ -522,5 +550,123 @@ function BookCard({ book: b }: { book: Book }) {
         </a>
       </div>
     </div>
+  );
+}
+
+interface NoteRow {
+  id: string;
+  subject_id: string;
+  paper_id: string;
+  chapter_id: string;
+  title: string;
+  description: string | null;
+  storage_path: string;
+  created_at: string;
+}
+
+function HandNotesSegment({ query }: { query: string }) {
+  const [notes, setNotes] = useState<NoteRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      const { data, error } = await supabaseLovable
+        .from("notes")
+        .select("id,subject_id,paper_id,chapter_id,title,description,storage_path,created_at")
+        .order("created_at", { ascending: false });
+      if (error) toast.error(error.message);
+      setNotes((data as NoteRow[]) ?? []);
+      setLoading(false);
+    })();
+  }, []);
+
+  const labelFor = (n: NoteRow) => {
+    const s = SUBJECTS.find((x) => x.id === n.subject_id);
+    const p = s?.papers.find((x) => x.id === n.paper_id);
+    const c = p?.chapters.find((x) => x.id === n.chapter_id);
+    return `${s?.name ?? n.subject_id} · ${p?.name ?? n.paper_id} · ${c?.name ?? n.chapter_id}`;
+  };
+
+  const filtered = useMemo(() => {
+    if (!query) return notes;
+    return notes.filter(
+      (n) =>
+        n.title.toLowerCase().includes(query) ||
+        (n.description?.toLowerCase().includes(query) ?? false) ||
+        labelFor(n).toLowerCase().includes(query),
+    );
+  }, [notes, query]);
+
+  async function openNote(n: NoteRow) {
+    setOpeningId(n.id);
+    try {
+      const { data, error } = await supabaseLovable.storage
+        .from("notes-pdfs")
+        .createSignedUrl(n.storage_path, 60 * 60);
+      if (error || !data) throw new Error(error?.message ?? "Could not open");
+      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not open");
+    } finally {
+      setOpeningId(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center gap-2 p-6 text-[16px] text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> লোড হচ্ছে…
+      </div>
+    );
+  }
+
+  if (filtered.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border bg-card/50 p-6 text-center text-[16px] text-muted-foreground">
+        এখনো কোনো হ্যান্ড নোট আপলোড হয়নি
+      </p>
+    );
+  }
+
+  return (
+    <ul className="space-y-2">
+      {filtered.map((n) => (
+        <li
+          key={n.id}
+          className="flex items-start gap-3 rounded-xl border border-border bg-card p-3"
+        >
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+            style={{
+              background: "color-mix(in oklab, var(--chart-1) 18%, transparent)",
+              color: "var(--chart-1)",
+            }}
+          >
+            <FileText className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[18px] font-bold text-foreground leading-tight">{n.title}</p>
+            <p className="truncate text-[14px] text-muted-foreground">{labelFor(n)}</p>
+            {n.description && (
+              <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground">{n.description}</p>
+            )}
+          </div>
+          <button
+            onClick={() => openNote(n)}
+            disabled={openingId === n.id}
+            className="flex shrink-0 items-center gap-1 rounded-lg bg-brand px-3 py-2 text-[13px] font-semibold text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {openingId === n.id ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            খুলুন
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
