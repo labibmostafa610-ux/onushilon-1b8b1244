@@ -308,6 +308,27 @@ function ResourcesPage() {
         </section>
       )}
 
+      {/* হ্যান্ড নোট Segment */}
+      <SegmentHeader
+        open={notesOpen}
+        active={notesOpen}
+        onToggle={() => selectLevel("notes")}
+        title="হ্যান্ড নোট"
+        subtitle="চ্যাপ্টার ভিত্তিক পিডিএফ নোট"
+        tone="var(--chart-1)"
+        icon={<NotebookPen className="h-5 w-5" />}
+      />
+      {notesOpen && (
+        <section
+          className="mb-5 rounded-2xl border-2 bg-card/50 p-4 animate-fade-in"
+          style={{ borderColor: "color-mix(in oklab, var(--chart-1) 35%, transparent)" }}
+        >
+          <HandNotesSegment query={q} />
+        </section>
+      )}
+
+
+
       {/* Question Bank */}
       <section
         className="mb-6 rounded-2xl border-2 bg-card p-4"
