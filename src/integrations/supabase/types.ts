@@ -245,6 +245,48 @@ export type Database = {
         }
         Relationships: []
       }
+      notes: {
+        Row: {
+          chapter_id: string
+          created_at: string
+          description: string | null
+          id: string
+          paper_id: string
+          pdf_url: string
+          storage_path: string
+          subject_id: string
+          title: string
+          updated_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          chapter_id: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          paper_id: string
+          pdf_url: string
+          storage_path: string
+          subject_id: string
+          title: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          chapter_id?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          paper_id?: string
+          pdf_url?: string
+          storage_path?: string
+          subject_id?: string
+          title?: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
