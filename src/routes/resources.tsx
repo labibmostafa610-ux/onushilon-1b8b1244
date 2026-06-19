@@ -15,10 +15,16 @@ import {
   School,
   Library,
   ArrowLeft,
+  NotebookPen,
+  FileText,
+  Loader2,
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { books, medicalBooks, engineeringBooks, type Book } from "@/data/booksData";
 import { toDrivePreviewUrl, toDriveDownloadUrl } from "@/lib/driveUrl";
+import { SUBJECTS } from "@/data/mockTestData";
+import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/resources")({
   head: () => ({
