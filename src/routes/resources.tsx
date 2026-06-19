@@ -103,11 +103,12 @@ const questionBankCategories = [
 function ResourcesPage() {
   const [activeCategory, setActiveCategory] = useState<null | "engineering" | "medical" | "varsity">(null);
   const [query, setQuery] = useState("");
-  // Mutually exclusive level selector — HSC click korle SSC band hoye jabe ebong vice-versa.
-  const [activeLevel, setActiveLevel] = useState<"ssc" | "hsc">("ssc");
+  // Mutually exclusive level selector — SSC / HSC / Hand Notes
+  const [activeLevel, setActiveLevel] = useState<"ssc" | "hsc" | "notes">("ssc");
   const sscOpen = activeLevel === "ssc";
   const hscOpen = activeLevel === "hsc";
-  const selectLevel = (lvl: "ssc" | "hsc") => setActiveLevel((cur) => (cur === lvl ? cur : lvl));
+  const notesOpen = activeLevel === "notes";
+  const selectLevel = (lvl: "ssc" | "hsc" | "notes") => setActiveLevel((cur) => (cur === lvl ? cur : lvl));
   const [hscBooksOpen, setHscBooksOpen] = useState(false);
   const [hscGuidesOpen, setHscGuidesOpen] = useState(false);
 
