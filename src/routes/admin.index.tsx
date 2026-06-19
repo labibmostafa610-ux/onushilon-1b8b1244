@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
 import { SUBJECTS } from "@/data/mockTestData";
-import { Upload, ClipboardCheck, BookOpen, Code2 } from "lucide-react";
+import { Upload, ClipboardCheck, BookOpen, Code2, FileText } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
@@ -87,6 +87,18 @@ function AdminDashboard() {
           <div>
             <p className="text-[15px] font-bold text-foreground">Review & Approve</p>
             <p className="text-[13px] text-muted-foreground">Edit, approve or reject extracted questions</p>
+          </div>
+        </Link>
+        <Link
+          to="/admin/notes"
+          className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:bg-accent/30"
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/15 text-brand">
+            <FileText className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-[15px] font-bold text-foreground">Notes PDF</p>
+            <p className="text-[13px] text-muted-foreground">Upload chapter-wise notes for students</p>
           </div>
         </Link>
       </div>

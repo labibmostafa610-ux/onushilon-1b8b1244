@@ -32,6 +32,7 @@ import { Route as ExamRunRouteImport } from './routes/exam.run'
 import { Route as ExamResultRouteImport } from './routes/exam.result'
 import { Route as ExamEvaluatingRouteImport } from './routes/exam.evaluating'
 import { Route as ExamChaptersRouteImport } from './routes/exam.chapters'
+import { Route as AdminNotesRouteImport } from './routes/admin.notes'
 import { Route as ExamPracticeSubjectRouteImport } from './routes/exam.practice.subject'
 import { Route as ExamPracticeRunRouteImport } from './routes/exam.practice.run'
 import { Route as ExamPracticeResultRouteImport } from './routes/exam.practice.result'
@@ -155,6 +156,11 @@ const ExamChaptersRoute = ExamChaptersRouteImport.update({
   path: '/chapters',
   getParentRoute: () => ExamRoute,
 } as any)
+const AdminNotesRoute = AdminNotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ExamPracticeSubjectRoute = ExamPracticeSubjectRouteImport.update({
   id: '/practice/subject',
   path: '/practice/subject',
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
   '/trust': typeof TrustRoute
+  '/admin/notes': typeof AdminNotesRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
   '/trust': typeof TrustRoute
+  '/admin/notes': typeof AdminNotesRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -271,6 +279,7 @@ export interface FileRoutesById {
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
   '/trust': typeof TrustRoute
+  '/admin/notes': typeof AdminNotesRoute
   '/exam/chapters': typeof ExamChaptersRoute
   '/exam/evaluating': typeof ExamEvaluatingRoute
   '/exam/result': typeof ExamResultRoute
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/syllabus'
     | '/teachers-content'
     | '/trust'
+    | '/admin/notes'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/syllabus'
     | '/teachers-content'
     | '/trust'
+    | '/admin/notes'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/syllabus'
     | '/teachers-content'
     | '/trust'
+    | '/admin/notes'
     | '/exam/chapters'
     | '/exam/evaluating'
     | '/exam/result'
@@ -566,6 +578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamChaptersRouteImport
       parentRoute: typeof ExamRoute
     }
+    '/admin/notes': {
+      id: '/admin/notes'
+      path: '/notes'
+      fullPath: '/admin/notes'
+      preLoaderRoute: typeof AdminNotesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/exam/practice/subject': {
       id: '/exam/practice/subject'
       path: '/practice/subject'
@@ -619,6 +638,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminNotesRoute: typeof AdminNotesRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminMcqJsonRoute: typeof AdminMcqJsonRoute
   AdminMcqReviewRoute: typeof AdminMcqReviewRoute
@@ -626,6 +646,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminNotesRoute: AdminNotesRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminMcqJsonRoute: AdminMcqJsonRoute,
   AdminMcqReviewRoute: AdminMcqReviewRoute,
