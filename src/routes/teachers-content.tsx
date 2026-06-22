@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
   BookOpen,
@@ -27,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { LectureSheet } from "@/components/LectureSheet";
+import { generateOfflinePaper } from "@/lib/onushilon.functions";
 
 export const Route = createFileRoute("/teachers-content")({
   head: () => ({
