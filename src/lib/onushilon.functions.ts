@@ -133,28 +133,50 @@ async function fetchBatch(args: {
 
   return withRetry(async () => {
     try {
-      const { text } = await generateText({
+      const { text, finishReason, usage } = await generateText({
         model,
         system,
         prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified.
 Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) of this exact shape:
 [{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`,
+        maxOutputTokens: 8192,
+        temperature: 0.4,
       });
 
-      // Strip code fences if present and extract the JSON array.
-      let raw = text.trim();
-      raw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      let raw = (text ?? "").trim();
+      if (!raw) {
+        console.error("[onushilon] empty model response", { finishReason, usage });
+        throw new Error("Model returned empty response");
+      }
+      raw = raw
+        .replace(/```json\s*/gi, "")
+        .replace(/```\s*/g, "")
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+        .trim();
       const start = raw.indexOf("[");
       const end = raw.lastIndexOf("]");
       if (start === -1 || end === -1 || end < start) {
+        console.error("[onushilon] no JSON array", { snippet: raw.slice(0, 300), finishReason });
         throw new Error("Model did not return a JSON array");
       }
-      const json = raw.slice(start, end + 1);
-      const parsed = JSON.parse(json) as unknown;
-      const arr = z.array(McqItem).parse(parsed).filter(
-        (q) => q && Array.isArray(q.options) && q.options.length === 4,
-      );
-      if (arr.length === 0) throw new Error("Empty MCQ array from model");
+      let json = raw.slice(start, end + 1).replace(/,\s*}/g, "}").replace(/,\s*]/g, "]");
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(json);
+      } catch {
+        console.error("[onushilon] JSON parse failed", { snippet: json.slice(0, 300) });
+        throw new Error("Model response was not valid JSON");
+      }
+      if (!Array.isArray(parsed)) throw new Error("Model response was not an array");
+      const arr: OnushilonMCQ[] = [];
+      for (const item of parsed) {
+        const r = McqItem.safeParse(item);
+        if (r.success && r.data.options.length === 4) arr.push(r.data);
+      }
+      if (arr.length === 0) {
+        console.error("[onushilon] zero valid MCQs", { rawCount: parsed.length });
+        throw new Error("Model produced no valid MCQs");
+      }
       return arr.slice(0, count);
     } catch (err: any) {
       const status = err?.statusCode ?? err?.status ?? err?.cause?.statusCode;
@@ -169,6 +191,48 @@ Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) o
     }
   });
 }
+
+// ── Offline Paper Maker (academic, chapter-targeted, custom count) ────────
+const OfflinePaperInput = z.object({
+  subject: z.string().min(1).max(160),
+  paper: z.string().min(1).max(120).optional(),
+  chapter: z.string().min(1).max(200),
+  count: z.number().int().min(5).max(100),
+});
+
+export const generateOfflinePaper = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => OfflinePaperInput.parse(input))
+  .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
+    const BATCH = 25;
+    const batches: number[] = [];
+    let remaining = data.count;
+    while (remaining > 0) {
+      batches.push(Math.min(BATCH, remaining));
+      remaining -= BATCH;
+    }
+    const settled = await Promise.allSettled(
+      batches.map((c) =>
+        fetchBatch({
+          apiKey,
+          admissionType: "varsity",
+          subject: data.subject,
+          paper: data.paper,
+          chapter: data.chapter,
+          count: c,
+          scope: "chapter",
+        }),
+      ),
+    );
+    const all: OnushilonMCQ[] = [];
+    for (const s of settled) {
+      if (s.status === "fulfilled") all.push(...s.value);
+      else console.error("[offline-paper] batch failed", s.reason);
+    }
+    if (all.length === 0) throw new Error("কোনো প্রশ্ন তৈরি করা যায়নি — পরে আবার চেষ্টা করো।");
+    return all.slice(0, data.count);
+  });
 
 // ── Legacy: chapter-targeted fetch (used by Live Room) ────────────────────
 const LegacyInput = z.object({
