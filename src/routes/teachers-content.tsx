@@ -426,21 +426,11 @@ function MenuGrid({ onSelect }: { onSelect: (v: View) => void }) {
 
 type MCQ = { question: string; options: string[]; correctIndex: number };
 
-function generateMockMCQs(subject: string, chapter: string, count: number): MCQ[] {
-  const arr: MCQ[] = [];
-  for (let i = 0; i < count; i++) {
-    arr.push({
-      question: `${subject} • ${chapter} — প্রশ্ন ${i + 1}: নিচের কোনটি সঠিক?`,
-      options: [
-        `${chapter} বিকল্প ক`,
-        `${chapter} বিকল্প খ`,
-        `${chapter} বিকল্প গ`,
-        `${chapter} বিকল্প ঘ`,
-      ],
-      correctIndex: i % 4,
-    });
-  }
-  return arr;
+function splitSubjectPaper(label: string): { subject: string; paper?: string } {
+  // Labels like "পদার্থবিজ্ঞান ১ম পত্র" → subject + paper.
+  const m = label.match(/^(.*?)\s+(১ম পত্র|২য় পত্র|1st Paper|2nd Paper)$/);
+  if (m) return { subject: m[1].trim(), paper: m[2].trim() };
+  return { subject: label.trim() };
 }
 
 function OfflinePaperMaker({
@@ -458,9 +448,10 @@ function OfflinePaperMaker({
   const [loading, setLoading] = useState(false);
   const [paper, setPaper] = useState<MCQ[] | null>(null);
 
+  const fetchPaper = useServerFn(generateOfflinePaper);
   const chapters = subject ? (chaptersBySubject[subject] ?? []) : [];
 
-  function onGenerate() {
+  async function onGenerate() {
     if (!subject || !chapter) {
       toast.error("বিষয় ও অধ্যায় নির্বাচন করো");
       return;
@@ -471,11 +462,35 @@ function OfflinePaperMaker({
     }
     setLoading(true);
     setPaper(null);
-    setTimeout(() => {
-      setPaper(generateMockMCQs(subject, chapter, count));
+    const tId = toast.loading(`${count} টি প্রশ্ন তৈরি হচ্ছে — কিছুক্ষণ অপেক্ষা করো…`);
+    try {
+      const { subject: subjectName, paper: paperName } = splitSubjectPaper(subject);
+      const items = await fetchPaper({
+        data: {
+          subject: subjectName,
+          paper: paperName,
+          chapter,
+          count,
+        },
+      });
+      if (!items.length) {
+        throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
+      }
+      const mapped: MCQ[] = items.map((q) => {
+        const ci = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
+        return {
+          question: q.question,
+          options: q.options,
+          correctIndex: ci >= 0 ? ci : 0,
+        };
+      });
+      setPaper(mapped);
+      toast.success(`${mapped.length} টি প্রশ্নের প্রশ্নপত্র তৈরি হয়েছে`, { id: tId });
+    } catch (err: any) {
+      toast.error(err?.message ?? "প্রশ্নপত্র তৈরি করা যায়নি", { id: tId });
+    } finally {
       setLoading(false);
-      toast.success(`${count} টি প্রশ্নের প্রশ্নপত্র তৈরি হয়েছে`);
-    }, 700);
+    }
   }
 
   function downloadPDF() {
