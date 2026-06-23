@@ -227,7 +227,7 @@ async function fetchSegmentBatched(
   subject: string,
   total: number,
 ): Promise<OnushilonMCQ[]> {
-  const CHUNK = 15;
+  const CHUNK = 10;
   const chunks: number[] = [];
   let remaining = total;
   while (remaining > 0) {
@@ -244,19 +244,21 @@ async function fetchSegmentBatched(
     if (s.status === "fulfilled") out.push(...s.value);
     else console.error(`[onushilon] mock chunk "${subject}" failed`, s.reason);
   }
-  // Fill any shortfall with one retry
-  if (out.length < total) {
+  // Fill any shortfall with up to 4 sequential retries
+  let attempts = 0;
+  while (out.length < total && attempts < 4) {
+    attempts++;
     const need = total - out.length;
     try {
       const extra = await fetchBatch({
         admissionType,
         subject,
-        count: Math.min(need, 25),
+        count: Math.min(need, CHUNK),
         scope: "mock-segment",
       });
       out.push(...extra);
     } catch (e) {
-      console.error(`[onushilon] mock retry "${subject}" failed`, e);
+      console.error(`[onushilon] mock retry ${attempts} "${subject}" failed`, e);
     }
   }
   return out.slice(0, total);
