@@ -127,36 +127,59 @@ async function genChunk(prompt: string, maxTokens: number) {
 export const generateLectureSheet = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => Input.parse(input))
   .handler(async ({ data }): Promise<{ markdown: string }> => {
-    if (!process.env.GEMINI_API_KEY) throw new Error("Missing GEMINI_API_KEY");
-    const { subject, chapter } = data;
-
-    try {
-      // Run all chunks in PARALLEL so total time ≈ slowest single call.
-      const [indexPart, cqPart, mcq1, mcq2, mcq3] = await Promise.all([
-        genChunk(indexPrompt(subject, chapter), 12000),
-        genChunk(cqPrompt(subject, chapter), 10000),
-        genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
-        genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
-        genChunk(mcqPrompt(subject, chapter, 101, 50), 10000),
-      ]);
-
-      const markdown = [
-        indexPart.trim(),
-        "<!-- PAGE -->",
-        cqPart.trim(),
-        "<!-- PAGE -->",
-        mcq1.trim(),
-        mcq2.trim(),
-        mcq3.trim(),
-        "<!-- COMPLETE_LECTURE_SHEET -->",
-      ].join("\n\n");
-
-      return { markdown };
-    } catch (err: any) {
-      const detail = err?.message ?? String(err);
-      console.error("[lectureSheet] failed", String(detail).slice(0, 400));
+    if (!process.env.GEMINI_API_KEY) {
       throw new Error(
-        `Lecture sheet generation failed: ${String(detail).slice(0, 300)}`,
+        "GEMINI_API_KEY সেট করা নেই। অনুগ্রহ করে অ্যাডমিনকে জানাও।",
       );
     }
+    const { subject, chapter } = data;
+
+    // Run all chunks in parallel; use allSettled so partial failure still yields content.
+    const settled = await Promise.allSettled([
+      genChunk(indexPrompt(subject, chapter), 12000),
+      genChunk(cqPrompt(subject, chapter), 10000),
+      genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
+      genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
+      genChunk(mcqPrompt(subject, chapter, 101, 50), 10000),
+    ]);
+
+    const part = (i: number) =>
+      settled[i].status === "fulfilled"
+        ? (settled[i] as PromiseFulfilledResult<string>).value.trim()
+        : "";
+
+    const indexPart = part(0);
+    const cqPart = part(1);
+    const mcq1 = part(2);
+    const mcq2 = part(3);
+    const mcq3 = part(4);
+
+    // Log any failed chunks for debugging
+    settled.forEach((s, i) => {
+      if (s.status === "rejected") {
+        console.error(`[lectureSheet] chunk ${i} failed:`, String(s.reason).slice(0, 300));
+      }
+    });
+
+    const sections = [
+      indexPart,
+      indexPart && "<!-- PAGE -->",
+      cqPart,
+      cqPart && "<!-- PAGE -->",
+      mcq1,
+      mcq2,
+      mcq3,
+    ].filter(Boolean) as string[];
+
+    if (sections.length === 0) {
+      // Everything failed — surface the first error message
+      const firstErr = settled.find((s) => s.status === "rejected") as
+        | PromiseRejectedResult
+        | undefined;
+      const detail = String(firstErr?.reason ?? "Unknown error").slice(0, 300);
+      throw new Error(`লেকচার শিট তৈরি করা যায়নি: ${detail}`);
+    }
+
+    const markdown = [...sections, "<!-- COMPLETE_LECTURE_SHEET -->"].join("\n\n");
+    return { markdown };
   });
