@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { generateText } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "./ai-gateway.server";
+import { callGeminiJSON, parseGeminiMcqJson, withRetry } from "./gemini.server";
+
 
 export const AdmissionType = z.enum(["varsity", "medical", "engineering"]);
 export type AdmissionType = z.infer<typeof AdmissionType>;
