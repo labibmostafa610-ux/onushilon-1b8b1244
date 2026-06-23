@@ -56,7 +56,7 @@ function sourcingGuideline(admissionType: AdmissionType): string {
     case "engineering":
       return "Extract HARD-level questions directly from BUET, RUET, KUET, CUET, IUT, and MIST past question banks. Mathematics can be LONG or SHORT — multi-step derivations, complex integrals, vectors, and analytical numerical problems are all allowed (calculator is permitted in engineering admissions).";
     case "medical":
-      return "Extract HARD, deep, exception-heavy questions matching real DGHS medical admission standard. Biology MUST be the hardest — fine textbook detail, exceptions, line-by-line Gazi Asmal / Abul Hasan / NCTB facts, tricky options. Physics and Chemistry must be CONCEPTUAL and SHORT-calculation only — NO long multi-step math, NO calculator-required arithmetic, NO heavy logarithms/trigonometry; favor formula-recall, unit analysis, and 1-2 step numericals solvable mentally. Overall difficulty equal to engineering standard, but reframed for a no-calculator, biology-heavy exam.";
+      return "Extract HARD, deep, exception-heavy questions matching real DGHS medical admission standard. Biology MUST be the hardest tier — fine line-by-line NCTB textbook detail, exceptions, rare facts, tricky distractors, deep diagram/process recall — but STRICTLY bound to the official NCTB HSC Biology 1st & 2nd Paper textbooks (no out-of-syllabus or non-NCTB content; do not invent facts beyond NCTB). Physics and Chemistry must be CONCEPTUAL and SHORT-calculation only — NO long multi-step math, NO calculator-required arithmetic, NO heavy logarithms/trigonometry; favor formula-recall, unit analysis, and 1-2 step numericals solvable mentally. English: standard DGHS medical-admission style — vocabulary, synonym/antonym, preposition, sentence correction, basic grammar. General Knowledge: Bangladesh + international current affairs and basic science GK as per DGHS pattern.";
     case "varsity":
       return "Extract MEDIUM-difficulty questions from Dhaka University (DU KA) and GST cluster question banks. Every question MUST be solvable without a calculator — no long arithmetic, no heavy logs/trig, no multi-step numerical chains. Favor concept checks, short derivations, and standard textbook problems. Not too easy, not engineering-hard — true medium.";
   }
@@ -222,18 +222,55 @@ export interface MockSegment {
   questions: OnushilonMCQ[];
 }
 
+async function fetchSegmentBatched(
+  admissionType: AdmissionType,
+  subject: string,
+  total: number,
+): Promise<OnushilonMCQ[]> {
+  const CHUNK = 15;
+  const chunks: number[] = [];
+  let remaining = total;
+  while (remaining > 0) {
+    chunks.push(Math.min(CHUNK, remaining));
+    remaining -= CHUNK;
+  }
+  const settled = await Promise.allSettled(
+    chunks.map((c) =>
+      fetchBatch({ admissionType, subject, count: c, scope: "mock-segment" }),
+    ),
+  );
+  const out: OnushilonMCQ[] = [];
+  for (const s of settled) {
+    if (s.status === "fulfilled") out.push(...s.value);
+    else console.error(`[onushilon] mock chunk "${subject}" failed`, s.reason);
+  }
+  // Fill any shortfall with one retry
+  if (out.length < total) {
+    const need = total - out.length;
+    try {
+      const extra = await fetchBatch({
+        admissionType,
+        subject,
+        count: Math.min(need, 25),
+        scope: "mock-segment",
+      });
+      out.push(...extra);
+    } catch (e) {
+      console.error(`[onushilon] mock retry "${subject}" failed`, e);
+    }
+  }
+  return out.slice(0, total);
+}
+
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => MockInput.parse(input))
   .handler(async ({ data }): Promise<MockSegment[]> => {
     const plan = MOCK_DISTRIBUTION[data.admissionType];
     const settled = await Promise.allSettled(
       plan.map((seg) =>
-        fetchBatch({
-          admissionType: data.admissionType,
-          subject: seg.subject,
-          count: seg.count,
-          scope: "mock-segment",
-        }).then((questions) => ({ subject: seg.subject, questions })),
+        fetchSegmentBatched(data.admissionType, seg.subject, seg.count).then(
+          (questions) => ({ subject: seg.subject, questions }),
+        ),
       ),
     );
     const results: MockSegment[] = [];
@@ -242,9 +279,7 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
       if (s.status === "fulfilled") {
         results.push(s.value);
       } else {
-
         console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, s.reason);
-        // Keep the segment with an empty question list so the test still launches.
         results.push({ subject: plan[i].subject, questions: [] });
       }
     }
