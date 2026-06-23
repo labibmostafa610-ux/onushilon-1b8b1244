@@ -168,7 +168,7 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
 
     // Run all chunks in parallel; use allSettled so partial failure still yields content.
     const settled = await Promise.allSettled([
-      genChunk(indexPrompt(subject, chapter), 12000),
+      genChunk(indexPrompt(subject, chapter), 24000),
       genChunk(cqPrompt(subject, chapter), 10000),
       genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
       genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
