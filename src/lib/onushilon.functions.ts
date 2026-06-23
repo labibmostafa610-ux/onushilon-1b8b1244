@@ -139,8 +139,6 @@ const OfflinePaperInput = z.object({
 export const generateOfflinePaper = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => OfflinePaperInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
     const BATCH = 25;
     const batches: number[] = [];
     let remaining = data.count;
@@ -151,7 +149,6 @@ export const generateOfflinePaper = createServerFn({ method: "POST" })
     const settled = await Promise.allSettled(
       batches.map((c) =>
         fetchBatch({
-          apiKey,
           admissionType: "varsity",
           subject: data.subject,
           paper: data.paper,
@@ -181,10 +178,7 @@ const LegacyInput = z.object({
 export const generateOnushilonQuestions = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => LegacyInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
     return fetchBatch({
-      apiKey,
       admissionType: data.admissionType,
       subject: data.subject,
       paper: data.paper,
@@ -203,20 +197,14 @@ const PracticeInput = z.object({
 export const generateAdmissionPractice = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => PracticeInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
-
-    // Split into 2 parallel batches of 25 for reliability and richer coverage.
     const [a, b] = await Promise.all([
       fetchBatch({
-        apiKey,
         admissionType: data.admissionType,
         subject: data.subject,
         count: 25,
         scope: "subject",
       }),
       fetchBatch({
-        apiKey,
         admissionType: data.admissionType,
         subject: data.subject,
         count: 25,
@@ -237,14 +225,10 @@ export interface MockSegment {
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => MockInput.parse(input))
   .handler(async ({ data }): Promise<MockSegment[]> => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
-
     const plan = MOCK_DISTRIBUTION[data.admissionType];
     const settled = await Promise.allSettled(
       plan.map((seg) =>
         fetchBatch({
-          apiKey,
           admissionType: data.admissionType,
           subject: seg.subject,
           count: seg.count,
@@ -258,6 +242,7 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
       if (s.status === "fulfilled") {
         results.push(s.value);
       } else {
+
         console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, s.reason);
         // Keep the segment with an empty question list so the test still launches.
         results.push({ subject: plan[i].subject, questions: [] });
