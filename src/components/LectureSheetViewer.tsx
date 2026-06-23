@@ -140,123 +140,199 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${safeTitle} — Premium Lecture Sheet</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Architects+Daughter&family=Hind+Siliguri:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap">
 <style>
-  @page { size: A4; margin: 18mm; }
+  @page { size: A4; margin: 16mm; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
-    background-color: #0B0F19;
-    color: #F3F4F6;
-    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', Tahoma, Arial, sans-serif;
+    background-color: #E2E8F0;
+    color: #1E293B;
+    font-family: 'Caveat', 'Architects Daughter', 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', Tahoma, Arial, sans-serif;
     line-height: 1.75;
-    font-size: 15px;
-    padding: 24px;
+    font-size: 18px;
+    padding: 32px 16px;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
   .sheet { max-width: 900px; margin: 0 auto; }
   .cover {
     text-align: center;
-    padding: 60px 20px 40px;
-    border: 1px solid #1F2937;
-    border-radius: 16px;
-    background: linear-gradient(160deg, #111827 0%, #0B0F19 100%);
-    margin-bottom: 28px;
+    padding: 70px 20px 50px;
+    border: 1px solid #E5E7EB;
+    border-radius: 18px;
+    background: #FFFFFF;
+    margin-bottom: 36px;
+    box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.35), 0 6px 14px -8px rgba(15, 23, 42, 0.18);
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='110' font-weight='800' fill='rgba(15,23,42,0.06)'>Onushilon</text></svg>");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 80% auto;
+    pointer-events: none;
   }
   .cover .brand {
-    color: #10B981;
+    font-family: 'Playfair Display', serif;
+    color: #065F46;
     font-size: 13px;
     letter-spacing: 4px;
     text-transform: uppercase;
     margin-bottom: 18px;
+    position: relative;
   }
   .cover h1 {
-    color: #10B981;
-    font-size: 32px;
+    font-family: 'Playfair Display', serif;
+    background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-size: 38px;
     margin: 0 0 14px;
     border: none;
     padding: 0;
+    position: relative;
   }
-  .cover .sub { color: #9CA3AF; font-size: 14px; }
+  .cover .sub { color: #475569; font-size: 14px; position: relative; font-family: 'Hind Siliguri', sans-serif; }
+
   .page {
-    background: #0F172A;
-    border: 1px solid #1F2937;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
     border-radius: 14px;
-    padding: 32px;
-    margin-bottom: 24px;
+    padding: 56px 44px;
+    margin-bottom: 36px;
+    box-shadow: 0 20px 45px -25px rgba(15, 23, 42, 0.4), 0 8px 18px -10px rgba(15, 23, 42, 0.18);
     page-break-after: always;
     break-after: page;
+    position: relative;
+    overflow: hidden;
   }
+  .page::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='120' font-weight='800' fill='rgba(15,23,42,0.05)' transform='rotate(-22 300 150)'>Onushilon</text></svg>");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 90% auto;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .page > * { position: relative; z-index: 1; }
   .page:last-child { page-break-after: auto; break-after: auto; }
+
   h1 {
-    color: #10B981;
-    border-bottom: 2px solid #10B981;
+    font-family: 'Playfair Display', 'Hind Siliguri', serif;
+    background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    border-bottom: 2px solid #065F46;
     padding-bottom: 10px;
-    font-size: 26px;
+    font-size: 28px;
     margin-top: 0;
   }
   h2 {
-    color: #34D399;
-    margin-top: 28px;
-    font-size: 20px;
-    border-left: 4px solid #10B981;
+    font-family: 'Playfair Display', 'Hind Siliguri', serif;
+    color: #065F46;
+    margin-top: 32px;
+    font-size: 22px;
+    border-left: 4px solid #1E3A8A;
     padding-left: 12px;
   }
-  h3 { color: #6EE7B7; font-size: 17px; margin-top: 22px; }
-  p { margin: 10px 0; color: #E5E7EB; }
-  strong { color: #FBBF24; }
-  em { color: #A7F3D0; }
-  ul, ol { padding-left: 24px; color: #E5E7EB; }
+  h3 {
+    font-family: 'Playfair Display', 'Hind Siliguri', serif;
+    color: #1E3A8A;
+    font-size: 18px;
+    margin-top: 24px;
+  }
+  p {
+    margin: 12px 0;
+    color: #1E293B;
+    font-family: 'Caveat', 'Architects Daughter', 'Hind Siliguri', cursive;
+    font-size: 19px;
+    line-height: 1.7;
+  }
+  strong {
+    background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-weight: 700;
+  }
+  em { color: #065F46; font-style: italic; }
+  ul, ol { padding-left: 26px; color: #1E293B; font-family: 'Caveat', 'Hind Siliguri', cursive; font-size: 19px; }
   li { margin: 6px 0; }
   blockquote {
-    border-left: 4px solid #10B981;
-    background: #111827;
-    margin: 16px 0;
-    padding: 12px 18px;
-    color: #D1D5DB;
+    border-left: 4px solid #7F1D1D;
+    background: linear-gradient(90deg, rgba(127,29,29,0.06), rgba(15,23,42,0.02));
+    margin: 18px 0;
+    padding: 14px 20px;
+    color: #1E293B;
     border-radius: 0 8px 8px 0;
+    font-family: 'Caveat', 'Hind Siliguri', cursive;
+    font-size: 19px;
   }
   code {
-    background: #111827;
-    color: #FCD34D;
+    background: #F1F5F9;
+    color: #7F1D1D;
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 0.92em;
+    font-family: 'Fira Code', monospace;
   }
   pre {
-    background: #111827;
-    color: #E5E7EB;
+    background: #F8FAFC;
+    color: #1E293B;
     padding: 14px;
     border-radius: 8px;
     overflow-x: auto;
-    border: 1px solid #1F2937;
+    border: 1px solid #E5E7EB;
   }
   table {
     width: 100%;
     border-collapse: collapse;
     margin: 20px 0;
-    background: #111827;
+    background: #FFFFFF;
     border-radius: 8px;
     overflow: hidden;
     page-break-inside: avoid;
     break-inside: avoid;
+    font-family: 'Hind Siliguri', sans-serif;
+    font-size: 15px;
   }
   th, td {
-    border: 1px solid #374151;
+    border: 1px solid #E5E7EB;
     padding: 10px 12px;
     text-align: left;
-    color: #E5E7EB;
+    color: #1E293B;
     vertical-align: top;
   }
-  th { background-color: #10B981; color: #ffffff; font-weight: 600; }
-  tr:nth-child(even) td { background: #0F172A; }
-  hr { border: none; border-top: 1px dashed #374151; margin: 24px 0; }
-  a { color: #34D399; }
-  .katex { color: #F3F4F6; font-size: 1.05em; }
-  .katex-display { margin: 16px 0; overflow-x: auto; overflow-y: hidden; }
+  th { background: linear-gradient(135deg, #065F46, #1E3A8A); color: #FFFFFF; font-weight: 600; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  hr { border: none; border-top: 1px dashed #CBD5E1; margin: 24px 0; }
+  a { color: #1E3A8A; }
+  .katex { color: #0F172A; font-size: 1.05em; }
+  .katex-display {
+    margin: 18px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 10px 14px;
+    background: linear-gradient(90deg, rgba(6,95,70,0.06), rgba(30,58,138,0.04));
+    border-left: 3px solid #065F46;
+    border-radius: 0 6px 6px 0;
+  }
   @media print {
-    body { background: #0B0F19; padding: 0; }
-    .page { border: none; border-radius: 0; margin: 0; padding: 0; }
+    body { background: #FFFFFF; padding: 0; }
+    .page { border: none; border-radius: 0; margin: 0; padding: 18mm; box-shadow: none; }
+    .cover { box-shadow: none; }
   }
 </style>
 </head>
