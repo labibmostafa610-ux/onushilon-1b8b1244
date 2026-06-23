@@ -26,14 +26,18 @@ async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<
   const model = opts.model ?? "gemini-2.5-flash";
 
   const url = `${GEMINI_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const generationConfig: Record<string, unknown> = {
+    maxOutputTokens: opts.maxOutputTokens ?? 8192,
+    temperature: opts.temperature ?? 0.4,
+  };
+  // Only set responseMimeType for JSON mode — text/plain confuses some Gemini models.
+  if (opts._mime === "application/json") {
+    generationConfig.responseMimeType = "application/json";
+  }
   const body = {
     systemInstruction: { parts: [{ text: opts.system }] },
     contents: [{ role: "user", parts: [{ text: opts.prompt }] }],
-    generationConfig: {
-      responseMimeType: opts._mime,
-      maxOutputTokens: opts.maxOutputTokens ?? 8192,
-      temperature: opts.temperature ?? 0.4,
-    },
+    generationConfig,
   };
 
   const res = await fetch(url, {
