@@ -102,23 +102,7 @@ Strict Rules:
 `.trim();
 }
 
-async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs = 600): Promise<T> {
-  let lastErr: unknown;
-  for (let i = 0; i < tries; i++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastErr = err;
-      if (i < tries - 1) {
-        await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
-      }
-    }
-  }
-  throw lastErr;
-}
-
 async function fetchBatch(args: {
-  apiKey: string;
   admissionType: AdmissionType;
   subject: string;
   paper?: string;
@@ -126,71 +110,23 @@ async function fetchBatch(args: {
   count: number;
   scope: "chapter" | "subject" | "mock-segment";
 }): Promise<OnushilonMCQ[]> {
-  const { apiKey, count } = args;
-  const gateway = createLovableAiGatewayProvider(apiKey);
-  const model = gateway("google/gemini-2.5-flash");
+  const { count } = args;
   const system = buildSystem(args);
+  const prompt = `Retrieve EXACTLY ${count} authentic admission MCQs as specified.
+Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) of this exact shape:
+[{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`;
 
   return withRetry(async () => {
-    try {
-      const { text, finishReason, usage } = await generateText({
-        model,
-        system,
-        prompt: `Retrieve EXACTLY ${count} authentic admission MCQs as specified.
-Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) of this exact shape:
-[{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`,
-        maxOutputTokens: 8192,
-        temperature: 0.4,
-      });
-
-      let raw = (text ?? "").trim();
-      if (!raw) {
-        console.error("[onushilon] empty model response", { finishReason, usage });
-        throw new Error("Model returned empty response");
-      }
-      raw = raw
-        .replace(/```json\s*/gi, "")
-        .replace(/```\s*/g, "")
-        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
-        .trim();
-      const start = raw.indexOf("[");
-      const end = raw.lastIndexOf("]");
-      if (start === -1 || end === -1 || end < start) {
-        console.error("[onushilon] no JSON array", { snippet: raw.slice(0, 300), finishReason });
-        throw new Error("Model did not return a JSON array");
-      }
-      let json = raw.slice(start, end + 1).replace(/,\s*}/g, "}").replace(/,\s*]/g, "]");
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(json);
-      } catch {
-        console.error("[onushilon] JSON parse failed", { snippet: json.slice(0, 300) });
-        throw new Error("Model response was not valid JSON");
-      }
-      if (!Array.isArray(parsed)) throw new Error("Model response was not an array");
-      const arr: OnushilonMCQ[] = [];
-      for (const item of parsed) {
-        const r = McqItem.safeParse(item);
-        if (r.success && r.data.options.length === 4) arr.push(r.data);
-      }
-      if (arr.length === 0) {
-        console.error("[onushilon] zero valid MCQs", { rawCount: parsed.length });
-        throw new Error("Model produced no valid MCQs");
-      }
-      return arr.slice(0, count);
-    } catch (err: any) {
-      const status = err?.statusCode ?? err?.status ?? err?.cause?.statusCode;
-      if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
-      if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
-      const detail =
-        err?.responseBody ?? err?.cause?.message ?? err?.message ?? String(err);
-      console.error("[onushilon] batch failed", { status, name: err?.name, detail: String(detail).slice(0, 400) });
-      throw new Error(
-        `Onushilon fetch failed (${status ?? "no-status"}): ${typeof detail === "string" ? detail.slice(0, 300) : JSON.stringify(detail).slice(0, 300)}`,
-      );
-    }
+    const text = await callGeminiJSON({ system, prompt, maxOutputTokens: 8192, temperature: 0.4 });
+    const arr = parseGeminiMcqJson<OnushilonMCQ>(text, (item) => {
+      const r = McqItem.safeParse(item);
+      return r.success && r.data.options.length === 4 ? r.data : null;
+    });
+    if (arr.length === 0) throw new Error("Gemini produced no valid MCQs");
+    return arr.slice(0, count);
   });
 }
+
 
 // ── Offline Paper Maker (academic, chapter-targeted, custom count) ────────
 const OfflinePaperInput = z.object({
