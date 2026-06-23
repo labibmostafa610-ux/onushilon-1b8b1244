@@ -1,0 +1,94 @@
+// Direct Google Gemini API client (server-only).
+// Uses the user's GEMINI_API_KEY — bypasses Lovable AI Gateway entirely.
+// Lovable code only handles HTTP call + JSON parsing; Gemini is the LLM provider.
+
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+
+export interface GeminiCallOptions {
+  model?: string;
+  system: string;
+  prompt: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+}
+
+export async function callGeminiJSON(opts: GeminiCallOptions): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("Missing GEMINI_API_KEY");
+  const model = opts.model ?? "gemini-2.5-flash";
+
+  const url = `${GEMINI_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const body = {
+    systemInstruction: { parts: [{ text: opts.system }] },
+    contents: [{ role: "user", parts: [{ text: opts.prompt }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      maxOutputTokens: opts.maxOutputTokens ?? 8192,
+      temperature: opts.temperature ?? 0.4,
+    },
+  };
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("[gemini] HTTP error", res.status, errText.slice(0, 400));
+    if (res.status === 429) throw new Error("Gemini rate limit reached. Try again shortly.");
+    if (res.status === 401 || res.status === 403) throw new Error("Invalid GEMINI_API_KEY.");
+    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 300)}`);
+  }
+
+  const json: any = await res.json();
+  const candidate = json?.candidates?.[0];
+  const text: string | undefined = candidate?.content?.parts
+    ?.map((p: any) => p?.text ?? "")
+    .join("");
+  if (!text) {
+    console.error("[gemini] empty response", {
+      finishReason: candidate?.finishReason,
+      promptFeedback: json?.promptFeedback,
+    });
+    throw new Error("Gemini returned an empty response");
+  }
+  return text;
+}
+
+export async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs = 600): Promise<T> {
+  let lastErr: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+export function parseGeminiMcqJson<T>(raw: string, validate: (item: unknown) => T | null): T[] {
+  let cleaned = raw.trim();
+  cleaned = cleaned
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .trim();
+  const start = cleaned.indexOf("[");
+  const end = cleaned.lastIndexOf("]");
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error("Gemini did not return a JSON array");
+  }
+  const json = cleaned.slice(start, end + 1).replace(/,\s*}/g, "}").replace(/,\s*]/g, "]");
+  const parsed = JSON.parse(json);
+  if (!Array.isArray(parsed)) throw new Error("Gemini response was not an array");
+  const out: T[] = [];
+  for (const item of parsed) {
+    const v = validate(item);
+    if (v) out.push(v);
+  }
+  return out;
+}
