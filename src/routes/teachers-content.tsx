@@ -14,6 +14,7 @@ import {
   Video,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { MathText } from "@/components/MathText";
 import { BottomNav } from "@/components/BottomNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -731,13 +732,15 @@ function OfflinePaperMaker({
               <ol className="space-y-3">
                 {paper.slice(0, 10).map((q, i) => (
                   <li key={i} className="text-[13.5px] text-foreground">
-                    <p className="font-semibold">
-                      {i + 1}. {q.question}
-                    </p>
+                    <div className="font-semibold flex gap-1">
+                      <span>{i + 1}.</span>
+                      <MathText className="flex-1">{q.question}</MathText>
+                    </div>
                     <ul className="ml-5 mt-1 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
                       {q.options.map((o, j) => (
-                        <li key={j} className="text-foreground/80">
-                          ({"কখগঘ"[j]}) {o}
+                        <li key={j} className="text-foreground/80 flex gap-1">
+                          <span>({"কখগঘ"[j]})</span>
+                          <MathText className="flex-1">{o}</MathText>
                         </li>
                       ))}
                     </ul>
