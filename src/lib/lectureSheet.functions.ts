@@ -55,44 +55,40 @@ TASK: Produce ONLY the Index + 6–8 DEEPLY EXPLAINED concept blocks for this ch
 # ${chapter}
 
 ## কনসেপ্ট ইনডেক্স
-2–3 sentence intro paragraph, then a markdown table with columns: ক্রম | কনসেপ্ট | গুরুত্ব
-List 6–8 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
+ONE short intro sentence stating this sheet follows the NCTB HSC syllabus. Then a markdown table: ক্রম | কনসেপ্ট | গুরুত্ব.
+List ONLY the core concepts that NCTB explicitly covers in this chapter (typically 5–8). Importance ⭐⭐⭐⭐⭐ to ⭐⭐ based on board exam frequency. Do NOT pad with off-syllabus topics.
 
 <!-- PAGE -->
 
-For EACH concept (6–8 total) repeat this FULL block — aim for ~350–500 words per concept, NOT a short summary:
+For EACH concept repeat this block. Keep it tight and academic — NO storytelling, NO analogies, NO filler, NO intuition paragraphs:
 
 ## কনসেপ্ট {n}: {Name}
 
-### সংজ্ঞা ও ধারণা
-2–3 short paragraphs explaining the concept from scratch with intuition and a real-life analogy. Assume the student is seeing it for the first time.
+### সংজ্ঞা
+Textbook-accurate definition in 1–2 sentences, matching NCTB wording.
 
-### তত্ত্ব ও ব্যাখ্যা
-Step-by-step derivation / reasoning. Use bullet points for each logical step. Explain WHY each step holds, not just WHAT.
+### আবশ্যিক সূত্র ও সমীকরণ
+Each formula on its own $$...$$ line with blank lines around it. Immediately below each formula, a compact bullet list: প্রতীক — অর্থ — একক. Include ONLY formulas that appear in the NCTB chapter.
 
-### সূত্রসমূহ
-Every formula on its own $$...$$ line with a blank line above and below. Right after each formula, a short bullet list explaining each symbol, its unit, and when the formula applies.
+### ব্যাখ্যা / প্রতিপাদন
+Include ONLY if NCTB derives or explains it. Bullet-pointed steps, each step one short line. Skip this section entirely if the chapter does not require derivation.
 
-### গুরুত্বপূর্ণ শর্ত ও ব্যতিক্রম
-Bullet list of conditions, assumptions, special cases, and common misconceptions.
+### গুরুত্বপূর্ণ শর্ত ও বোর্ড পয়েন্ট
+Bullet list of conditions, assumptions, exceptions, and points repeatedly asked in HSC board exams.
 
-### উদাহরণ
-2 worked problems, fully spaced:
+### বোর্ড-প্যাটার্নের উদাহরণ
+1–2 worked problems in the exact style of HSC board questions:
 
 **প্রশ্ন:** …
 
 **সমাধান:**
 - ধাপ ১: …
 - ধাপ ২: …
-- ধাপ ৩: …
 
 **উত্তর:** …
 
-### দ্রুত মনে রাখার টিপস
-3–5 bullet shortcuts / mnemonics in **bold** lead-ins.
-
 Put <!-- PAGE --> AFTER every concept block (including the last one).
-Do NOT output CQ or MCQ here — another worker handles them. Do NOT add any closing marker.`;
+Do NOT output CQ or MCQ here — another worker handles them. Do NOT add any closing marker. Do NOT include any topic outside the NCTB scope of this chapter.`;
 }
 
 
