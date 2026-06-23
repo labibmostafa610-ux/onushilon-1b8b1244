@@ -222,18 +222,55 @@ export interface MockSegment {
   questions: OnushilonMCQ[];
 }
 
+async function fetchSegmentBatched(
+  admissionType: AdmissionType,
+  subject: string,
+  total: number,
+): Promise<OnushilonMCQ[]> {
+  const CHUNK = 15;
+  const chunks: number[] = [];
+  let remaining = total;
+  while (remaining > 0) {
+    chunks.push(Math.min(CHUNK, remaining));
+    remaining -= CHUNK;
+  }
+  const settled = await Promise.allSettled(
+    chunks.map((c) =>
+      fetchBatch({ admissionType, subject, count: c, scope: "mock-segment" }),
+    ),
+  );
+  const out: OnushilonMCQ[] = [];
+  for (const s of settled) {
+    if (s.status === "fulfilled") out.push(...s.value);
+    else console.error(`[onushilon] mock chunk "${subject}" failed`, s.reason);
+  }
+  // Fill any shortfall with one retry
+  if (out.length < total) {
+    const need = total - out.length;
+    try {
+      const extra = await fetchBatch({
+        admissionType,
+        subject,
+        count: Math.min(need, 25),
+        scope: "mock-segment",
+      });
+      out.push(...extra);
+    } catch (e) {
+      console.error(`[onushilon] mock retry "${subject}" failed`, e);
+    }
+  }
+  return out.slice(0, total);
+}
+
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => MockInput.parse(input))
   .handler(async ({ data }): Promise<MockSegment[]> => {
     const plan = MOCK_DISTRIBUTION[data.admissionType];
     const settled = await Promise.allSettled(
       plan.map((seg) =>
-        fetchBatch({
-          admissionType: data.admissionType,
-          subject: seg.subject,
-          count: seg.count,
-          scope: "mock-segment",
-        }).then((questions) => ({ subject: seg.subject, questions })),
+        fetchSegmentBatched(data.admissionType, seg.subject, seg.count).then(
+          (questions) => ({ subject: seg.subject, questions }),
+        ),
       ),
     );
     const results: MockSegment[] = [];
@@ -242,9 +279,7 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
       if (s.status === "fulfilled") {
         results.push(s.value);
       } else {
-
         console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, s.reason);
-        // Keep the segment with an empty question list so the test still launches.
         results.push({ subject: plan[i].subject, questions: [] });
       }
     }
