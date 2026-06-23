@@ -1,16 +1,16 @@
 // Lecture Sheet generator — parallel chunked generation for speed + full scope.
+// Uses direct Gemini API (GEMINI_API_KEY), bypassing Lovable AI Gateway.
 import { createServerFn } from "@tanstack/react-start";
-import { generateText } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "./ai-gateway.server";
+import { callGeminiText } from "./gemini.server";
 
 const Input = z.object({
   subject: z.string().min(1).max(120),
   chapter: z.string().min(1).max(200),
 });
 
-const MODEL = "google/gemini-2.5-flash";
-const FALLBACK = "google/gemini-2.5-flash-lite";
+const MODEL = "gemini-2.5-flash";
+const FALLBACK = "gemini-2.5-flash-lite";
 
 const BASE_RULES = `
 You are a master HSC + admission (BUET / DU / Medical) lecture-sheet author for Onushilon.
@@ -22,9 +22,7 @@ No meta talk, no "আশা করি", no AI mention. Be compact and dense, no 
 /* ----------------------------- chunk prompts ----------------------------- */
 
 function indexPrompt(subject: string, chapter: string) {
-  return `${BASE_RULES}
-
-Subject: ${subject}
+  return `Subject: ${subject}
 Chapter: ${chapter}
 
 TASK: Produce ONLY the Index + 6–8 deep concept blocks for this chapter. Output exactly:
@@ -50,9 +48,7 @@ Do NOT output CQ or MCQ here — another worker handles them. Do NOT add any clo
 }
 
 function cqPrompt(subject: string, chapter: string) {
-  return `${BASE_RULES}
-
-Subject: ${subject}
+  return `Subject: ${subject}
 Chapter: ${chapter}
 
 TASK: Produce ONLY the CQ section. Output exactly:
@@ -74,10 +70,7 @@ Blank line then next CQ. Do NOT include headers other than the section heading. 
 
 function mcqPrompt(subject: string, chapter: string, startNum: number, count: number) {
   const isFirst = startNum === 1;
-  const heading = isFirst ? `## বহুনির্বাচনী প্রশ্ন (MCQ)\n\n` : "";
-  return `${BASE_RULES}
-
-Subject: ${subject}
+  return `Subject: ${subject}
 Chapter: ${chapter}
 
 TASK: Produce ${count} MCQs for this chapter, numbered **${startNum}.** through **${startNum + count - 1}.**, ONE per block.
@@ -99,21 +92,16 @@ Rules:
 - Use Roman numerals (i), (ii), (iii), (iv) for options — NEVER ক/খ/গ/ঘ.
 - The question number (e.g. **2.**) must start on its OWN new line — never inline after an option.
 - Always include the **উত্তর:** line (frontend strips it and builds the Answer Key).
-- Cover diverse difficulty. No duplicates. No closing marker.
-
-${heading ? "" : ""}`;
+- Cover diverse difficulty. No duplicates. No closing marker.`;
 }
 
 /* ------------------------------ generation ------------------------------ */
 
-async function genChunk(
-  gateway: ReturnType<typeof createLovableAiGatewayProvider>,
-  prompt: string,
-  maxTokens: number,
-) {
+async function genChunk(prompt: string, maxTokens: number) {
   async function call(model: string) {
-    const { text } = await generateText({
-      model: gateway(model),
+    const text = await callGeminiText({
+      model,
+      system: BASE_RULES,
       prompt,
       maxOutputTokens: maxTokens,
       temperature: 0.4,
@@ -128,7 +116,10 @@ async function genChunk(
   try {
     return await call(MODEL);
   } catch (e) {
-    console.warn("[lectureSheet chunk] primary failed, retry lite:", String((e as any)?.message ?? e).slice(0, 160));
+    console.warn(
+      "[lectureSheet chunk] primary failed, retry lite:",
+      String((e as any)?.message ?? e).slice(0, 160),
+    );
     return await call(FALLBACK);
   }
 }
@@ -136,20 +127,17 @@ async function genChunk(
 export const generateLectureSheet = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => Input.parse(input))
   .handler(async ({ data }): Promise<{ markdown: string }> => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("Missing LOVABLE_API_KEY");
-
-    const gateway = createLovableAiGatewayProvider(apiKey);
+    if (!process.env.GEMINI_API_KEY) throw new Error("Missing GEMINI_API_KEY");
     const { subject, chapter } = data;
 
     try {
-      // Run all four chunks in PARALLEL so total time ≈ slowest single call.
+      // Run all chunks in PARALLEL so total time ≈ slowest single call.
       const [indexPart, cqPart, mcq1, mcq2, mcq3] = await Promise.all([
-        genChunk(gateway, indexPrompt(subject, chapter), 12000),
-        genChunk(gateway, cqPrompt(subject, chapter), 10000),
-        genChunk(gateway, mcqPrompt(subject, chapter, 1, 50), 10000),
-        genChunk(gateway, mcqPrompt(subject, chapter, 51, 50), 10000),
-        genChunk(gateway, mcqPrompt(subject, chapter, 101, 50), 10000),
+        genChunk(indexPrompt(subject, chapter), 12000),
+        genChunk(cqPrompt(subject, chapter), 10000),
+        genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
+        genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
+        genChunk(mcqPrompt(subject, chapter, 101, 50), 10000),
       ]);
 
       const markdown = [
@@ -165,11 +153,10 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
 
       return { markdown };
     } catch (err: any) {
-      const status = err?.statusCode ?? err?.status ?? err?.cause?.statusCode;
-      if (status === 402) throw new Error("AI credits exhausted. Please add credits in workspace settings.");
-      if (status === 429) throw new Error("Rate limit reached. Please try again shortly.");
-      const detail = err?.responseBody ?? err?.cause?.message ?? err?.message ?? String(err);
-      console.error("[lectureSheet] failed", { status, detail: String(detail).slice(0, 400) });
-      throw new Error(`Lecture sheet generation failed: ${typeof detail === "string" ? detail.slice(0, 300) : JSON.stringify(detail).slice(0, 300)}`);
+      const detail = err?.message ?? String(err);
+      console.error("[lectureSheet] failed", String(detail).slice(0, 400));
+      throw new Error(
+        `Lecture sheet generation failed: ${String(detail).slice(0, 300)}`,
+      );
     }
   });

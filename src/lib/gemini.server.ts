@@ -13,6 +13,14 @@ export interface GeminiCallOptions {
 }
 
 export async function callGeminiJSON(opts: GeminiCallOptions): Promise<string> {
+  return callGemini({ ...opts, _mime: "application/json" });
+}
+
+export async function callGeminiText(opts: GeminiCallOptions): Promise<string> {
+  return callGemini({ ...opts, _mime: "text/plain" });
+}
+
+async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Missing GEMINI_API_KEY");
   const model = opts.model ?? "gemini-2.5-flash";
@@ -22,7 +30,7 @@ export async function callGeminiJSON(opts: GeminiCallOptions): Promise<string> {
     systemInstruction: { parts: [{ text: opts.system }] },
     contents: [{ role: "user", parts: [{ text: opts.prompt }] }],
     generationConfig: {
-      responseMimeType: "application/json",
+      responseMimeType: opts._mime,
       maxOutputTokens: opts.maxOutputTokens ?? 8192,
       temperature: opts.temperature ?? 0.4,
     },
