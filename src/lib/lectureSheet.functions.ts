@@ -16,7 +16,15 @@ const BASE_RULES = `
 You are a master HSC + admission (BUET / DU / Medical) lecture-sheet author for Onushilon.
 Write in Bengali (বাংলা). Output RAW Markdown only — never wrap the whole reply in code fences.
 Math: inline $...$ and display $$...$$ (KaTeX). No raw LaTeX without delimiters.
-No meta talk, no "আশা করি", no AI mention. Be compact and dense, no filler.
+No meta talk, no "আশা করি", no AI mention.
+
+WRITING STYLE — readability first:
+- Explain in depth, like a senior teacher walking a student through the topic. Avoid one-line definitions; expand with intuition, "কেন", "কীভাবে", real-life analogy, and edge cases.
+- Use SHORT paragraphs (2–4 sentences max). Add a blank line between paragraphs.
+- Break ideas into bullet lists (\`- \`) and sub-bullets when listing properties, conditions, or steps.
+- Use \`### সাব-হেডিং\` liberally inside each concept to separate সংজ্ঞা / ব্যাখ্যা / সূত্র / শর্ত / প্রয়োগ / সাধারণ ভুল.
+- Highlight key terms with **bold**, and put every important formula on its OWN $$...$$ display line with a blank line above and below.
+- Never pack multiple ideas into one long paragraph. Breathing room > density.
 `.trim();
 
 /* ----------------------------- chunk prompts ----------------------------- */
@@ -25,27 +33,51 @@ function indexPrompt(subject: string, chapter: string) {
   return `Subject: ${subject}
 Chapter: ${chapter}
 
-TASK: Produce ONLY the Index + 6–8 deep concept blocks for this chapter. Output exactly:
+TASK: Produce ONLY the Index + 6–8 DEEPLY EXPLAINED concept blocks for this chapter. Output exactly:
 
 # ${chapter}
 
 ## কনসেপ্ট ইনডেক্স
-1-sentence intro, then a markdown table with columns: ক্রম | কনসেপ্ট | গুরুত্ব
+2–3 sentence intro paragraph, then a markdown table with columns: ক্রম | কনসেপ্ট | গুরুত্ব
 List 6–8 core concepts. Importance ⭐⭐⭐⭐⭐ / ⭐⭐⭐⭐ / ⭐⭐⭐ / ⭐⭐.
 
 <!-- PAGE -->
 
-For EACH concept (6–8 total) repeat this block:
+For EACH concept (6–8 total) repeat this FULL block — aim for ~350–500 words per concept, NOT a short summary:
 
 ## কনসেপ্ট {n}: {Name}
-### তত্ত্ব ও সূত্র
-Concise Bengali theory, key formulas in $$...$$, units, 2–3 highlighted shortcut lines using **bold**.
+
+### সংজ্ঞা ও ধারণা
+2–3 short paragraphs explaining the concept from scratch with intuition and a real-life analogy. Assume the student is seeing it for the first time.
+
+### তত্ত্ব ও ব্যাখ্যা
+Step-by-step derivation / reasoning. Use bullet points for each logical step. Explain WHY each step holds, not just WHAT.
+
+### সূত্রসমূহ
+Every formula on its own $$...$$ line with a blank line above and below. Right after each formula, a short bullet list explaining each symbol, its unit, and when the formula applies.
+
+### গুরুত্বপূর্ণ শর্ত ও ব্যতিক্রম
+Bullet list of conditions, assumptions, special cases, and common misconceptions.
+
 ### উদাহরণ
-2 worked problems: **প্রশ্ন:** … **সমাধান:** … **উত্তর:** …
+2 worked problems, fully spaced:
+
+**প্রশ্ন:** …
+
+**সমাধান:**
+- ধাপ ১: …
+- ধাপ ২: …
+- ধাপ ৩: …
+
+**উত্তর:** …
+
+### দ্রুত মনে রাখার টিপস
+3–5 bullet shortcuts / mnemonics in **bold** lead-ins.
 
 Put <!-- PAGE --> AFTER every concept block (including the last one).
 Do NOT output CQ or MCQ here — another worker handles them. Do NOT add any closing marker.`;
 }
+
 
 function cqPrompt(subject: string, chapter: string) {
   return `Subject: ${subject}
@@ -136,7 +168,7 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
 
     // Run all chunks in parallel; use allSettled so partial failure still yields content.
     const settled = await Promise.allSettled([
-      genChunk(indexPrompt(subject, chapter), 12000),
+      genChunk(indexPrompt(subject, chapter), 24000),
       genChunk(cqPrompt(subject, chapter), 10000),
       genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
       genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
