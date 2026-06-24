@@ -136,14 +136,21 @@ function extractMath(src: string): { text: string; tokens: string[] } {
 }
 
 function renderMarkdownWithMath(md: string): string {
-  const { text, tokens } = extractMath(md);
-  // Split on pagebreak markers to preserve them through marked
+  // 1. Pull diagrams first (mermaid/svg) so marked won't escape them.
+  const { text: noDiag, tokens: diagTokens } = extractDiagrams(md);
+  // 2. Pull math expressions.
+  const { text, tokens } = extractMath(noDiag);
+  // 3. Split on pagebreak markers, parse each page, drop empty pages.
   const parts = text.split(/<!--PAGEBREAK-->/g);
-  const htmlParts = parts.map((part) => {
-    let html = marked.parse(part, { async: false, gfm: true, breaks: false }) as string;
-    html = html.replace(/@@MATH(\d+)@@/g, (_m, i) => tokens[Number(i)] ?? "");
-    return `<section class="page">${html}</section>`;
-  });
+  const htmlParts = parts
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part) => {
+      let html = marked.parse(part, { async: false, gfm: true, breaks: false }) as string;
+      html = html.replace(/@@MATH(\d+)@@/g, (_m, i) => tokens[Number(i)] ?? "");
+      html = html.replace(/@@DIAG(\d+)@@/g, (_m, i) => diagTokens[Number(i)] ?? "");
+      return `<section class="page">${html}</section>`;
+    });
   return htmlParts.join("\n");
 }
 
