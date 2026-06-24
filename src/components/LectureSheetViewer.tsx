@@ -16,6 +16,9 @@ function preprocessContent(md: string) {
     .replace(/<!--\s*COMPLETE_LECTURE_SHEET\s*-->/gi, "")
     .trim();
 
+  // Generator emits <!-- PAGE --> per concept; treat them as page breaks.
+  cleaned = cleaned.replace(/<!--\s*PAGE\s*-->/gi, "<!--PAGEBREAK-->");
+
   // Normalize MCQ option/question line breaks (both Roman and Bangla option markers)
   cleaned = cleaned.replace(/([^\n])\s+(?=-\s*\((?:[ivxIVX]+|[কখগঘ])\))/g, "$1\n");
   cleaned = cleaned.replace(/([^\n])\s+(?=\*\*\d+\.\*\*)/g, "$1\n\n");
@@ -25,7 +28,6 @@ function preprocessContent(md: string) {
     const before = cleaned.slice(0, mcqIdx);
     let mcqPart = cleaned.slice(mcqIdx);
 
-    // Force each question marker onto its own line, with a blank line before it.
     mcqPart = mcqPart.replace(/([^\n])\s*(\*\*\d+\.\*\*)/g, "$1\n\n$2");
 
     const answers: { num: string; ans: string }[] = [];
@@ -57,17 +59,41 @@ function preprocessContent(md: string) {
         "\n";
     }
 
-    // Insert page break before MCQ section
     cleaned = before.trimEnd() + "\n\n<!--PAGEBREAK-->\n\n" + mcqPart.trimEnd() + answerKey;
   }
 
-  // Insert page break before CQ section
   cleaned = cleaned.replace(
     /(^|\n)(##\s*সৃজনশীল[^\n]*)/m,
     "$1<!--PAGEBREAK-->\n\n$2",
   );
 
+  // Collapse runs of multiple consecutive PAGEBREAKs (caused by empty chunks)
+  cleaned = cleaned.replace(/(?:\s*<!--PAGEBREAK-->\s*){2,}/g, "\n\n<!--PAGEBREAK-->\n\n");
+
   return cleaned;
+}
+
+// Pull fenced ```mermaid / ```svg blocks out before markdown parsing so they
+// render as diagrams instead of plain code blocks.
+function extractDiagrams(src: string): { text: string; tokens: string[] } {
+  const tokens: string[] = [];
+  const re = /```(mermaid|svg)\n([\s\S]*?)```/g;
+  const text = src.replace(re, (_m, kind: string, body: string) => {
+    const trimmed = body.trim();
+    let html = "";
+    if (kind === "mermaid") {
+      html = `<pre class="mermaid">${trimmed
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")}</pre>`;
+    } else {
+      // raw SVG passthrough — add class for sizing
+      html = trimmed.replace(/<svg\b/i, '<svg class="diagram"');
+    }
+    tokens.push(`<div class="diagram-wrap">${html}</div>`);
+    return `@@DIAG${tokens.length - 1}@@`;
+  });
+  return { text, tokens };
 }
 
 function safeFilename(name: string) {
