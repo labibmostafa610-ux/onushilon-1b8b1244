@@ -23,61 +23,51 @@ GROUNDING — NON-NEGOTIABLE:
 - If a topic is not part of the NCTB chapter scope, OMIT it. Do not invent extra subtopics to fill space.
 - All examples, units, symbols, and conventions MUST match what Bangladeshi HSC board questions (ঢাকা, রাজশাহী, কুমিল্লা, যশোর, চট্টগ্রাম, বরিশাল, সিলেট, দিনাজপুর, ময়মনসিংহ) actually use.
 
-CONTENT SCOPE — ONLY these elements per concept:
-- মূল সংজ্ঞা (core definition, textbook-accurate)
-- আবশ্যিক সূত্র ও সমীকরণ (mandatory equations only)
-- সংক্ষিপ্ত ব্যাখ্যা / প্রতিপাদন (only if NCTB derives it)
-- বোর্ড পরীক্ষায় বারবার আসা গুরুত্বপূর্ণ পয়েন্ট ও শর্ত
-- বোর্ড-প্যাটার্নের উদাহরণ
-
 NO FLUFF — STRICTLY FORBIDDEN:
 - No greetings, no "আশা করি", no "চলো শুরু করি", no AI/teacher persona talk, no motivational lines.
 - No real-life analogy paragraphs, no storytelling, no "মজার তথ্য", no historical anecdotes.
 - No off-syllabus advanced topics, no external trivia, no "আরও জানার জন্য".
 - No filler transitions ("এবার আমরা দেখব", "পরবর্তী অংশে") — just the academic content.
 
+DIAGRAMS — STRICT REQUIREMENT:
+- Whenever the NCTB topic involves a visual (ray diagram, free-body diagram, graph, circuit, organic structure, biological structure, energy profile, vector diagram, phase diagram, etc.), you MUST include a diagram.
+- Prefer a fenced \`\`\`mermaid\`\`\` block (flowchart, graph LR/TD, sequenceDiagram, pie). Use mermaid for: process flow, classification trees, reaction sequences, cycles, block diagrams, simple graphs.
+- When mermaid cannot express the figure (ray optics, organic molecular structure, biological diagrams, coordinate graphs with axes), output a fenced \`\`\`svg\`\`\` block containing a complete <svg viewBox="0 0 480 280" xmlns="http://www.w3.org/2000/svg">...</svg>. Use stroke="#0F172A", fill where appropriate, and include axis labels / part labels in Bengali using <text> elements.
+- Diagrams must be CORRECT and minimal. Never fake a diagram you cannot draw accurately — in that case, omit it.
+
 FORMAT:
 - Tight, academic, exam-focused tone. Short paragraphs (2–3 sentences max), blank line between paragraphs.
-- \`### সাব-হেডিং\` to separate সংজ্ঞা / সূত্র / শর্ত / উদাহরণ.
+- \`### সাব-হেডিং\` to separate সংজ্ঞা / সূত্র / শর্ত / উদাহরণ / অনুশীলনী / চিত্র.
 - Every formula on its OWN $$...$$ line with blank lines above and below, followed by a brief symbol list (symbol — meaning — unit).
 - Bullet lists for conditions, steps, and properties.
 - Bold key terms only. No decorative emojis.
+- Use \`> [!গুরুত্বপূর্ণ]\` blockquotes for must-remember board points.
 `.trim();
 
 /* ----------------------------- chunk prompts ----------------------------- */
 
-function indexPrompt(subject: string, chapter: string) {
-  return `Subject: ${subject}
-Chapter: ${chapter}
-
-TASK: Produce ONLY the Index + 6–8 DEEPLY EXPLAINED concept blocks for this chapter. Output exactly:
-
-# ${chapter}
-
-## কনসেপ্ট ইনডেক্স
-ONE short intro sentence stating this sheet follows the NCTB HSC syllabus. Then a markdown table: ক্রম | কনসেপ্ট | গুরুত্ব.
-List ONLY the core concepts that NCTB explicitly covers in this chapter (typically 5–8). Importance ⭐⭐⭐⭐⭐ to ⭐⭐ based on board exam frequency. Do NOT pad with off-syllabus topics.
-
-<!-- PAGE -->
-
-For EACH concept repeat this block. Keep it tight and academic — NO storytelling, NO analogies, NO filler, NO intuition paragraphs:
+function conceptBlockSpec(): string {
+  return `For EACH concept output this exact block — keep it academic, NO storytelling/analogy/filler:
 
 ## কনসেপ্ট {n}: {Name}
 
 ### সংজ্ঞা
-Textbook-accurate definition in 1–2 sentences, matching NCTB wording.
+Textbook-accurate definition in 1–2 sentences (NCTB wording).
 
 ### আবশ্যিক সূত্র ও সমীকরণ
-Each formula on its own $$...$$ line with blank lines around it. Immediately below each formula, a compact bullet list: প্রতীক — অর্থ — একক. Include ONLY formulas that appear in the NCTB chapter.
+Each formula on its own $$...$$ line with blank lines around it. Below each formula, a compact bullet list: প্রতীক — অর্থ — একক. Only NCTB formulas.
 
 ### ব্যাখ্যা / প্রতিপাদন
-Include ONLY if NCTB derives or explains it. Bullet-pointed steps, each step one short line. Skip this section entirely if the chapter does not require derivation.
+Bullet steps, each one short line. Include ONLY if NCTB derives/explains it; otherwise omit the section entirely.
+
+### চিত্র / ডায়াগ্রাম
+REQUIRED if the topic has any visual in NCTB. Emit one fenced \`\`\`mermaid\`\`\` block OR one fenced \`\`\`svg\`\`\` block (see DIAGRAMS rules). Omit the section ONLY for purely textual concepts.
 
 ### গুরুত্বপূর্ণ শর্ত ও বোর্ড পয়েন্ট
-Bullet list of conditions, assumptions, exceptions, and points repeatedly asked in HSC board exams.
+Bullet list of conditions, assumptions, exceptions, and points repeatedly asked in HSC board exams. Use \`> [!গুরুত্বপূর্ণ]\` blockquote for the single most board-frequent point.
 
 ### বোর্ড-প্যাটার্নের উদাহরণ
-1–2 worked problems in the exact style of HSC board questions:
+1–2 worked problems in HSC board style:
 
 **প্রশ্ন:** …
 
@@ -87,10 +77,52 @@ Bullet list of conditions, assumptions, exceptions, and points repeatedly asked 
 
 **উত্তর:** …
 
-Put <!-- PAGE --> AFTER every concept block (including the last one).
-Do NOT output CQ or MCQ here — another worker handles them. Do NOT add any closing marker. Do NOT include any topic outside the NCTB scope of this chapter.`;
+### অনুশীলনী প্রশ্ন (Practice)
+EXACTLY 2–3 short HSC-style practice problems on this concept. Format:
+
+**অনুশীলনী ১:** …
+**উত্তর:** …
+
+**অনুশীলনী ২:** …
+**উত্তর:** …
+
+Put <!-- PAGE --> AFTER every concept block (including the last one).`;
 }
 
+function indexHeadPrompt(subject: string, chapter: string) {
+  return `Subject: ${subject}
+Chapter: ${chapter}
+
+TASK: Produce ONLY the title, concept index, AND concepts 1–4. Output exactly:
+
+# ${chapter}
+
+<!-- PAGE -->
+
+## কনসেপ্ট ইনডেক্স
+ONE short sentence stating this sheet follows the NCTB HSC syllabus. Then a markdown table: ক্রম | কনসেপ্ট | গুরুত্ব.
+List the 6–8 core NCTB concepts of this chapter. Importance ⭐⭐⭐⭐⭐ to ⭐⭐ based on board frequency. No off-syllabus padding.
+
+<!-- PAGE -->
+
+${conceptBlockSpec()}
+
+Now output ONLY কনসেপ্ট 1, 2, 3, 4. Do NOT output concepts 5+; another worker handles them. Do NOT output CQ or MCQ. No closing marker.`;
+}
+
+function indexTailPrompt(subject: string, chapter: string) {
+  return `Subject: ${subject}
+Chapter: ${chapter}
+
+TASK: Produce ONLY কনসেপ্ট 5, 6, 7, and 8 if the chapter warrants. Begin output DIRECTLY with \`## কনসেপ্ট 5: …\` — no title, no index, no intro. End after the last concept's <!-- PAGE --> marker.
+
+${conceptBlockSpec()}
+
+If the chapter NCTB scope has fewer than 5 core concepts, output exactly one line:
+<!-- NO_EXTRA_CONCEPTS -->
+
+Do NOT output CQ or MCQ. No closing marker.`;
+}
 
 function cqPrompt(subject: string, chapter: string) {
   return `Subject: ${subject}
@@ -153,7 +185,7 @@ async function genChunk(prompt: string, maxTokens: number) {
     });
     let md = (text ?? "").trim();
     md = md.replace(/^```(?:markdown|md)?\s*/i, "").replace(/\s*```$/i, "").trim();
-    if (md.replace(/\s+/g, "").length < 80) {
+    if (md.replace(/\s+/g, "").length < 40) {
       throw new Error("empty chunk");
     }
     return md;
@@ -179,9 +211,9 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
     }
     const { subject, chapter } = data;
 
-    // Run all chunks in parallel; use allSettled so partial failure still yields content.
     const settled = await Promise.allSettled([
-      genChunk(indexPrompt(subject, chapter), 24000),
+      genChunk(indexHeadPrompt(subject, chapter), 16000),
+      genChunk(indexTailPrompt(subject, chapter), 14000),
       genChunk(cqPrompt(subject, chapter), 10000),
       genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
       genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
@@ -193,13 +225,14 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
         ? (settled[i] as PromiseFulfilledResult<string>).value.trim()
         : "";
 
-    const indexPart = part(0);
-    const cqPart = part(1);
-    const mcq1 = part(2);
-    const mcq2 = part(3);
-    const mcq3 = part(4);
+    const indexHead = part(0);
+    let indexTail = part(1);
+    if (/<!--\s*NO_EXTRA_CONCEPTS\s*-->/i.test(indexTail)) indexTail = "";
+    const cqPart = part(2);
+    const mcq1 = part(3);
+    const mcq2 = part(4);
+    const mcq3 = part(5);
 
-    // Log any failed chunks for debugging
     settled.forEach((s, i) => {
       if (s.status === "rejected") {
         console.error(`[lectureSheet] chunk ${i} failed:`, String(s.reason).slice(0, 300));
@@ -207,8 +240,9 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
     });
 
     const sections = [
-      indexPart,
-      indexPart && "<!-- PAGE -->",
+      indexHead,
+      indexTail,
+      indexHead && "<!-- PAGE -->",
       cqPart,
       cqPart && "<!-- PAGE -->",
       mcq1,
@@ -217,7 +251,6 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
     ].filter(Boolean) as string[];
 
     if (sections.length === 0) {
-      // Everything failed — surface the first error message
       const firstErr = settled.find((s) => s.status === "rejected") as
         | PromiseRejectedResult
         | undefined;

@@ -16,6 +16,9 @@ function preprocessContent(md: string) {
     .replace(/<!--\s*COMPLETE_LECTURE_SHEET\s*-->/gi, "")
     .trim();
 
+  // Generator emits <!-- PAGE --> per concept; treat them as page breaks.
+  cleaned = cleaned.replace(/<!--\s*PAGE\s*-->/gi, "<!--PAGEBREAK-->");
+
   // Normalize MCQ option/question line breaks (both Roman and Bangla option markers)
   cleaned = cleaned.replace(/([^\n])\s+(?=-\s*\((?:[ivxIVX]+|[কখগঘ])\))/g, "$1\n");
   cleaned = cleaned.replace(/([^\n])\s+(?=\*\*\d+\.\*\*)/g, "$1\n\n");
@@ -25,7 +28,6 @@ function preprocessContent(md: string) {
     const before = cleaned.slice(0, mcqIdx);
     let mcqPart = cleaned.slice(mcqIdx);
 
-    // Force each question marker onto its own line, with a blank line before it.
     mcqPart = mcqPart.replace(/([^\n])\s*(\*\*\d+\.\*\*)/g, "$1\n\n$2");
 
     const answers: { num: string; ans: string }[] = [];
@@ -57,17 +59,41 @@ function preprocessContent(md: string) {
         "\n";
     }
 
-    // Insert page break before MCQ section
     cleaned = before.trimEnd() + "\n\n<!--PAGEBREAK-->\n\n" + mcqPart.trimEnd() + answerKey;
   }
 
-  // Insert page break before CQ section
   cleaned = cleaned.replace(
     /(^|\n)(##\s*সৃজনশীল[^\n]*)/m,
     "$1<!--PAGEBREAK-->\n\n$2",
   );
 
+  // Collapse runs of multiple consecutive PAGEBREAKs (caused by empty chunks)
+  cleaned = cleaned.replace(/(?:\s*<!--PAGEBREAK-->\s*){2,}/g, "\n\n<!--PAGEBREAK-->\n\n");
+
   return cleaned;
+}
+
+// Pull fenced ```mermaid / ```svg blocks out before markdown parsing so they
+// render as diagrams instead of plain code blocks.
+function extractDiagrams(src: string): { text: string; tokens: string[] } {
+  const tokens: string[] = [];
+  const re = /```(mermaid|svg)\n([\s\S]*?)```/g;
+  const text = src.replace(re, (_m, kind: string, body: string) => {
+    const trimmed = body.trim();
+    let html = "";
+    if (kind === "mermaid") {
+      html = `<pre class="mermaid">${trimmed
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")}</pre>`;
+    } else {
+      // raw SVG passthrough — add class for sizing
+      html = trimmed.replace(/<svg\b/i, '<svg class="diagram"');
+    }
+    tokens.push(`<div class="diagram-wrap">${html}</div>`);
+    return `@@DIAG${tokens.length - 1}@@`;
+  });
+  return { text, tokens };
 }
 
 function safeFilename(name: string) {
@@ -110,14 +136,21 @@ function extractMath(src: string): { text: string; tokens: string[] } {
 }
 
 function renderMarkdownWithMath(md: string): string {
-  const { text, tokens } = extractMath(md);
-  // Split on pagebreak markers to preserve them through marked
+  // 1. Pull diagrams first (mermaid/svg) so marked won't escape them.
+  const { text: noDiag, tokens: diagTokens } = extractDiagrams(md);
+  // 2. Pull math expressions.
+  const { text, tokens } = extractMath(noDiag);
+  // 3. Split on pagebreak markers, parse each page, drop empty pages.
   const parts = text.split(/<!--PAGEBREAK-->/g);
-  const htmlParts = parts.map((part) => {
-    let html = marked.parse(part, { async: false, gfm: true, breaks: false }) as string;
-    html = html.replace(/@@MATH(\d+)@@/g, (_m, i) => tokens[Number(i)] ?? "");
-    return `<section class="page">${html}</section>`;
-  });
+  const htmlParts = parts
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part) => {
+      let html = marked.parse(part, { async: false, gfm: true, breaks: false }) as string;
+      html = html.replace(/@@MATH(\d+)@@/g, (_m, i) => tokens[Number(i)] ?? "");
+      html = html.replace(/@@DIAG(\d+)@@/g, (_m, i) => diagTokens[Number(i)] ?? "");
+      return `<section class="page">${html}</section>`;
+    });
   return htmlParts.join("\n");
 }
 
@@ -134,10 +167,13 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
       const safeTitle = escapeHtml(title || "Lecture Sheet");
 
       const styledTemplate = `<!DOCTYPE html>
-<html lang="bn">
+<html lang="bn" style="color-scheme: light;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#FFFFFF">
 <title>${safeTitle} — Premium Lecture Sheet</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,18 +182,23 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
 <style>
   @page { size: A4; margin: 16mm; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
+  :root { color-scheme: light only; }
+  html, body {
+    margin: 0; padding: 0;
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    color-scheme: light only;
+    forced-color-adjust: none;
+  }
   body {
-    background-color: #E2E8F0;
-    color: #1E293B;
-    font-family: 'Caveat', 'Architects Daughter', 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', Tahoma, Arial, sans-serif;
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', Tahoma, Arial, sans-serif;
     line-height: 1.75;
-    font-size: 18px;
+    font-size: 17px;
     padding: 32px 16px;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .sheet { max-width: 900px; margin: 0 auto; }
+  .sheet { max-width: 900px; margin: 0 auto; background: #FFFFFF; }
   .cover {
     text-align: center;
     padding: 70px 20px 50px;
@@ -165,7 +206,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     border-radius: 18px;
     background: #FFFFFF;
     margin-bottom: 36px;
-    box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.35), 0 6px 14px -8px rgba(15, 23, 42, 0.18);
+    box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.25), 0 6px 14px -8px rgba(15, 23, 42, 0.12);
     position: relative;
     overflow: hidden;
   }
@@ -173,7 +214,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     content: "";
     position: absolute;
     inset: 0;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='110' font-weight='800' fill='rgba(15,23,42,0.06)'>Onushilon</text></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='110' font-weight='800' fill='rgba(127,29,29,0.07)'>Onushilon</text></svg>");
     background-repeat: no-repeat;
     background-position: center;
     background-size: 80% auto;
@@ -193,6 +234,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
     -webkit-background-clip: text;
     background-clip: text;
+    -webkit-text-fill-color: transparent;
     color: transparent;
     font-size: 38px;
     margin: 0 0 14px;
@@ -203,12 +245,13 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   .cover .sub { color: #475569; font-size: 14px; position: relative; font-family: 'Hind Siliguri', sans-serif; }
 
   .page {
-    background: #FFFFFF;
+    background: #FFFFFF !important;
+    color: #0F172A;
     border: 1px solid #E5E7EB;
     border-radius: 14px;
-    padding: 56px 44px;
+    padding: 48px 40px;
     margin-bottom: 36px;
-    box-shadow: 0 20px 45px -25px rgba(15, 23, 42, 0.4), 0 8px 18px -10px rgba(15, 23, 42, 0.18);
+    box-shadow: 0 20px 45px -25px rgba(15, 23, 42, 0.25), 0 8px 18px -10px rgba(15, 23, 42, 0.12);
     page-break-after: always;
     break-after: page;
     position: relative;
@@ -218,7 +261,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     content: "";
     position: absolute;
     inset: 0;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='120' font-weight='800' fill='rgba(15,23,42,0.05)' transform='rotate(-22 300 150)'>Onushilon</text></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='120' font-weight='800' fill='rgba(127,29,29,0.05)' transform='rotate(-22 300 150)'>Onushilon</text></svg>");
     background-repeat: no-repeat;
     background-position: center;
     background-size: 90% auto;
@@ -233,8 +276,9 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
     -webkit-background-clip: text;
     background-clip: text;
+    -webkit-text-fill-color: transparent;
     color: transparent;
-    border-bottom: 2px solid #065F46;
+    border-bottom: 2px solid #B91C1C;
     padding-bottom: 10px;
     font-size: 28px;
     margin-top: 0;
@@ -244,7 +288,7 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     color: #065F46;
     margin-top: 32px;
     font-size: 22px;
-    border-left: 4px solid #1E3A8A;
+    border-left: 4px solid #B91C1C;
     padding-left: 12px;
   }
   h3 {
@@ -255,31 +299,34 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   }
   p {
     margin: 12px 0;
-    color: #1E293B;
-    font-family: 'Caveat', 'Architects Daughter', 'Hind Siliguri', cursive;
-    font-size: 19px;
-    line-height: 1.7;
+    color: #111827;
+    font-family: 'Hind Siliguri', 'Segoe UI', sans-serif;
+    font-size: 17px;
+    line-height: 1.8;
   }
   strong {
     background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
     -webkit-background-clip: text;
     background-clip: text;
+    -webkit-text-fill-color: transparent;
     color: transparent;
     font-weight: 700;
   }
   em { color: #065F46; font-style: italic; }
-  ul, ol { padding-left: 26px; color: #1E293B; font-family: 'Caveat', 'Hind Siliguri', cursive; font-size: 19px; }
+  ul, ol { padding-left: 26px; color: #111827; font-family: 'Hind Siliguri', sans-serif; font-size: 17px; }
   li { margin: 6px 0; }
   blockquote {
-    border-left: 4px solid #7F1D1D;
-    background: linear-gradient(90deg, rgba(127,29,29,0.06), rgba(15,23,42,0.02));
+    border-left: 4px solid #B91C1C;
+    background: linear-gradient(90deg, rgba(185,28,28,0.07), rgba(255,255,255,0));
     margin: 18px 0;
     padding: 14px 20px;
-    color: #1E293B;
+    color: #7F1D1D;
     border-radius: 0 8px 8px 0;
-    font-family: 'Caveat', 'Hind Siliguri', cursive;
-    font-size: 19px;
+    font-family: 'Hind Siliguri', sans-serif;
+    font-size: 17px;
+    font-weight: 500;
   }
+  blockquote p { color: #7F1D1D; margin: 4px 0; }
   code {
     background: #F1F5F9;
     color: #7F1D1D;
@@ -290,12 +337,24 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   }
   pre {
     background: #F8FAFC;
-    color: #1E293B;
+    color: #0F172A;
     padding: 14px;
     border-radius: 8px;
     overflow-x: auto;
     border: 1px solid #E5E7EB;
   }
+  .diagram-wrap {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    padding: 14px;
+    margin: 18px 0;
+    text-align: center;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .diagram-wrap pre.mermaid { background: transparent; border: none; padding: 0; text-align: center; }
+  svg.diagram { display: block; margin: 0 auto; max-width: 100%; height: auto; }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -312,10 +371,10 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     border: 1px solid #E5E7EB;
     padding: 10px 12px;
     text-align: left;
-    color: #1E293B;
+    color: #0F172A;
     vertical-align: top;
   }
-  th { background: linear-gradient(135deg, #065F46, #1E3A8A); color: #FFFFFF; font-weight: 600; }
+  th { background: linear-gradient(135deg, #065F46, #1E3A8A); color: #FFFFFF !important; font-weight: 600; }
   tr:nth-child(even) td { background: #F8FAFC; }
   hr { border: none; border-top: 1px dashed #CBD5E1; margin: 24px 0; }
   a { color: #1E3A8A; }
@@ -345,6 +404,10 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     </header>
     ${bodyHtml}
   </div>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose", fontFamily: "Hind Siliguri, sans-serif" });
+  </script>
 </body>
 </html>`;
 
