@@ -167,46 +167,49 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
       const safeTitle = escapeHtml(title || "Lecture Sheet");
 
       const styledTemplate = `<!DOCTYPE html>
-<html lang="bn" style="color-scheme: light;">
+<html lang="bn" style="color-scheme: dark;">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only">
-<meta name="supported-color-schemes" content="light">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="dark only">
+<meta name="supported-color-schemes" content="dark">
+<meta name="theme-color" content="#000000">
 <title>${safeTitle} — Premium Lecture Sheet</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Architects+Daughter&family=Hind+Siliguri:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Playfair+Display:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap">
 <style>
   @page { size: A4; margin: 16mm; }
   * { box-sizing: border-box; }
-  :root { color-scheme: light only; }
+  :root { color-scheme: dark only; }
   html, body {
     margin: 0; padding: 0;
-    background-color: #FFFFFF !important;
-    color: #0F172A !important;
-    color-scheme: light only;
+    background-color: #000000 !important;
+    color: #FFFFFF !important;
+    color-scheme: dark only;
     forced-color-adjust: none;
   }
   body {
-    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', Tahoma, Arial, sans-serif;
-    line-height: 1.75;
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
+    line-height: 1.8;
     font-size: 17px;
-    padding: 32px 16px;
+    padding: 40px 16px;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .sheet { max-width: 900px; margin: 0 auto; background: #FFFFFF; }
+  .sheet { max-width: 920px; margin: 0 auto; background: transparent; }
+
   .cover {
     text-align: center;
-    padding: 70px 20px 50px;
-    border: 1px solid #E5E7EB;
-    border-radius: 18px;
-    background: #FFFFFF;
-    margin-bottom: 36px;
-    box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.25), 0 6px 14px -8px rgba(15, 23, 42, 0.12);
+    padding: 80px 28px 60px;
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse at top, rgba(127,29,29,0.35), transparent 60%),
+      #000000;
+    margin-bottom: 56px;
+    box-shadow: 0 30px 80px -30px rgba(34, 211, 238, 0.25), 0 0 0 1px rgba(255,255,255,0.04);
     position: relative;
     overflow: hidden;
   }
@@ -214,44 +217,47 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     content: "";
     position: absolute;
     inset: 0;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='110' font-weight='800' fill='rgba(127,29,29,0.07)'>Onushilon</text></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='58%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='120' font-weight='900' fill='rgba(255,255,255,0.05)'>Onushilon</text></svg>");
     background-repeat: no-repeat;
     background-position: center;
-    background-size: 80% auto;
+    background-size: 85% auto;
     pointer-events: none;
   }
   .cover .brand {
     font-family: 'Playfair Display', serif;
-    color: #065F46;
+    color: #22D3EE;
     font-size: 13px;
-    letter-spacing: 4px;
+    letter-spacing: 5px;
     text-transform: uppercase;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
     position: relative;
   }
   .cover h1 {
     font-family: 'Playfair Display', serif;
-    background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
+    background: linear-gradient(135deg, #C4B5FD 0%, #22D3EE 50%, #34D399 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    font-size: 38px;
-    margin: 0 0 14px;
+    font-size: 42px;
+    margin: 0 0 16px;
     border: none;
     padding: 0;
     position: relative;
   }
-  .cover .sub { color: #475569; font-size: 14px; position: relative; font-family: 'Hind Siliguri', sans-serif; }
+  .cover .sub { color: #CBD5E1; font-size: 14px; position: relative; }
 
   .page {
-    background: #FFFFFF !important;
-    color: #0F172A;
-    border: 1px solid #E5E7EB;
-    border-radius: 14px;
-    padding: 48px 40px;
-    margin-bottom: 36px;
-    box-shadow: 0 20px 45px -25px rgba(15, 23, 42, 0.25), 0 8px 18px -10px rgba(15, 23, 42, 0.12);
+    background: #000000 !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 56px 44px;
+    margin-bottom: 48px;
+    box-shadow:
+      0 25px 60px -30px rgba(127, 29, 29, 0.45),
+      0 0 0 1px rgba(34, 211, 238, 0.06),
+      inset 0 1px 0 rgba(255,255,255,0.04);
     page-break-after: always;
     break-after: page;
     position: relative;
@@ -261,10 +267,10 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     content: "";
     position: absolute;
     inset: 0;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='55%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='120' font-weight='800' fill='rgba(127,29,29,0.05)' transform='rotate(-22 300 150)'>Onushilon</text></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 300'><text x='50%25' y='58%25' text-anchor='middle' font-family='Playfair Display, serif' font-size='140' font-weight='900' fill='rgba(255,255,255,0.035)' transform='rotate(-22 300 150)'>Onushilon</text></svg>");
     background-repeat: no-repeat;
     background-position: center;
-    background-size: 90% auto;
+    background-size: 95% auto;
     pointer-events: none;
     z-index: 0;
   }
@@ -273,94 +279,103 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
 
   h1 {
     font-family: 'Playfair Display', 'Hind Siliguri', serif;
-    background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
+    background: linear-gradient(135deg, #C4B5FD 0%, #22D3EE 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    border-bottom: 2px solid #B91C1C;
-    padding-bottom: 10px;
-    font-size: 28px;
+    border-bottom: 2px solid rgba(34, 211, 238, 0.4);
+    padding-bottom: 12px;
+    font-size: 30px;
     margin-top: 0;
+    margin-bottom: 22px;
   }
   h2 {
     font-family: 'Playfair Display', 'Hind Siliguri', serif;
-    color: #065F46;
-    margin-top: 32px;
-    font-size: 22px;
-    border-left: 4px solid #B91C1C;
-    padding-left: 12px;
+    color: #22D3EE;
+    margin-top: 36px;
+    margin-bottom: 14px;
+    font-size: 24px;
+    padding: 10px 14px;
+    background: linear-gradient(90deg, rgba(127,29,29,0.55) 0%, rgba(0,0,0,0.0) 100%);
+    border-left: 4px solid #DC2626;
+    border-radius: 0 8px 8px 0;
   }
   h3 {
     font-family: 'Playfair Display', 'Hind Siliguri', serif;
-    color: #1E3A8A;
-    font-size: 18px;
-    margin-top: 24px;
+    color: #34D399;
+    font-size: 19px;
+    margin-top: 26px;
+    margin-bottom: 10px;
+    letter-spacing: 0.2px;
   }
+  h4 { color: #C4B5FD; font-size: 17px; margin-top: 20px; }
   p {
     margin: 12px 0;
-    color: #111827;
-    font-family: 'Hind Siliguri', 'Segoe UI', sans-serif;
+    color: #FFFFFF;
+    font-family: 'Hind Siliguri', 'Inter', sans-serif;
     font-size: 17px;
-    line-height: 1.8;
+    line-height: 1.85;
   }
   strong {
-    background: linear-gradient(135deg, #7F1D1D 0%, #0F172A 100%);
+    background: linear-gradient(135deg, #FCA5A5 0%, #FFFFFF 60%, #C4B5FD 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
     font-weight: 700;
   }
-  em { color: #065F46; font-style: italic; }
-  ul, ol { padding-left: 26px; color: #111827; font-family: 'Hind Siliguri', sans-serif; font-size: 17px; }
-  li { margin: 6px 0; }
+  em { color: #34D399; font-style: italic; }
+  ul, ol { padding-left: 26px; color: #FFFFFF; font-family: 'Hind Siliguri', sans-serif; font-size: 17px; }
+  li { margin: 6px 0; color: #FFFFFF; }
+  li::marker { color: #22D3EE; }
   blockquote {
-    border-left: 4px solid #B91C1C;
-    background: linear-gradient(90deg, rgba(185,28,28,0.07), rgba(255,255,255,0));
-    margin: 18px 0;
+    border-left: 4px solid #DC2626;
+    background: linear-gradient(90deg, rgba(127,29,29,0.55) 0%, rgba(0,0,0,0.0) 100%);
+    margin: 20px 0;
     padding: 14px 20px;
-    color: #7F1D1D;
-    border-radius: 0 8px 8px 0;
+    color: #FECACA;
+    border-radius: 0 10px 10px 0;
     font-family: 'Hind Siliguri', sans-serif;
     font-size: 17px;
     font-weight: 500;
   }
-  blockquote p { color: #7F1D1D; margin: 4px 0; }
+  blockquote p { color: #FECACA; margin: 4px 0; }
   code {
-    background: #F1F5F9;
-    color: #7F1D1D;
+    background: rgba(34, 211, 238, 0.1);
+    color: #22D3EE;
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 0.92em;
     font-family: 'Fira Code', monospace;
   }
   pre {
-    background: #F8FAFC;
-    color: #0F172A;
+    background: rgba(255,255,255,0.04);
+    color: #FFFFFF;
     padding: 14px;
     border-radius: 8px;
     overflow-x: auto;
-    border: 1px solid #E5E7EB;
+    border: 1px solid rgba(255,255,255,0.08);
   }
   .diagram-wrap {
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 10px;
-    padding: 14px;
-    margin: 18px 0;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(34, 211, 238, 0.2);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 20px 0;
     text-align: center;
     page-break-inside: avoid;
     break-inside: avoid;
   }
-  .diagram-wrap pre.mermaid { background: transparent; border: none; padding: 0; text-align: center; }
+  .diagram-wrap pre.mermaid { background: transparent; border: none; padding: 0; text-align: center; color: #FFFFFF; }
   svg.diagram { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  svg.diagram text { fill: #FFFFFF; }
   table {
     width: 100%;
     border-collapse: collapse;
-    margin: 20px 0;
-    background: #FFFFFF;
-    border-radius: 8px;
+    margin: 22px 0;
+    background: rgba(255,255,255,0.02);
+    border-radius: 10px;
     overflow: hidden;
     page-break-inside: avoid;
     break-inside: avoid;
@@ -368,29 +383,29 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
     font-size: 15px;
   }
   th, td {
-    border: 1px solid #E5E7EB;
-    padding: 10px 12px;
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 11px 13px;
     text-align: left;
-    color: #0F172A;
+    color: #FFFFFF;
     vertical-align: top;
   }
-  th { background: linear-gradient(135deg, #065F46, #1E3A8A); color: #FFFFFF !important; font-weight: 600; }
-  tr:nth-child(even) td { background: #F8FAFC; }
-  hr { border: none; border-top: 1px dashed #CBD5E1; margin: 24px 0; }
-  a { color: #1E3A8A; }
-  .katex { color: #0F172A; font-size: 1.05em; }
+  th { background: linear-gradient(135deg, #7F1D1D 0%, #000000 100%); color: #FFFFFF !important; font-weight: 600; letter-spacing: 0.3px; }
+  tr:nth-child(even) td { background: rgba(255,255,255,0.03); }
+  hr { border: none; border-top: 1px dashed rgba(255,255,255,0.15); margin: 28px 0; }
+  a { color: #22D3EE; }
+  .katex { color: #FFFFFF; font-size: 1.05em; }
   .katex-display {
-    margin: 18px 0;
+    margin: 20px 0;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 10px 14px;
-    background: linear-gradient(90deg, rgba(6,95,70,0.06), rgba(30,58,138,0.04));
-    border-left: 3px solid #065F46;
-    border-radius: 0 6px 6px 0;
+    padding: 12px 16px;
+    background: linear-gradient(90deg, rgba(127,29,29,0.35), rgba(0,0,0,0));
+    border-left: 3px solid #DC2626;
+    border-radius: 0 8px 8px 0;
   }
   @media print {
-    body { background: #FFFFFF; padding: 0; }
-    .page { border: none; border-radius: 0; margin: 0; padding: 18mm; box-shadow: none; }
+    body { background: #000000; padding: 0; }
+    .page { border-radius: 0; margin: 0 0 12mm 0; padding: 18mm; box-shadow: none; }
     .cover { box-shadow: none; }
   }
 </style>
@@ -406,7 +421,20 @@ export const LectureSheetViewer: React.FC<LectureSheetViewerProps> = ({
   </div>
   <script type="module">
     import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
-    mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose", fontFamily: "Hind Siliguri, sans-serif" });
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      securityLevel: "loose",
+      fontFamily: "Hind Siliguri, sans-serif",
+      themeVariables: {
+        background: "#000000",
+        primaryColor: "#0F172A",
+        primaryTextColor: "#FFFFFF",
+        primaryBorderColor: "#22D3EE",
+        lineColor: "#22D3EE",
+        textColor: "#FFFFFF"
+      }
+    });
   </script>
 </body>
 </html>`;
