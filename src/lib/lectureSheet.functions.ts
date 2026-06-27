@@ -57,33 +57,45 @@ FORMAT:
 /* ----------------------------- chunk prompts ----------------------------- */
 
 function conceptBlockSpec(): string {
-  return `For EACH concept output this exact block — keep it academic, NO storytelling/analogy/filler:
+  return `For EACH concept output this exact block — DEEP, exhaustive, textbook-grade. No storytelling/analogy/filler.
 
 ## কনসেপ্ট {n}: {Name}
 
+### ভূমিকা ও পরিচিতি
+A detailed 3–5 sentence academic introduction: where this concept sits in the NCTB chapter, why it matters in the HSC syllabus, and the underlying physical / chemical / biological context.
+
 ### সংজ্ঞা
-Textbook-accurate definition in 1–2 sentences (NCTB wording).
+Textbook-accurate NCTB definition (verbatim style), then a 2–3 sentence elaboration unpacking each clause of the definition.
 
-### আবশ্যিক সূত্র ও সমীকরণ
-Each formula on its own $$...$$ line with blank lines around it. Below each formula, a compact bullet list: প্রতীক — অর্থ — একক. Only NCTB formulas.
+### বিস্তারিত আলোচনা
+At least 2 substantive paragraphs (4–6 sentences each) explaining the concept in depth: principles, governing laws, postulates, conditions of validity, scope, exceptions. Treat it like a premium textbook section, not a summary.
 
-### ব্যাখ্যা / প্রতিপাদন
-Bullet steps, each one short line. Include ONLY if NCTB derives/explains it; otherwise omit the section entirely.
+### আবশ্যিক সূত্র, সমীকরণ ও প্রতিপাদন
+Each formula on its OWN $$...$$ line with blank lines around it. Below each formula, a compact bullet list: প্রতীক — অর্থ — একক.
+Then a STEP-BY-STEP derivation (numbered ধাপ ১, ধাপ ২, …) showing every algebraic manipulation. Do NOT skip steps.
+If — AND ONLY IF — the chapter is genuinely non-mathematical (structural/descriptive), REPLACE this section with:
+
+### গঠন, বন্ধন ও মেকানিজম
+- Complete structural / bonding analysis (Lewis structures, hybridization, geometry, bond angles) OR
+- Full step-by-step mechanism (arrow-pushing for reactions, metabolic pathway steps, cell-cycle phases, anatomical layering),
+- With 2+ paragraphs of descriptive explanation plus a labelled diagram (mermaid or svg).
+NEVER output "কোনো গাণিতিক সূত্র নেই" — replace mathematical content with equivalently rigorous structural / mechanistic content.
 
 ### চিত্র / ডায়াগ্রাম
-REQUIRED if the topic has any visual in NCTB. Emit one fenced \`\`\`mermaid\`\`\` block OR one fenced \`\`\`svg\`\`\` block (see DIAGRAMS rules). Omit the section ONLY for purely textual concepts.
+REQUIRED if the topic has any visual in NCTB. Emit one fenced \`\`\`mermaid\`\`\` block OR one fenced \`\`\`svg\`\`\` block (see DIAGRAMS rules). The sheet renders on a BLACK background — use stroke/fill="#FFFFFF" and text fill="#FFFFFF" / "#22D3EE" / "#34D399" so the diagram is visible. Omit ONLY for purely textual concepts.
 
-### গুরুত্বপূর্ণ শর্ত ও বোর্ড পয়েন্ট
-Bullet list of conditions, assumptions, exceptions, and points repeatedly asked in HSC board exams. Use \`> [!গুরুত্বপূর্ণ]\` blockquote for the single most board-frequent point.
+### গুরুত্বপূর্ণ শর্ত, ধর্ম ও বোর্ড পয়েন্ট
+Bullet list (minimum 5 bullets) of conditions, assumptions, exceptions, properties, and points repeatedly asked in HSC board exams. Use \`> [!গুরুত্বপূর্ণ]\` blockquote for the single most board-frequent point.
 
 ### বোর্ড-প্যাটার্নের উদাহরণ
-1–2 worked problems in HSC board style:
+2 fully worked problems in HSC board style. Show every step:
 
 **প্রশ্ন:** …
 
 **সমাধান:**
 - ধাপ ১: …
 - ধাপ ২: …
+- ধাপ ৩: …
 
 **উত্তর:** …
 
