@@ -234,8 +234,8 @@ export const generateLectureSheet = createServerFn({ method: "POST" })
     const { subject, chapter } = data;
 
     const settled = await Promise.allSettled([
-      genChunk(indexHeadPrompt(subject, chapter), 16000),
-      genChunk(indexTailPrompt(subject, chapter), 14000),
+      genChunk(indexHeadPrompt(subject, chapter), 24000),
+      genChunk(indexTailPrompt(subject, chapter), 22000),
       genChunk(cqPrompt(subject, chapter), 10000),
       genChunk(mcqPrompt(subject, chapter, 1, 50), 10000),
       genChunk(mcqPrompt(subject, chapter, 51, 50), 10000),
