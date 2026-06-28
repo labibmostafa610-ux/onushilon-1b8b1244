@@ -52,6 +52,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "twitter:description", content: "এইচএসসি, এসএসসি ও অ্যাডমিশনের জন্য প্রশ্ন, বই এবং এক্সাম সিস্টেম সমন্বিত প্লাটফর্ম।" },
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bcd72f4c-a063-4c14-a2a2-8b2782796935" },
       { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bcd72f4c-a063-4c14-a2a2-8b2782796935" },
+      { name: "google-site-verification", content: "mQgC3MqwXKFHdR5jHGQBB423XbDoA91HkW-aGEK3PDI" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
