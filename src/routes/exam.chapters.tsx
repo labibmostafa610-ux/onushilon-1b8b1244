@@ -90,9 +90,14 @@ function ChaptersPage() {
       // Look up which IDs this user has already seen for this subject.
       let seenIds = getSeenIds(userKey, subject.id);
 
-      // AI-generated subjects (no uploaded question bank): ICT, Physics 2nd Paper.
+      // AI-generated subjects (no per-chapter uploaded question bank):
+      // ICT, Bangla, English, and Physics 2nd Paper rely on Gemini for clean,
+      // chapter-accurate questions instead of the mistagged DB pool.
       const useAi =
-        subject.id === "ict" || (subject.id === "physics" && paper.id === "phy-2");
+        subject.id === "ict" ||
+        subject.id === "bangla" ||
+        subject.id === "english" ||
+        (subject.id === "physics" && paper.id === "phy-2");
 
       let questions: MCQ[] = [];
 
