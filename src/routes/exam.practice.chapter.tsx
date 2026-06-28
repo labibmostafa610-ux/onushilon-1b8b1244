@@ -84,9 +84,13 @@ function PracticeChapterPage() {
       // upper bound of 1000 rows; we cap here to be safe.
       const targetCount = Math.min(picked.length * PER_CHAPTER_QUOTA, 1000);
 
-      // AI-generated subjects (no uploaded question bank): ICT, Physics 2nd Paper.
+      // AI-generated subjects (no per-chapter uploaded question bank):
+      // ICT, Bangla, English, and Physics 2nd Paper rely on Gemini.
       const useAi =
-        subject.id === "ict" || (subject.id === "physics" && paper.id === "phy-2");
+        subject.id === "ict" ||
+        subject.id === "bangla" ||
+        subject.id === "english" ||
+        (subject.id === "physics" && paper.id === "phy-2");
 
       if (useAi) {
         try {
