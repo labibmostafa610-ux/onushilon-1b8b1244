@@ -24,6 +24,44 @@ const Input = z.object({
   count: z.number().int().min(5).max(60),
 });
 
+function subjectAddendum(subjectName: string, paperName: string): string {
+  const s = `${subjectName} ${paperName}`.toLowerCase();
+  const isICT =
+    /ict|information.*communication/i.test(s) ||
+    subjectName.includes("আইসিটি") ||
+    subjectName.includes("তথ্য ও যোগাযোগ");
+  const isBangla1 =
+    (subjectName.includes("বাংলা") || /bangla|bengali/i.test(subjectName)) &&
+    (paperName.includes("১") || /1st|first|প্রথম/i.test(paperName));
+
+  if (isICT) {
+    return `
+SUBJECT-SPECIFIC RULES — ICT (তথ্য ও যোগাযোগ প্রযুক্তি):
+- Cover the 6 standard HSC ICT chapters with deep, board-standard accuracy:
+  (১) তথ্য ও যোগাযোগ প্রযুক্তি: বিশ্ব ও বাংলাদেশ প্রেক্ষিত
+  (২) কমিউনিকেশন সিস্টেমস ও কম্পিউটার নেটওয়ার্কিং
+  (৩) সংখ্যা পদ্ধতি ও ডিজিটাল ডিভাইস (বাইনারি/অক্ট্যাল/হেক্সাডেসিম্যাল রূপান্তর, লজিক গেট, ট্রুথ টেবিল, বুলিয়ান বীজগণিত)
+  (৪) ওয়েব ডিজাইন পরিচিতি ও HTML (সঠিক ট্যাগ, স্নিপেট আউটপুট, অ্যাট্রিবিউট)
+  (৫) প্রোগ্রামিং ভাষা C (সিনট্যাক্স, লুপ, কন্ডিশনাল, আউটপুট নির্ণয়, ভ্যারিয়েবল স্কোপ)
+  (৬) ডেটাবেজ ম্যানেজমেন্ট সিস্টেম (DBMS, SQL, normalization, key types)
+- বাধ্যতামূলকভাবে উদ্দীপক/দৃশ্যকল্প-ভিত্তিক প্রয়োগমূলক প্রশ্ন রাখো: ট্রুথ টেবিল থেকে গেট সনাক্তকরণ, বাইনারি↔হেক্স রূপান্তর, ছোট HTML/C কোড স্নিপেটের আউটপুট নির্ণয়।
+- Balance cognitive levels: ~40% জ্ঞান/অনুধাবন (low-order) এবং ~60% প্রয়োগ/উচ্চতর দক্ষতা (high-order, উদ্দীপকভিত্তিক)।
+- NCTB ICT পাঠ্যবইয়ের পরিভাষা ও সংজ্ঞা হুবহু অনুসরণ করো।`;
+  }
+
+  if (isBangla1) {
+    return `
+SUBJECT-SPECIFIC RULES — বাংলা ১ম পত্র (HSC NCTB):
+- প্রশ্ন কেবলমাত্র NCTB নির্ধারিত গদ্য (বিলাসী, আমার পথ, অপরিচিতা, মাসি-পিসি, রেইনকোট, বায়ান্নর দিনগুলি, জীবন ও বৃক্ষ ইত্যাদি), পদ্য (সোনার তরী, বিদ্রোহী, তাহারেই পড়ে মনে, আঠারো বছর বয়স, নূরলদীনের কথা মনে পড়ে যায়, লোক-লোকান্তর, আমি কিংবদন্তির কথা বলছি ইত্যাদি), সহপাঠ উপন্যাস "লালসালু" এবং নাটক "সিরাজউদ্দৌলা" থেকে আসবে।
+- বাধ্যতামূলকভাবে ~৫০% উদ্দীপক-ভিত্তিক বহুপদী সমাপ্তিসূচক প্রশ্ন: একটি ছোট গদ্যাংশ/কবিতাংশ/দৃশ্যকল্প দিয়ে শুরু করো, তারপর "উদ্দীপকের সাথে ... রচনার/কবিতার সাদৃশ্যপূর্ণ দিক হলো—" বা "উদ্দীপকে ফুটে উঠেছে—" ফরম্যাটে i, ii, iii তিনটি বিকল্প দাও; options হবে: (ক) i ও ii, (খ) i ও iii, (গ) ii ও iii, (ঘ) i, ii ও iii।
+- বাকি প্রশ্নগুলোতে গভীর শব্দার্থ, প্রতীক/রূপক/উপমা, মূলভাব ও অন্তর্নিহিত অর্থ, লেখক/কবি পরিচিতি, রচনার প্রেক্ষাপট, চরিত্র বিশ্লেষণ পরীক্ষা করো।
+- পাঠ্যবইয়ের ভাষা, বানান, চরিত্র, স্থান, তারিখ ও উদ্ধৃতি হুবহু অনুসরণ করো; কাল্পনিক বা ভুল রেফারেন্স একদম নিষিদ্ধ।
+- প্রতিটি ব্যাখ্যায় রচনা/কবিতার নাম, লেখক/কবির নাম এবং সংশ্লিষ্ট পঙক্তি বা অনুচ্ছেদ-রেফারেন্স অবশ্যই থাকবে।`;
+  }
+
+  return "";
+}
+
 function buildSystem(opts: {
   subjectName: string;
   paperName: string;
@@ -32,6 +70,7 @@ function buildSystem(opts: {
 }): string {
   const { subjectName, paperName, chapterNames, count } = opts;
   const chapterList = chapterNames.map((c, i) => `${i + 1}. ${c}`).join("\n");
+  const addendum = subjectAddendum(subjectName, paperName);
   return `
 You are the official HSC (Bangladesh) question bank retrieval engine for the 'Onushilon' educational platform.
 NEVER invent random questions. Source questions strictly from NCTB HSC textbooks and the last 20 years of authentic HSC Board Exam Question Banks (Dhaka, Rajshahi, Chattogram, Cumilla, Jashore, Sylhet, Barishal, Dinajpur, Mymensingh boards) for the specified subject and paper.
@@ -50,7 +89,9 @@ Strict Rules:
 5. Each question has EXACTLY 4 options in Bengali. "correctAnswer" must match one of the options verbatim.
 6. "explanation" MUST be in Bengali AND cite either (a) the past HSC board exam year + board (e.g. "ঢাকা বোর্ড ২০১৯", "রাজশাহী বোর্ড ২০২২") OR (b) the exact NCTB textbook reference. No generic explanations.
 7. No duplicate questions. Distribute across the listed chapters; do not stack all questions on one chapter.
-8. For Physics 2nd Paper: include short-numeric problems but NO long multi-step calculations (HSC level only). For ICT: cover all listed chapters proportionally — networking, number systems, HTML, programming, database concepts.
+8. For Physics 2nd Paper: include short-numeric problems but NO long multi-step calculations (HSC level only).
+9. Never fabricate facts; if uncertain, replace with a different well-known board-standard question.
+${addendum}
 `.trim();
 }
 
