@@ -13,6 +13,7 @@ import { Route as TrustRouteImport } from './routes/trust'
 import { Route as TeachersContentRouteImport } from './routes/teachers-content'
 import { Route as SyllabusRouteImport } from './routes/syllabus'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SetupProfileRouteImport } from './routes/setup-profile'
 import { Route as RoutineRouteImport } from './routes/routine'
 import { Route as ResourcesRouteImport } from './routes/resources'
@@ -59,6 +60,11 @@ const SyllabusRoute = SyllabusRouteImport.update({
 const SupportRoute = SupportRouteImport.update({
   id: '/support',
   path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupProfileRoute = SetupProfileRouteImport.update({
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/resources': typeof ResourcesRouteWithChildren
   '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
@@ -241,6 +248,7 @@ export interface FileRoutesByTo {
   '/resources': typeof ResourcesRouteWithChildren
   '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/resources': typeof ResourcesRouteWithChildren
   '/routine': typeof RoutineRoute
   '/setup-profile': typeof SetupProfileRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/support': typeof SupportRoute
   '/syllabus': typeof SyllabusRoute
   '/teachers-content': typeof TeachersContentRoute
@@ -310,6 +319,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/routine'
     | '/setup-profile'
+    | '/sitemap.xml'
     | '/support'
     | '/syllabus'
     | '/teachers-content'
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/routine'
     | '/setup-profile'
+    | '/sitemap.xml'
     | '/support'
     | '/syllabus'
     | '/teachers-content'
@@ -375,6 +386,7 @@ export interface FileRouteTypes {
     | '/resources'
     | '/routine'
     | '/setup-profile'
+    | '/sitemap.xml'
     | '/support'
     | '/syllabus'
     | '/teachers-content'
@@ -409,6 +421,7 @@ export interface RootRouteChildren {
   ResourcesRoute: typeof ResourcesRouteWithChildren
   RoutineRoute: typeof RoutineRoute
   SetupProfileRoute: typeof SetupProfileRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SupportRoute: typeof SupportRoute
   SyllabusRoute: typeof SyllabusRoute
   TeachersContentRoute: typeof TeachersContentRoute
@@ -443,6 +456,13 @@ declare module '@tanstack/react-router' {
       path: '/support'
       fullPath: '/support'
       preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup-profile': {
@@ -707,6 +727,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResourcesRoute: ResourcesRouteWithChildren,
   RoutineRoute: RoutineRoute,
   SetupProfileRoute: SetupProfileRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SupportRoute: SupportRoute,
   SyllabusRoute: SyllabusRoute,
   TeachersContentRoute: TeachersContentRoute,
