@@ -245,6 +245,72 @@ export type Database = {
         }
         Relationships: []
       }
+      mcq_questions_backup: {
+        Row: {
+          backup_id: string
+          backup_taken_at: string
+          chapter_id: string | null
+          correct_index: number | null
+          created_at: string | null
+          explanation: string | null
+          id: string
+          image_description: string | null
+          option_a: string | null
+          option_b: string | null
+          option_c: string | null
+          option_d: string | null
+          original_data: Json
+          paper_id: string | null
+          question: string | null
+          source_page: number | null
+          source_pdf: string | null
+          status: string | null
+          subject_id: string | null
+        }
+        Insert: {
+          backup_id?: string
+          backup_taken_at?: string
+          chapter_id?: string | null
+          correct_index?: number | null
+          created_at?: string | null
+          explanation?: string | null
+          id: string
+          image_description?: string | null
+          option_a?: string | null
+          option_b?: string | null
+          option_c?: string | null
+          option_d?: string | null
+          original_data: Json
+          paper_id?: string | null
+          question?: string | null
+          source_page?: number | null
+          source_pdf?: string | null
+          status?: string | null
+          subject_id?: string | null
+        }
+        Update: {
+          backup_id?: string
+          backup_taken_at?: string
+          chapter_id?: string | null
+          correct_index?: number | null
+          created_at?: string | null
+          explanation?: string | null
+          id?: string
+          image_description?: string | null
+          option_a?: string | null
+          option_b?: string | null
+          option_c?: string | null
+          option_d?: string | null
+          original_data?: Json
+          paper_id?: string | null
+          question?: string | null
+          source_page?: number | null
+          source_pdf?: string | null
+          status?: string | null
+          subject_id?: string | null
+        }
+        Relationships: []
+      }
       notes: {
         Row: {
           chapter_id: string
