@@ -87,13 +87,17 @@ export function OnushilonAiFab() {
         type="button"
         aria-label="অনূশীলন AI খোলো"
         onClick={() => setOpen(true)}
-        className="fixed bottom-24 right-4 z-[9999] flex h-14 w-14 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-200 hover:scale-110 active:scale-95 pointer-events-auto md:bottom-28 md:right-6 md:h-16 md:w-16"
+        className="fixed bottom-24 right-4 z-[9999] flex items-center gap-2 pl-2 pr-4 py-2 text-white shadow-2xl transition-transform duration-200 hover:scale-105 active:scale-95 pointer-events-auto md:bottom-28 md:right-6"
         style={{
           background: "linear-gradient(135deg, #6d28d9 0%, #0891b2 100%)",
+          borderRadius: "9999px",
           boxShadow: "0 10px 30px -5px rgba(109,40,217,0.55), 0 0 0 1px rgba(255,255,255,0.08) inset",
         }}
       >
-        <Brain className="h-7 w-7 md:h-8 md:w-8" strokeWidth={2.2} />
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
+          <Brain className="h-6 w-6 text-white" strokeWidth={2.2} />
+        </div>
+        <span className="text-sm font-bold tracking-tight text-white">অনূশীলন AI</span>
       </button>
 
       {/* Overlay */}
