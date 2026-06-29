@@ -107,6 +107,7 @@ function RootComponent() {
         <AuthProvider>
           <Outlet />
           <RouteLoadingOverlay />
+          <OnushilonAiFab />
           <Toaster />
         </AuthProvider>
       </ThemeProvider>
