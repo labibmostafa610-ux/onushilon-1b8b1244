@@ -87,7 +87,7 @@ export function OnushilonAiFab() {
         type="button"
         aria-label="অনূশীলন AI খোলো"
         onClick={() => setOpen(true)}
-        className="fixed bottom-20 right-4 z-[60] flex h-14 w-14 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-200 hover:scale-110 active:scale-95 md:bottom-6 md:right-6 md:h-16 md:w-16"
+        className="fixed bottom-24 right-4 z-[9999] flex h-14 w-14 items-center justify-center rounded-full text-white shadow-2xl transition-transform duration-200 hover:scale-110 active:scale-95 pointer-events-auto md:bottom-28 md:right-6 md:h-16 md:w-16"
         style={{
           background: "linear-gradient(135deg, #6d28d9 0%, #0891b2 100%)",
           boxShadow: "0 10px 30px -5px rgba(109,40,217,0.55), 0 0 0 1px rgba(255,255,255,0.08) inset",
