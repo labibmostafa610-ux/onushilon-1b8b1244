@@ -8,6 +8,7 @@ import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { installServerFnAuthInterceptor } from "@/lib/serverFnAuth";
 import { RouteLoadingOverlay } from "@/components/RouteLoadingOverlay";
+import { OnushilonAiFab } from "@/components/OnushilonAiFab";
 
 interface RouterContext {
   queryClient: QueryClient;
