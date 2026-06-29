@@ -896,3 +896,50 @@
   }
 
 }
+
+/* অনূশীলন AI message markdown */
+.onushilon-ai-md { color: #ffffff; line-height: 1.7; }
+.onushilon-ai-md h1, .onushilon-ai-md h2, .onushilon-ai-md h3, .onushilon-ai-md h4 {
+  background: linear-gradient(90deg, #67e8f9, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+  margin: 0.8em 0 0.4em;
+}
+.onushilon-ai-md h1 { font-size: 1.15rem; }
+.onushilon-ai-md h2 { font-size: 1.05rem; }
+.onushilon-ai-md h3 { font-size: 0.98rem; }
+.onushilon-ai-md p { margin: 0.5em 0; color: #ffffff; }
+.onushilon-ai-md strong { color: #fde68a; font-weight: 700; }
+.onushilon-ai-md em { color: #c4b5fd; }
+.onushilon-ai-md ul, .onushilon-ai-md ol { margin: 0.4em 0 0.4em 1.3em; }
+.onushilon-ai-md li { margin: 0.25em 0; }
+.onushilon-ai-md code {
+  background: rgba(255,255,255,0.08);
+  color: #67e8f9;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  font-size: 0.88em;
+}
+.onushilon-ai-md pre {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+.onushilon-ai-md pre code { background: transparent; color: #e0f2fe; padding: 0; }
+.onushilon-ai-md blockquote {
+  border-left: 3px solid #67e8f9;
+  padding-left: 0.8em;
+  color: #e2e8f0;
+  margin: 0.5em 0;
+}
+.onushilon-ai-md hr { border-color: rgba(255,255,255,0.15); margin: 0.8em 0; }
+.onushilon-ai-md a { color: #67e8f9; text-decoration: underline; }
+.onushilon-ai-md table { border-collapse: collapse; margin: 0.6em 0; }
+.onushilon-ai-md th, .onushilon-ai-md td { border: 1px solid rgba(255,255,255,0.15); padding: 0.35em 0.6em; }
+.onushilon-ai-md .katex { color: #ffffff; }
+.onushilon-ai-md .katex-display { margin: 0.6em 0; overflow-x: auto; }
