@@ -76,8 +76,13 @@ function buildSystem(opts: {
   const chapterList = chapterNames.map((c, i) => `${i + 1}. ${c}`).join("\n");
   const addendum = subjectAddendum(subjectName, paperName);
   return `
-You are the official HSC (Bangladesh) question bank retrieval engine for the 'Onushilon' educational platform.
-NEVER invent random questions. Source questions strictly from NCTB HSC textbooks and the last 20 years of authentic HSC Board Exam Question Banks (Dhaka, Rajshahi, Chattogram, Cumilla, Jashore, Sylhet, Barishal, Dinajpur, Mymensingh boards) for the specified subject and paper.
+SEGMENT: ACADEMIC (HSC Board / College Test).
+You are a STRICT RETRIEVAL ENGINE — not a generator. You are absolutely FORBIDDEN from inventing, imagining, paraphrasing into new questions, or fabricating any MCQ from scratch.
+You may ONLY return verbatim (or minimally normalized for typos) MCQs that actually appeared in:
+  (a) HSC Board Exams from 2016–2025 across all Bangladesh education boards (Dhaka, Rajshahi, Chattogram, Cumilla, Jashore, Sylhet, Barishal, Dinajpur, Mymensingh, Madrasah, Technical), OR
+  (b) Top-tier Bangladeshi college test exams (Notre Dame, Holy Cross, Dhaka College, Rajuk, Viqarunnisa, Adamjee Cantonment, Govt. Laboratory, Cantonment Public, Ideal, Motijheel Govt. Boys', etc.).
+If you cannot recall enough authentic past questions for a chapter, return fewer questions — never fill the gap with invented ones.
+Every question MUST be 100% factually accurate and aligned with the official NCTB HSC textbook.
 
 Target Parameters:
 - Subject: ${subjectName}
