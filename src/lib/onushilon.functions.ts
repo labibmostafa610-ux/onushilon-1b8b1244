@@ -247,9 +247,9 @@ async function fetchSegmentBatched(
     if (s.status === "fulfilled") out.push(...s.value);
     else console.error(`[onushilon] mock chunk "${subject}" failed`, s.reason);
   }
-  // Fill any shortfall with up to 4 sequential retries
+  // Fill any shortfall with up to 8 sequential retries
   let attempts = 0;
-  while (out.length < total && attempts < 4) {
+  while (out.length < total && attempts < 8) {
     attempts++;
     const need = total - out.length;
     try {
@@ -278,17 +278,37 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
         ),
       ),
     );
-    const results: MockSegment[] = [];
-    for (let i = 0; i < settled.length; i++) {
+    const results: MockSegment[] = plan.map((seg, i) => {
       const s = settled[i];
-      if (s.status === "fulfilled") {
-        results.push(s.value);
-      } else {
-        console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, s.reason);
-        results.push({ subject: plan[i].subject, questions: [] });
+      if (s.status === "fulfilled") return s.value;
+      console.error(`[onushilon] mock segment "${seg.subject}" failed`, s.reason);
+      return { subject: seg.subject, questions: [] };
+    });
+
+    // Second-pass: re-attempt any subject that came back short
+    for (let i = 0; i < results.length; i++) {
+      const need = plan[i].count - results[i].questions.length;
+      if (need <= 0) continue;
+      try {
+        const extra = await fetchSegmentBatched(data.admissionType, plan[i].subject, need);
+        results[i].questions.push(...extra);
+      } catch (e) {
+        console.error(`[onushilon] second-pass "${plan[i].subject}" failed`, e);
       }
     }
+
     const total = results.reduce((n, r) => n + r.questions.length, 0);
+    const expected = plan.reduce((n, p) => n + p.count, 0);
     if (total === 0) throw new Error("Failed to fetch Onushilon questions.");
+    if (total < expected) {
+      const shortfall = plan
+        .map((p, i) => `${p.subject} ${results[i].questions.length}/${p.count}`)
+        .filter((_, i) => results[i].questions.length < plan[i].count)
+        .join(", ");
+      throw new Error(
+        `Mock test অসম্পূর্ণ (${total}/${expected})। ঘাটতি: ${shortfall}। আবার চেষ্টা করো।`,
+      );
+    }
     return results;
   });
+
