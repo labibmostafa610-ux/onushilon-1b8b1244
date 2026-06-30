@@ -94,12 +94,12 @@ Strict Rules:
 1. Every question MUST belong to one of the listed chapters of "${subjectName} — ${paperName}". No off-topic content.
 2. Difficulty = real HSC board exam standard — not too easy, not admission-level hard. Mix of conceptual, factual, and short-numeric questions appropriate for HSC.
 3. Output language strictly Bengali (বাংলা). Preserve standard scientific/technical terms as they appear in NCTB.
-4. Provide EXACTLY ${count} questions — no more, no less.
+4. Provide UP TO ${count} questions. If you cannot recall ${count} authentic past questions for these chapters, return fewer — DO NOT invent extras to hit the count.
 5. Each question has EXACTLY 4 options in Bengali. "correctAnswer" must match one of the options verbatim.
-6. "explanation" MUST be in Bengali AND cite either (a) the past HSC board exam year + board (e.g. "ঢাকা বোর্ড ২০১৯", "রাজশাহী বোর্ড ২০২২") OR (b) the exact NCTB textbook reference. No generic explanations.
+6. MANDATORY source metadata: "explanation" MUST start with the exact source tag in square brackets, e.g. "[ঢাকা বোর্ড ২০২৩]" or "[Notre Dame College Test ২০২২]" or "[NCTB পাঠ্যবই — অধ্যায় X, পৃষ্ঠা Y]", followed by the Bengali explanation. Generic / unsourced explanations are forbidden.
 7. No duplicate questions. Distribute across the listed chapters; do not stack all questions on one chapter.
 8. For Physics 2nd Paper: include short-numeric problems but NO long multi-step calculations (HSC level only).
-9. Never fabricate facts; if uncertain, replace with a different well-known board-standard question.
+9. Zero hallucination tolerance — every fact, formula, character name, date, and quotation must be verifiable against NCTB. If uncertain, omit the question entirely rather than guessing.
 ${addendum}
 `.trim();
 }
