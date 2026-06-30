@@ -286,30 +286,28 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
       return { subject: seg.subject, questions: [] };
     });
 
-    // Second-pass: re-attempt any subject that came back short
-    for (let i = 0; i < results.length; i++) {
-      const need = plan[i].count - results[i].questions.length;
-      if (need <= 0) continue;
-      try {
-        const extra = await fetchSegmentBatched(data.admissionType, plan[i].subject, need);
-        results[i].questions.push(...extra);
-      } catch (e) {
-        console.error(`[onushilon] second-pass "${plan[i].subject}" failed`, e);
-      }
+    // Multi-pass top-up: keep retrying short subjects until full or we've tried enough
+    for (let pass = 0; pass < 4; pass++) {
+      const shortIdx = results
+        .map((r, i) => ({ i, need: plan[i].count - r.questions.length }))
+        .filter((x) => x.need > 0);
+      if (shortIdx.length === 0) break;
+      await Promise.all(
+        shortIdx.map(async ({ i, need }) => {
+          try {
+            const extra = await fetchSegmentBatched(data.admissionType, plan[i].subject, need);
+            results[i].questions.push(...extra);
+          } catch (e) {
+            console.error(`[onushilon] top-up pass ${pass} "${plan[i].subject}" failed`, e);
+          }
+        }),
+      );
     }
 
     const total = results.reduce((n, r) => n + r.questions.length, 0);
-    const expected = plan.reduce((n, p) => n + p.count, 0);
     if (total === 0) throw new Error("Failed to fetch Onushilon questions.");
-    if (total < expected) {
-      const shortfall = plan
-        .map((p, i) => `${p.subject} ${results[i].questions.length}/${p.count}`)
-        .filter((_, i) => results[i].questions.length < plan[i].count)
-        .join(", ");
-      throw new Error(
-        `Mock test অসম্পূর্ণ (${total}/${expected})। ঘাটতি: ${shortfall}। আবার চেষ্টা করো।`,
-      );
-    }
+    // Never cancel the exam for a shortfall — deliver whatever was generated.
     return results;
   });
+
 
