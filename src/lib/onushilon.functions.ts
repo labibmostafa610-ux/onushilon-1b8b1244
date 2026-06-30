@@ -247,9 +247,9 @@ async function fetchSegmentBatched(
     if (s.status === "fulfilled") out.push(...s.value);
     else console.error(`[onushilon] mock chunk "${subject}" failed`, s.reason);
   }
-  // Fill any shortfall with up to 8 sequential retries
+  // Fill any shortfall with aggressive sequential retries until we hit the target
   let attempts = 0;
-  while (out.length < total && attempts < 8) {
+  while (out.length < total && attempts < 20) {
     attempts++;
     const need = total - out.length;
     try {
@@ -265,6 +265,7 @@ async function fetchSegmentBatched(
     }
   }
   return out.slice(0, total);
+
 }
 
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
