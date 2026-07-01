@@ -253,19 +253,17 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => MockInput.parse(input))
   .handler(async ({ data }): Promise<MockSegment[]> => {
     const plan = MOCK_DISTRIBUTION[data.admissionType];
-    const settled = await Promise.allSettled(
-      plan.map((seg) =>
-        fetchSegmentBatched(data.admissionType, seg.subject, seg.count).then(
-          (questions) => ({ subject: seg.subject, questions }),
-        ),
-      ),
-    );
-    const results: MockSegment[] = plan.map((seg, i) => {
-      const s = settled[i];
-      if (s.status === "fulfilled") return s.value;
-      console.error(`[onushilon] mock segment "${seg.subject}" failed`, s.reason);
-      return { subject: seg.subject, questions: [] };
-    });
+    const results: MockSegment[] = [];
+    for (const seg of plan) {
+      try {
+        const questions = await fetchSegmentBatched(data.admissionType, seg.subject, seg.count);
+        results.push({ subject: seg.subject, questions });
+      } catch (err) {
+        console.error(`[onushilon] mock segment "${seg.subject}" failed`, err);
+        if (err instanceof Error && err.name === "GeminiRateLimitError") throw err;
+        results.push({ subject: seg.subject, questions: [] });
+      }
+    }
 
     // One lightweight top-up pass only; avoid exhausting Gemini quota with request storms.
     for (let pass = 0; pass < 1; pass++) {
@@ -273,16 +271,15 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
         .map((r, i) => ({ i, need: plan[i].count - r.questions.length }))
         .filter((x) => x.need > 0);
       if (shortIdx.length === 0) break;
-      await Promise.all(
-        shortIdx.map(async ({ i, need }) => {
-          try {
-            const extra = await fetchSegmentBatched(data.admissionType, plan[i].subject, need);
-            results[i].questions.push(...extra);
-          } catch (e) {
-            console.error(`[onushilon] top-up pass ${pass} "${plan[i].subject}" failed`, e);
-          }
-        }),
-      );
+      for (const { i, need } of shortIdx) {
+        try {
+          const extra = await fetchSegmentBatched(data.admissionType, plan[i].subject, need);
+          results[i].questions.push(...extra);
+        } catch (e) {
+          console.error(`[onushilon] top-up pass ${pass} "${plan[i].subject}" failed`, e);
+          if (e instanceof Error && e.name === "GeminiRateLimitError") break;
+        }
+      }
     }
 
     const total = results.reduce((n, r) => n + r.questions.length, 0);
