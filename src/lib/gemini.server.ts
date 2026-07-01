@@ -20,6 +20,14 @@ export async function callGeminiText(opts: GeminiCallOptions): Promise<string> {
   return callGemini({ ...opts, _mime: "text/plain" });
 }
 
+class GeminiRateLimitError extends Error {
+  retryable = false;
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiRateLimitError";
+  }
+}
+
 async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Missing GEMINI_API_KEY");
@@ -49,7 +57,11 @@ async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
     console.error("[gemini] HTTP error", res.status, errText.slice(0, 400));
-    if (res.status === 429) throw new Error("Gemini rate limit reached. Try again shortly.");
+    if (res.status === 429) {
+      throw new GeminiRateLimitError(
+        "Gemini quota শেষ/রেট-লিমিট হয়েছে। একসাথে অনেক request না পাঠিয়ে এখন optimized single-call pipeline ব্যবহার করা হচ্ছে — একটু পর আবার চেষ্টা করো।",
+      );
+    }
     if (res.status === 401 || res.status === 403) throw new Error("Invalid GEMINI_API_KEY.");
     throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 300)}`);
   }
@@ -76,6 +88,9 @@ export async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs 
       return await fn();
     } catch (err) {
       lastErr = err;
+      if (err instanceof Error && (err as Error & { retryable?: boolean }).retryable === false) {
+        throw err;
+      }
       if (i < tries - 1) await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
     }
   }
