@@ -120,7 +120,12 @@ Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) o
 [{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`;
 
   return withRetry(async () => {
-    const text = await callGeminiJSON({ system, prompt, maxOutputTokens: 8192, temperature: 0.4 });
+    const text = await callGeminiJSON({
+      system,
+      prompt,
+      maxOutputTokens: Math.min(65536, Math.max(8192, count * 1200)),
+      temperature: 0.35,
+    });
     const arr = parseGeminiMcqJson<OnushilonMCQ>(text, (item) => {
       const r = McqItem.safeParse(item);
       return r.success && r.data.options.length === 4 ? r.data : null;
@@ -128,6 +133,34 @@ Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) o
     if (arr.length === 0) throw new Error("Gemini produced no valid MCQs");
     return arr.slice(0, count);
   });
+}
+
+async function fetchWithTopUps(args: {
+  admissionType: AdmissionType;
+  subject: string;
+  paper?: string;
+  chapter?: string;
+  count: number;
+  scope: "chapter" | "subject" | "mock-segment";
+  maxTopUps?: number;
+}): Promise<OnushilonMCQ[]> {
+  const out: OnushilonMCQ[] = [];
+  let lastError: unknown;
+
+  for (let attempt = 0; out.length < args.count && attempt <= (args.maxTopUps ?? 2); attempt++) {
+    const need = args.count - out.length;
+    try {
+      const batch = await fetchBatch({ ...args, count: need });
+      out.push(...batch);
+    } catch (err) {
+      lastError = err;
+      console.error(`[onushilon] fetch attempt ${attempt + 1} failed for ${args.subject}`, err);
+      if (err instanceof Error && err.name === "GeminiRateLimitError") break;
+    }
+  }
+
+  if (out.length === 0 && lastError) throw lastError;
+  return out.slice(0, args.count);
 }
 
 
@@ -142,30 +175,15 @@ const OfflinePaperInput = z.object({
 export const generateOfflinePaper = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => OfflinePaperInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const BATCH = 25;
-    const batches: number[] = [];
-    let remaining = data.count;
-    while (remaining > 0) {
-      batches.push(Math.min(BATCH, remaining));
-      remaining -= BATCH;
-    }
-    const settled = await Promise.allSettled(
-      batches.map((c) =>
-        fetchBatch({
-          admissionType: "varsity",
-          subject: data.subject,
-          paper: data.paper,
-          chapter: data.chapter,
-          count: c,
-          scope: "chapter",
-        }),
-      ),
-    );
-    const all: OnushilonMCQ[] = [];
-    for (const s of settled) {
-      if (s.status === "fulfilled") all.push(...s.value);
-      else console.error("[offline-paper] batch failed", s.reason);
-    }
+    const all = await fetchWithTopUps({
+      admissionType: "varsity",
+      subject: data.subject,
+      paper: data.paper,
+      chapter: data.chapter,
+      count: data.count,
+      scope: "chapter",
+      maxTopUps: 2,
+    });
     if (all.length === 0) throw new Error("কোনো প্রশ্ন তৈরি করা যায়নি — পরে আবার চেষ্টা করো।");
     return all.slice(0, data.count);
   });
@@ -181,7 +199,7 @@ const LegacyInput = z.object({
 export const generateOnushilonQuestions = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => LegacyInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    return fetchBatch({
+    return fetchWithTopUps({
       admissionType: data.admissionType,
       subject: data.subject,
       paper: data.paper,
@@ -200,21 +218,13 @@ const PracticeInput = z.object({
 export const generateAdmissionPractice = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => PracticeInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const [a, b] = await Promise.all([
-      fetchBatch({
-        admissionType: data.admissionType,
-        subject: data.subject,
-        count: 25,
-        scope: "subject",
-      }),
-      fetchBatch({
-        admissionType: data.admissionType,
-        subject: data.subject,
-        count: 25,
-        scope: "subject",
-      }),
-    ]);
-    return [...a, ...b].slice(0, 50);
+    return fetchWithTopUps({
+      admissionType: data.admissionType,
+      subject: data.subject,
+      count: 50,
+      scope: "subject",
+      maxTopUps: 2,
+    });
   });
 
 // ── Full Mock Test: 100 MCQs spanning multiple subjects ───────────────────
@@ -230,42 +240,13 @@ async function fetchSegmentBatched(
   subject: string,
   total: number,
 ): Promise<OnushilonMCQ[]> {
-  const CHUNK = 10;
-  const chunks: number[] = [];
-  let remaining = total;
-  while (remaining > 0) {
-    chunks.push(Math.min(CHUNK, remaining));
-    remaining -= CHUNK;
-  }
-  const settled = await Promise.allSettled(
-    chunks.map((c) =>
-      fetchBatch({ admissionType, subject, count: c, scope: "mock-segment" }),
-    ),
-  );
-  const out: OnushilonMCQ[] = [];
-  for (const s of settled) {
-    if (s.status === "fulfilled") out.push(...s.value);
-    else console.error(`[onushilon] mock chunk "${subject}" failed`, s.reason);
-  }
-  // Fill any shortfall with aggressive sequential retries until we hit the target
-  let attempts = 0;
-  while (out.length < total && attempts < 20) {
-    attempts++;
-    const need = total - out.length;
-    try {
-      const extra = await fetchBatch({
-        admissionType,
-        subject,
-        count: Math.min(need, CHUNK),
-        scope: "mock-segment",
-      });
-      out.push(...extra);
-    } catch (e) {
-      console.error(`[onushilon] mock retry ${attempts} "${subject}" failed`, e);
-    }
-  }
-  return out.slice(0, total);
-
+  return fetchWithTopUps({
+    admissionType,
+    subject,
+    count: total,
+    scope: "mock-segment",
+    maxTopUps: 2,
+  });
 }
 
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
@@ -286,8 +267,8 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
       return { subject: seg.subject, questions: [] };
     });
 
-    // Multi-pass top-up: keep retrying short subjects until full or we've tried enough
-    for (let pass = 0; pass < 4; pass++) {
+    // One lightweight top-up pass only; avoid exhausting Gemini quota with request storms.
+    for (let pass = 0; pass < 1; pass++) {
       const shortIdx = results
         .map((r, i) => ({ i, need: plan[i].count - r.questions.length }))
         .filter((x) => x.need > 0);
