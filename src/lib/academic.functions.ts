@@ -8,6 +8,7 @@ export interface AcademicMCQ {
   options: string[];
   correctAnswer: string;
   explanation: string;
+  source?: string;
 }
 
 const McqItem = z.object({
@@ -22,6 +23,7 @@ const Input = z.object({
   paperName: z.string().min(1).max(120),
   chapterNames: z.array(z.string().min(1).max(200)).min(1).max(50),
   count: z.number().int().min(5).max(60),
+  chapterId: z.string().min(1).max(200).optional(),
 });
 
 function subjectAddendum(subjectName: string, paperName: string): string {
