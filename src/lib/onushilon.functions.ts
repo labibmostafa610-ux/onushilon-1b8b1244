@@ -11,6 +11,7 @@ export interface OnushilonMCQ {
   options: string[];
   correctAnswer: string;
   explanation: string;
+  source?: string;
 }
 
 const McqItem = z.object({
@@ -170,20 +171,57 @@ const OfflinePaperInput = z.object({
   paper: z.string().min(1).max(120).optional(),
   chapter: z.string().min(1).max(200),
   count: z.number().int().min(5).max(100),
+  chapterId: z.string().min(1).max(200).optional(),
 });
+
+async function withAdmissionCache(
+  chapterId: string | undefined,
+  count: number,
+  gen: () => Promise<OnushilonMCQ[]>,
+): Promise<OnushilonMCQ[]> {
+  if (!chapterId) return gen();
+  const { getCachedQuestions, upsertCachedQuestions, splitSource } = await import(
+    "./aiQuestionCache.server"
+  );
+  const cached = await getCachedQuestions(chapterId, "admission");
+  if (cached && cached.length > 0) {
+    return cached.slice(0, count).map((c) => ({
+      question: c.question,
+      options: c.options,
+      correctAnswer: c.correct_answer,
+      explanation: c.explanation,
+      source: c.source,
+    }));
+  }
+  const fresh = await gen();
+  const toCache = fresh.map((q) => {
+    const { source, explanation } = splitSource(q.explanation, "Admission Standard");
+    return {
+      question: q.question,
+      options: q.options,
+      correct_answer: q.correctAnswer,
+      explanation,
+      source,
+    };
+  });
+  await upsertCachedQuestions(chapterId, "admission", toCache);
+  return fresh;
+}
 
 export const generateOfflinePaper = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => OfflinePaperInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const all = await fetchWithTopUps({
-      admissionType: "varsity",
-      subject: data.subject,
-      paper: data.paper,
-      chapter: data.chapter,
-      count: data.count,
-      scope: "chapter",
-      maxTopUps: 2,
-    });
+    const all = await withAdmissionCache(data.chapterId, data.count, () =>
+      fetchWithTopUps({
+        admissionType: "varsity",
+        subject: data.subject,
+        paper: data.paper,
+        chapter: data.chapter,
+        count: data.count,
+        scope: "chapter",
+        maxTopUps: 2,
+      }),
+    );
     if (all.length === 0) throw new Error("কোনো প্রশ্ন তৈরি করা যায়নি — পরে আবার চেষ্টা করো।");
     return all.slice(0, data.count);
   });
@@ -194,19 +232,22 @@ const LegacyInput = z.object({
   paper: z.string().min(1).max(120),
   chapter: z.string().min(1).max(200),
   admissionType: AdmissionType,
+  chapterId: z.string().min(1).max(200).optional(),
 });
 
 export const generateOnushilonQuestions = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => LegacyInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    return fetchWithTopUps({
-      admissionType: data.admissionType,
-      subject: data.subject,
-      paper: data.paper,
-      chapter: data.chapter,
-      count: 22,
-      scope: "chapter",
-    });
+    return withAdmissionCache(data.chapterId, 22, () =>
+      fetchWithTopUps({
+        admissionType: data.admissionType,
+        subject: data.subject,
+        paper: data.paper,
+        chapter: data.chapter,
+        count: 22,
+        scope: "chapter",
+      }),
+    );
   });
 
 // ── Subject-wise Practice: 50 MCQs of one subject ─────────────────────────

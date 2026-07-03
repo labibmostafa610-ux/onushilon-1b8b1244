@@ -8,6 +8,7 @@ export interface AcademicMCQ {
   options: string[];
   correctAnswer: string;
   explanation: string;
+  source?: string;
 }
 
 const McqItem = z.object({
@@ -22,6 +23,7 @@ const Input = z.object({
   paperName: z.string().min(1).max(120),
   chapterNames: z.array(z.string().min(1).max(200)).min(1).max(50),
   count: z.number().int().min(5).max(60),
+  chapterId: z.string().min(1).max(200).optional(),
 });
 
 function subjectAddendum(subjectName: string, paperName: string): string {
@@ -107,18 +109,54 @@ ${addendum}
 export const generateAcademicQuestions = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => Input.parse(input))
   .handler(async ({ data }): Promise<AcademicMCQ[]> => {
+    const { getCachedQuestions, upsertCachedQuestions, splitSource } = await import(
+      "./aiQuestionCache.server"
+    );
+
+    // 1. Cache hit — return instantly, zero Gemini call.
+    if (data.chapterId) {
+      const cached = await getCachedQuestions(data.chapterId, "academic");
+      if (cached && cached.length > 0) {
+        return cached.slice(0, data.count).map((c) => ({
+          question: c.question,
+          options: c.options,
+          correctAnswer: c.correct_answer,
+          explanation: c.explanation,
+          source: c.source,
+        }));
+      }
+    }
+
+    // 2. Cache miss — call Gemini under strict retrieval rules.
     const system = buildSystem(data);
     const prompt = `Retrieve EXACTLY ${data.count} authentic HSC board-standard MCQs as specified.
 Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) of this exact shape:
 [{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`;
 
-    return withRetry(async () => {
+    const arr = await withRetry(async () => {
       const text = await callGeminiJSON({ system, prompt, maxOutputTokens: 8192, temperature: 0.4 });
-      const arr = parseGeminiMcqJson<AcademicMCQ>(text, (item) => {
+      const parsed = parseGeminiMcqJson<AcademicMCQ>(text, (item) => {
         const r = McqItem.safeParse(item);
         return r.success && r.data.options.length === 4 ? r.data : null;
       });
-      if (arr.length === 0) throw new Error("Gemini produced no valid MCQs");
-      return arr.slice(0, data.count);
+      if (parsed.length === 0) throw new Error("Gemini produced no valid MCQs");
+      return parsed.slice(0, data.count);
     });
+
+    // 3. UPSERT into shared cache (fire-and-forget style but awaited to keep logs).
+    if (data.chapterId) {
+      const toCache = arr.map((q) => {
+        const { source, explanation } = splitSource(q.explanation, "NCTB HSC");
+        return {
+          question: q.question,
+          options: q.options,
+          correct_answer: q.correctAnswer,
+          explanation,
+          source,
+        };
+      });
+      await upsertCachedQuestions(data.chapterId, "academic", toCache);
+    }
+
+    return arr;
   });
