@@ -11,6 +11,7 @@ export interface OnushilonMCQ {
   options: string[];
   correctAnswer: string;
   explanation: string;
+  source?: string;
 }
 
 const McqItem = z.object({
