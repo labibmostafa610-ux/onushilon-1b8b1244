@@ -113,6 +113,7 @@ async function fetchBatch(args: {
   chapter?: string;
   count: number;
   scope: "chapter" | "subject" | "mock-segment";
+  traceChapterId?: string;
 }): Promise<OnushilonMCQ[]> {
   const { count } = args;
   const system = buildSystem(args);
@@ -126,6 +127,7 @@ Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) o
       prompt,
       maxOutputTokens: Math.min(65536, Math.max(8192, count * 1200)),
       temperature: 0.35,
+        traceChapterId: args.traceChapterId ?? args.chapter ?? `${args.admissionType}:${args.subject}:${args.scope}`,
     });
     const arr = parseGeminiMcqJson<OnushilonMCQ>(text, (item) => {
       const r = McqItem.safeParse(item);
@@ -144,6 +146,7 @@ async function fetchWithTopUps(args: {
   count: number;
   scope: "chapter" | "subject" | "mock-segment";
   maxTopUps?: number;
+  traceChapterId?: string;
 }): Promise<OnushilonMCQ[]> {
   const out: OnushilonMCQ[] = [];
   let lastError: unknown;
@@ -197,6 +200,7 @@ export const generateOfflinePaper = createServerFn({ method: "POST" })
         count: data.count,
         scope: "chapter",
         maxTopUps: 2,
+        traceChapterId: data.chapterId ?? data.chapter,
       }),
     );
     if (all.length === 0) throw new Error("কোনো প্রশ্ন তৈরি করা যায়নি — পরে আবার চেষ্টা করো।");
@@ -223,6 +227,7 @@ export const generateOnushilonQuestions = createServerFn({ method: "POST" })
         chapter: data.chapter,
         count: 22,
         scope: "chapter",
+        traceChapterId: data.chapterId ?? data.chapter,
       }),
     );
   });
@@ -247,6 +252,7 @@ export const generateAdmissionPractice = createServerFn({ method: "POST" })
         count: 50,
         scope: "subject",
         maxTopUps: 2,
+        traceChapterId: cacheKey,
       }),
     );
   });
@@ -274,6 +280,7 @@ async function fetchSegmentCached(
       count: total,
       scope: "mock-segment",
       maxTopUps: 2,
+        traceChapterId: cacheKey,
     }),
   );
 }

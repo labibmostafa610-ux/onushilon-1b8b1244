@@ -121,6 +121,7 @@ Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) o
           prompt,
           maxOutputTokens: 8192,
           temperature: 0.4,
+          traceChapterId: data.chapterId ?? data.chapterNames.join(", "),
         });
         const parsed = parseGeminiMcqJson<AcademicMCQ>(text, (item) => {
           const r = McqItem.safeParse(item);

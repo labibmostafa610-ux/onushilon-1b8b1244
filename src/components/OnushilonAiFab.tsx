@@ -6,6 +6,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { askOnushilonAi } from "@/lib/onushilonAi.functions";
 import { toast } from "sonner";
+import { isGeminiAbortError, useGeminiRequestGate } from "@/hooks/useGeminiRequestGate";
 
 interface ChatMsg {
   role: "user" | "assistant";
@@ -49,6 +50,7 @@ export function OnushilonAiFab() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [loading, setLoading] = useState(false);
   const ask = useServerFn(askOnushilonAi);
+  const runGeminiRequest = useGeminiRequestGate();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -70,9 +72,12 @@ export function OnushilonAiFab() {
     setInput("");
     setLoading(true);
     try {
-      const { answer } = await ask({ data: { messages: next.slice(-20) } });
+      const { answer } = await runGeminiRequest("onushilon-ai-chat", (signal) =>
+        ask({ data: { messages: next.slice(-20) }, signal }),
+      );
       setMessages((m) => [...m, { role: "assistant", content: answer }]);
     } catch (err) {
+      if (isGeminiAbortError(err)) return;
       console.error("[onushilon-ai]", err);
       toast.error("AI সাড়া দিচ্ছে না। আবার চেষ্টা করো।");
     } finally {

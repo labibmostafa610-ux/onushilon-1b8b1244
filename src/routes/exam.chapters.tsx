@@ -15,6 +15,7 @@ import { addSeenIds, clearSeenIds, getSeenIds, pickUnseenShuffled } from "@/lib/
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { hasRealOptionsRaw, filterPlaceholderQuestions } from "@/lib/mcqUtils";
+import { isGeminiAbortError, useGeminiRequestGate } from "@/hooks/useGeminiRequestGate";
 
 interface SearchParams {
   subject: string;
@@ -47,6 +48,7 @@ function ChaptersPage() {
   const paper = useMemo(() => findPaper(subjectId, paperId), [subjectId, paperId]);
   const [picked, setPicked] = useState<string[]>([]);
   const [starting, setStarting] = useState(false);
+  const runGeminiRequest = useGeminiRequestGate();
 
   if (!subject || !paper) {
     return (
@@ -105,14 +107,13 @@ function ChaptersPage() {
         try {
           const chapterNames = paper.chapters.filter((c) => picked.includes(c.id)).map((c) => c.name);
           const aiCount = Math.min(quota, 50);
-          const aiQs = await generateAcademicQuestions({
-            data: {
-              subjectName: subject.name,
-              paperName: paper.name,
-              chapterNames,
-              count: aiCount,
-            },
-          });
+          const chapterId = `academic-mock:${subject.id}:${paper.id}:${[...picked].sort().join("|")}`;
+          const aiQs = await runGeminiRequest(chapterId, (signal) =>
+            generateAcademicQuestions({
+              data: { subjectName: subject.name, paperName: paper.name, chapterNames, count: aiCount, chapterId },
+              signal,
+            }),
+          );
           questions = aiQs.map((q, i) => {
             const idx = Math.max(0, q.options.findIndex((o) => o.trim() === q.correctAnswer.trim()));
             return {
@@ -124,6 +125,7 @@ function ChaptersPage() {
             };
           });
         } catch (e) {
+          if (isGeminiAbortError(e)) return;
           console.error("AI MCQ fetch failed", e);
           toast.error("AI থেকে প্রশ্ন আনা যায়নি। আবার চেষ্টা করো।");
           return;

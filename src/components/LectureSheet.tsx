@@ -13,6 +13,7 @@ import {
 import { generateLectureSheet } from "@/lib/lectureSheet.functions";
 import { LectureSheetViewer } from "@/components/LectureSheetViewer";
 import { toast } from "sonner";
+import { isGeminiAbortError, useGeminiRequestGate } from "@/hooks/useGeminiRequestGate";
 
 export function LectureSheet({
   subjects,
@@ -26,6 +27,7 @@ export function LectureSheet({
   const [loading, setLoading] = useState(false);
   const [markdown, setMarkdown] = useState<string>("");
   const fetchSheet = useServerFn(generateLectureSheet);
+  const runGeminiRequest = useGeminiRequestGate();
 
   const chapters = subject ? (chaptersBySubject[subject] ?? []) : [];
 
@@ -37,7 +39,9 @@ export function LectureSheet({
     setLoading(true);
     setMarkdown("");
     try {
-      const res: any = await fetchSheet({ data: { subject, chapter } });
+      const res: any = await runGeminiRequest(`lecture:${subject}:${chapter}`, (signal) =>
+        fetchSheet({ data: { subject, chapter }, signal }),
+      );
       // Be defensive: server-fn responses can be unwrapped or come in a
       // `{ result: { data } }` envelope depending on transport.
       const md: string | undefined =
@@ -52,6 +56,7 @@ export function LectureSheet({
       setMarkdown(md);
       toast.success("লেকচার শিট প্রস্তুত");
     } catch (e: unknown) {
+      if (isGeminiAbortError(e)) return;
       console.error("[LectureSheet] error", e);
       toast.error(e instanceof Error ? e.message : "শিট তৈরি করা যায়নি");
     } finally {

@@ -32,6 +32,7 @@ export const askOnushilonAi = createServerFn({ method: "POST" })
         prompt,
         maxOutputTokens: 8192,
         temperature: 0.5,
+        traceChapterId: "onushilon-ai-chat",
       }),
     );
     return { answer: answer.trim() };
