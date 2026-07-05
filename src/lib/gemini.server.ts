@@ -10,6 +10,7 @@ export interface GeminiCallOptions {
   prompt: string;
   maxOutputTokens?: number;
   temperature?: number;
+  traceChapterId?: string;
 }
 
 export async function callGeminiJSON(opts: GeminiCallOptions): Promise<string> {
@@ -48,6 +49,7 @@ async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<
     generationConfig,
   };
 
+  console.log("HITTING GEMINI API NOW for chapter:", opts.traceChapterId ?? "unknown");
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
