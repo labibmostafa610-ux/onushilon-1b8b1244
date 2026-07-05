@@ -13,12 +13,14 @@ export function isGeminiAbortError(error: unknown): boolean {
 export function useGeminiRequestGate(delayMs = GEMINI_REQUEST_DEBOUNCE_MS) {
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rejectRef = useRef<((reason?: unknown) => void) | null>(null);
   const seqRef = useRef(0);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
       abortRef.current?.abort();
+      rejectRef.current?.(new DOMException("Gemini request aborted", "AbortError"));
     };
   }, []);
 
@@ -26,6 +28,7 @@ export function useGeminiRequestGate(delayMs = GEMINI_REQUEST_DEBOUNCE_MS) {
     <T,>(chapterId: string, run: (signal: AbortSignal) => Promise<T>): Promise<T> => {
       if (timerRef.current) clearTimeout(timerRef.current);
       abortRef.current?.abort();
+      rejectRef.current?.(new DOMException("Gemini request aborted", "AbortError"));
 
       const controller = new AbortController();
       const seq = seqRef.current + 1;
@@ -33,9 +36,11 @@ export function useGeminiRequestGate(delayMs = GEMINI_REQUEST_DEBOUNCE_MS) {
       abortRef.current = controller;
 
       return new Promise<T>((resolve, reject) => {
+        rejectRef.current = reject;
         timerRef.current = setTimeout(() => {
           timerRef.current = null;
           if (controller.signal.aborted || seq !== seqRef.current) {
+            if (seq === seqRef.current) rejectRef.current = null;
             reject(new DOMException("Gemini request aborted", "AbortError"));
             return;
           }
@@ -51,7 +56,10 @@ export function useGeminiRequestGate(delayMs = GEMINI_REQUEST_DEBOUNCE_MS) {
             })
             .catch(reject)
             .finally(() => {
-              if (seq === seqRef.current) abortRef.current = null;
+              if (seq === seqRef.current) {
+                abortRef.current = null;
+                rejectRef.current = null;
+              }
             });
         }, delayMs);
       });
