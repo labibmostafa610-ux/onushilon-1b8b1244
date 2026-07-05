@@ -180,33 +180,10 @@ async function withAdmissionCache(
   gen: () => Promise<OnushilonMCQ[]>,
 ): Promise<OnushilonMCQ[]> {
   if (!chapterId) return gen();
-  const { getCachedQuestions, upsertCachedQuestions, splitSource } = await import(
-    "./aiQuestionCache.server"
-  );
-  const cached = await getCachedQuestions(chapterId, "admission");
-  if (cached && cached.length > 0) {
-    return cached.slice(0, count).map((c) => ({
-      question: c.question,
-      options: c.options,
-      correctAnswer: c.correct_answer,
-      explanation: c.explanation,
-      source: c.source,
-    }));
-  }
-  const fresh = await gen();
-  const toCache = fresh.map((q) => {
-    const { source, explanation } = splitSource(q.explanation, "Admission Standard");
-    return {
-      question: q.question,
-      options: q.options,
-      correct_answer: q.correctAnswer,
-      explanation,
-      source,
-    };
-  });
-  await upsertCachedQuestions(chapterId, "admission", toCache);
-  return fresh;
+  const { withMcqCache } = await import("./aiQuestionCache.server");
+  return withMcqCache(chapterId, "admission", count, "Admission Standard", gen);
 }
+
 
 export const generateOfflinePaper = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => OfflinePaperInput.parse(input))
@@ -259,13 +236,19 @@ const PracticeInput = z.object({
 export const generateAdmissionPractice = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => PracticeInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    return fetchWithTopUps({
-      admissionType: data.admissionType,
-      subject: data.subject,
-      count: 50,
-      scope: "subject",
-      maxTopUps: 2,
-    });
+    // Synthetic cache key — one shared bank per (admissionType, subject).
+    // First student's 50-question fetch is cached; all future students hit DB.
+    const cacheKey = `practice:${data.admissionType}:${data.subject}`;
+    const { withMcqCache } = await import("./aiQuestionCache.server");
+    return withMcqCache(cacheKey, "admission", 50, "Admission Standard", () =>
+      fetchWithTopUps({
+        admissionType: data.admissionType,
+        subject: data.subject,
+        count: 50,
+        scope: "subject",
+        maxTopUps: 2,
+      }),
+    );
   });
 
 // ── Full Mock Test: 100 MCQs spanning multiple subjects ───────────────────
@@ -276,18 +259,23 @@ export interface MockSegment {
   questions: OnushilonMCQ[];
 }
 
-async function fetchSegmentBatched(
+async function fetchSegmentCached(
   admissionType: AdmissionType,
   subject: string,
   total: number,
 ): Promise<OnushilonMCQ[]> {
-  return fetchWithTopUps({
-    admissionType,
-    subject,
-    count: total,
-    scope: "mock-segment",
-    maxTopUps: 2,
-  });
+  // Synthetic key so every mock-test student reuses the same subject bank.
+  const cacheKey = `mock:${admissionType}:${subject}`;
+  const { withMcqCache } = await import("./aiQuestionCache.server");
+  return withMcqCache(cacheKey, "admission", total, "Admission Standard", () =>
+    fetchWithTopUps({
+      admissionType,
+      subject,
+      count: total,
+      scope: "mock-segment",
+      maxTopUps: 2,
+    }),
+  );
 }
 
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
@@ -297,7 +285,7 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
     const results: MockSegment[] = [];
     for (const seg of plan) {
       try {
-        const questions = await fetchSegmentBatched(data.admissionType, seg.subject, seg.count);
+        const questions = await fetchSegmentCached(data.admissionType, seg.subject, seg.count);
         results.push({ subject: seg.subject, questions });
       } catch (err) {
         console.error(`[onushilon] mock segment "${seg.subject}" failed`, err);
@@ -306,22 +294,6 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
       }
     }
 
-    // One lightweight top-up pass only; avoid exhausting Gemini quota with request storms.
-    for (let pass = 0; pass < 1; pass++) {
-      const shortIdx = results
-        .map((r, i) => ({ i, need: plan[i].count - r.questions.length }))
-        .filter((x) => x.need > 0);
-      if (shortIdx.length === 0) break;
-      for (const { i, need } of shortIdx) {
-        try {
-          const extra = await fetchSegmentBatched(data.admissionType, plan[i].subject, need);
-          results[i].questions.push(...extra);
-        } catch (e) {
-          console.error(`[onushilon] top-up pass ${pass} "${plan[i].subject}" failed`, e);
-          if (e instanceof Error && e.name === "GeminiRateLimitError") break;
-        }
-      }
-    }
 
     const total = results.reduce((n, r) => n + r.questions.length, 0);
     if (total === 0) throw new Error("Failed to fetch Onushilon questions.");

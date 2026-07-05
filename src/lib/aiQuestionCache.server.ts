@@ -81,3 +81,83 @@ export function splitSource(explanation: string, fallback: string): {
   if (m) return { source: m[1].trim(), explanation: m[2].trim() || explanation.trim() };
   return { source: fallback, explanation: explanation.trim() };
 }
+
+// ── In-flight promise dedup ───────────────────────────────────────────────
+// Prevents "request storms" — if many students click the same generator
+// within seconds, only ONE Gemini call fires; the rest await the same promise.
+// Scoped per worker instance; DB cache below covers cross-worker sharing.
+const _inflight = new Map<string, Promise<unknown>>();
+
+export function dedupInflight<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const existing = _inflight.get(key) as Promise<T> | undefined;
+  if (existing) {
+    console.log(`[ai-cache] dedup HIT ${key}`);
+    return existing;
+  }
+  const p = run().finally(() => _inflight.delete(key));
+  _inflight.set(key, p);
+  return p;
+}
+
+interface McqLike {
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+  source?: string;
+}
+
+/**
+ * Full cache + dedup wrapper. Guarantees at most ONE Gemini call per cacheKey
+ * globally (per worker for dedup, forever for DB cache).
+ *   1. Cache hit → instant DB read, zero Gemini.
+ *   2. In-flight → await the running promise.
+ *   3. Miss → call gen(), upsert result, return.
+ */
+export async function withMcqCache<T extends McqLike>(
+  cacheKey: string,
+  segment: Segment,
+  count: number,
+  fallbackSource: string,
+  gen: () => Promise<T[]>,
+): Promise<T[]> {
+  const cached = await getCachedQuestions(cacheKey, segment);
+  if (cached && cached.length > 0) {
+    console.log(`[ai-cache] HIT ${cacheKey} (${cached.length})`);
+    return cached.slice(0, count).map((c) => ({
+      question: c.question,
+      options: c.options,
+      correctAnswer: c.correct_answer,
+      explanation: c.explanation,
+      source: c.source,
+    } as unknown as T));
+  }
+  return dedupInflight(`${segment}:${cacheKey}`, async () => {
+    const recheck = await getCachedQuestions(cacheKey, segment);
+    if (recheck && recheck.length > 0) {
+      return recheck.slice(0, count).map((c) => ({
+        question: c.question,
+        options: c.options,
+        correctAnswer: c.correct_answer,
+        explanation: c.explanation,
+        source: c.source,
+      } as unknown as T));
+    }
+    console.log(`[ai-cache] MISS ${cacheKey} → Gemini`);
+    const fresh = await gen();
+    if (fresh.length > 0) {
+      const toCache = fresh.map((q) => {
+        const { source, explanation } = splitSource(q.explanation, fallbackSource);
+        return {
+          question: q.question,
+          options: q.options,
+          correct_answer: q.correctAnswer,
+          explanation,
+          source,
+        };
+      });
+      await upsertCachedQuestions(cacheKey, segment, toCache);
+    }
+    return fresh;
+  });
+}
