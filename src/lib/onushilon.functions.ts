@@ -180,33 +180,10 @@ async function withAdmissionCache(
   gen: () => Promise<OnushilonMCQ[]>,
 ): Promise<OnushilonMCQ[]> {
   if (!chapterId) return gen();
-  const { getCachedQuestions, upsertCachedQuestions, splitSource } = await import(
-    "./aiQuestionCache.server"
-  );
-  const cached = await getCachedQuestions(chapterId, "admission");
-  if (cached && cached.length > 0) {
-    return cached.slice(0, count).map((c) => ({
-      question: c.question,
-      options: c.options,
-      correctAnswer: c.correct_answer,
-      explanation: c.explanation,
-      source: c.source,
-    }));
-  }
-  const fresh = await gen();
-  const toCache = fresh.map((q) => {
-    const { source, explanation } = splitSource(q.explanation, "Admission Standard");
-    return {
-      question: q.question,
-      options: q.options,
-      correct_answer: q.correctAnswer,
-      explanation,
-      source,
-    };
-  });
-  await upsertCachedQuestions(chapterId, "admission", toCache);
-  return fresh;
+  const { withMcqCache } = await import("./aiQuestionCache.server");
+  return withMcqCache(chapterId, "admission", count, "Admission Standard", gen);
 }
+
 
 export const generateOfflinePaper = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => OfflinePaperInput.parse(input))
