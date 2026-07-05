@@ -35,6 +35,7 @@ import {
 } from "@/lib/onushilon.functions";
 import { saveExam } from "@/lib/examSession";
 import type { MCQ } from "@/data/mockTestData";
+import { isGeminiAbortError, useGeminiRequestGate } from "@/hooks/useGeminiRequestGate";
 
 export const Route = createFileRoute("/exam")({
   head: () => ({
@@ -87,6 +88,7 @@ function ExamPage() {
 
   const fetchPractice = useServerFn(generateAdmissionPractice);
   const fetchMock = useServerFn(generateAdmissionMockTest);
+  const runGeminiRequest = useGeminiRequestGate();
 
   const openMockTest = () => navigate({ to: "/exam/select" });
   const openPractice = () => navigate({ to: "/exam/practice/subject" });
@@ -103,9 +105,10 @@ function ExamPage() {
     setBusy(true);
     const tId = toast.loading(`${pickedSubject} — ৫০টি প্রশ্ন আনা হচ্ছে…`);
     try {
-      const qs = await fetchPractice({
-        data: { admissionType: openAdm, subject: pickedSubject },
-      });
+      const cacheKey = `practice:${openAdm}:${pickedSubject}`;
+      const qs = await runGeminiRequest(cacheKey, (signal) =>
+        fetchPractice({ data: { admissionType: openAdm, subject: pickedSubject }, signal }),
+      );
       if (!qs?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
       const mcqs = toMCQs(qs, `practice-${openAdm}-${pickedSubject}`);
       saveExam({
@@ -124,6 +127,7 @@ function ExamPage() {
       closeDialog();
       navigate({ to: "/exam/run" });
     } catch (err: any) {
+      if (isGeminiAbortError(err)) return;
       toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
     } finally {
       setBusy(false);
@@ -137,7 +141,9 @@ function ExamPage() {
       `${ADMISSION_LABEL[openAdm]} পূর্ণাঙ্গ মক টেস্ট — ১০০টি প্রশ্ন আনা হচ্ছে…`,
     );
     try {
-      const segments = await fetchMock({ data: { admissionType: openAdm } });
+      const segments = await runGeminiRequest(`mock:${openAdm}`, (signal) =>
+        fetchMock({ data: { admissionType: openAdm }, signal }),
+      );
       const all = segments.flatMap((seg, segIdx) =>
         toMCQs(seg.questions, `mock-${openAdm}-${segIdx}-${seg.subject}`),
       );
@@ -159,6 +165,7 @@ function ExamPage() {
       closeDialog();
       navigate({ to: "/exam/run" });
     } catch (err: any) {
+      if (isGeminiAbortError(err)) return;
       toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
     } finally {
       setBusy(false);
@@ -440,6 +447,7 @@ function JoinLiveRoomCard() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const fetchQuestions = useServerFn(generateOnushilonQuestions);
+  const runGeminiRequest = useGeminiRequestGate();
 
   const handleJoin = async () => {
     const trimmed = code.trim().toUpperCase();
@@ -456,7 +464,10 @@ function JoinLiveRoomCard() {
     const cfg = decodeRoomConfig(trimmed);
     const tId = toast.loading(`রুম ${trimmed} — প্রশ্ন আনা হচ্ছে…`);
     try {
-      const questions = await fetchQuestions({ data: cfg });
+      const chapterId = `live:${cfg.admissionType}:${cfg.subject}:${cfg.paper}:${cfg.chapter}`;
+      const questions = await runGeminiRequest(chapterId, (signal) =>
+        fetchQuestions({ data: { ...cfg, chapterId }, signal }),
+      );
       if (!questions?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
       const mcqs = toMCQs(questions, trimmed);
 
@@ -475,6 +486,7 @@ function JoinLiveRoomCard() {
       toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
       navigate({ to: "/exam/run" });
     } catch (err: any) {
+      if (isGeminiAbortError(err)) return;
       toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
     } finally {
       setLoading(false);

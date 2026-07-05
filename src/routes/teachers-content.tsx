@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { LectureSheet } from "@/components/LectureSheet";
 import { generateOfflinePaper } from "@/lib/onushilon.functions";
+import { isGeminiAbortError, useGeminiRequestGate } from "@/hooks/useGeminiRequestGate";
 
 export const Route = createFileRoute("/teachers-content")({
   head: () => ({
@@ -460,6 +461,7 @@ function OfflinePaperMaker({
   const [paper, setPaper] = useState<MCQ[] | null>(null);
 
   const fetchPaper = useServerFn(generateOfflinePaper);
+  const runGeminiRequest = useGeminiRequestGate();
   const chapters = subject ? (chaptersBySubject[subject] ?? []) : [];
 
   async function onGenerate() {
@@ -476,14 +478,10 @@ function OfflinePaperMaker({
     const tId = toast.loading(`${count} টি প্রশ্ন তৈরি হচ্ছে — কিছুক্ষণ অপেক্ষা করো…`);
     try {
       const { subject: subjectName, paper: paperName } = splitSubjectPaper(subject);
-      const items = await fetchPaper({
-        data: {
-          subject: subjectName,
-          paper: paperName,
-          chapter,
-          count,
-        },
-      });
+      const chapterId = `offline-paper:${subjectName}:${paperName ?? ""}:${chapter}`;
+      const items = await runGeminiRequest(chapterId, (signal) =>
+        fetchPaper({ data: { subject: subjectName, paper: paperName, chapter, count, chapterId }, signal }),
+      );
       if (!items.length) {
         throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
       }
@@ -498,6 +496,7 @@ function OfflinePaperMaker({
       setPaper(mapped);
       toast.success(`${mapped.length} টি প্রশ্নের প্রশ্নপত্র তৈরি হয়েছে`, { id: tId });
     } catch (err: any) {
+      if (isGeminiAbortError(err)) return;
       toast.error(err?.message ?? "প্রশ্নপত্র তৈরি করা যায়নি", { id: tId });
     } finally {
       setLoading(false);
