@@ -17,7 +17,7 @@ function adminClient() {
   });
 }
 
-async function assertAdmin(personalSupabase: ReturnType<typeof createClient>, userId: string) {
+async function assertAdmin(personalSupabase: any, userId: string) {
   const { data, error } = await personalSupabase.rpc("has_role", {
     _user_id: userId,
     _role: "admin",
