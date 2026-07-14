@@ -199,7 +199,7 @@ export const generateOfflinePaper = createServerFn({ method: "POST" })
         chapter: data.chapter,
         count: data.count,
         scope: "chapter",
-        maxTopUps: 2,
+        maxTopUps: 1,
         traceChapterId: data.chapterId ?? data.chapter,
       }),
     );
@@ -251,7 +251,7 @@ export const generateAdmissionPractice = createServerFn({ method: "POST" })
         subject: data.subject,
         count: 50,
         scope: "subject",
-        maxTopUps: 2,
+        maxTopUps: 1,
         traceChapterId: cacheKey,
       }),
     );
