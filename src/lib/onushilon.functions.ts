@@ -199,7 +199,7 @@ export const generateOfflinePaper = createServerFn({ method: "POST" })
         chapter: data.chapter,
         count: data.count,
         scope: "chapter",
-        maxTopUps: 2,
+        maxTopUps: 1,
         traceChapterId: data.chapterId ?? data.chapter,
       }),
     );
@@ -251,7 +251,7 @@ export const generateAdmissionPractice = createServerFn({ method: "POST" })
         subject: data.subject,
         count: 50,
         scope: "subject",
-        maxTopUps: 2,
+        maxTopUps: 1,
         traceChapterId: cacheKey,
       }),
     );
@@ -279,8 +279,8 @@ async function fetchSegmentCached(
       subject,
       count: total,
       scope: "mock-segment",
-      maxTopUps: 2,
-        traceChapterId: cacheKey,
+      maxTopUps: 0,
+      traceChapterId: cacheKey,
     }),
   );
 }
@@ -289,17 +289,18 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => MockInput.parse(input))
   .handler(async ({ data }): Promise<MockSegment[]> => {
     const plan = MOCK_DISTRIBUTION[data.admissionType];
-    const results: MockSegment[] = [];
-    for (const seg of plan) {
-      try {
-        const questions = await fetchSegmentCached(data.admissionType, seg.subject, seg.count);
-        results.push({ subject: seg.subject, questions });
-      } catch (err) {
-        console.error(`[onushilon] mock segment "${seg.subject}" failed`, err);
-        if (err instanceof Error && err.name === "GeminiRateLimitError") throw err;
-        results.push({ subject: seg.subject, questions: [] });
-      }
-    }
+    // Parallel fan-out — all subjects generate simultaneously so total wall-time
+    // ≈ slowest single subject instead of the sum of all subjects.
+    const settled = await Promise.allSettled(
+      plan.map((seg) => fetchSegmentCached(data.admissionType, seg.subject, seg.count)),
+    );
+    const results: MockSegment[] = settled.map((r, i) => {
+      if (r.status === "fulfilled") return { subject: plan[i].subject, questions: r.value };
+      const err = r.reason;
+      console.error(`[onushilon] mock segment "${plan[i].subject}" failed`, err);
+      if (err instanceof Error && err.name === "GeminiRateLimitError") throw err;
+      return { subject: plan[i].subject, questions: [] };
+    });
 
 
     const total = results.reduce((n, r) => n + r.questions.length, 0);
