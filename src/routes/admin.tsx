@@ -55,6 +55,13 @@ function AdminLayout() {
                 Notes
               </Link>
               <Link
+                to="/admin/ai-cache"
+                className="rounded-full px-3 py-1.5 text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+                activeProps={{ className: "bg-accent text-foreground" }}
+              >
+                AI Cache
+              </Link>
+              <Link
                 to="/dashboard"
                 className="ml-2 rounded-full border border-border px-3 py-1.5 text-muted-foreground hover:bg-accent/40 hover:text-foreground"
               >
