@@ -1,4 +1,4 @@
-import { Outlet, Link, createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
+import { Outlet, Link, createRootRouteWithContext, HeadContent, Scripts, useRouterState } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -98,6 +98,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const showFab = pathname === "/dashboard";
   useEffect(() => {
     installServerFnAuthInterceptor();
   }, []);
@@ -107,7 +109,7 @@ function RootComponent() {
         <AuthProvider>
           <Outlet />
           <RouteLoadingOverlay />
-          <OnushilonAiFab />
+          {showFab && <OnushilonAiFab />}
           <Toaster />
         </AuthProvider>
       </ThemeProvider>
