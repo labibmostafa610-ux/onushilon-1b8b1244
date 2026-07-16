@@ -98,6 +98,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const showFab = pathname === "/dashboard";
   useEffect(() => {
     installServerFnAuthInterceptor();
   }, []);
@@ -107,7 +109,7 @@ function RootComponent() {
         <AuthProvider>
           <Outlet />
           <RouteLoadingOverlay />
-          <OnushilonAiFab />
+          {showFab && <OnushilonAiFab />}
           <Toaster />
         </AuthProvider>
       </ThemeProvider>
