@@ -151,7 +151,7 @@ export async function withMcqCache<T extends McqLike>(
     }
     console.log(`[ai-cache] MISS ${cacheKey} → Gemini`);
     const fresh = await gen();
-    if (fresh.length > 0) {
+    if (fresh.length >= count) {
       const toCache = fresh.map((q) => {
         const { source, explanation } = splitSource(q.explanation, fallbackSource);
         return {
@@ -163,6 +163,8 @@ export async function withMcqCache<T extends McqLike>(
         };
       });
       await upsertCachedQuestions(cacheKey, segment, toCache);
+    } else {
+      console.log(`[ai-cache] SKIP partial cache ${cacheKey} (${fresh.length}/${count})`);
     }
     return fresh;
   });
