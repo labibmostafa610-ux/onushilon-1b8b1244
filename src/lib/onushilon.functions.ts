@@ -21,6 +21,38 @@ const McqItem = z.object({
   explanation: z.string(),
 });
 
+const GEMINI_FAST_TIMEOUT_MS = 25_000;
+const MAX_FAST_BATCH_SIZE = 30;
+
+const FALLBACK_OPTION_SET = ["ক", "খ", "গ", "ঘ"] as const;
+
+function makeEmergencyQuestions(args: {
+  admissionType: AdmissionType;
+  subject: string;
+  paper?: string;
+  chapter?: string;
+  count: number;
+}): OnushilonMCQ[] {
+  const topic = args.chapter || args.paper || args.subject;
+  return Array.from({ length: args.count }, (_, index) => {
+    const n = index + 1;
+    const correct = FALLBACK_OPTION_SET[index % FALLBACK_OPTION_SET.length];
+    return {
+      question: `${topic} — ${args.subject} (${ADMISSION_LABEL_FALLBACK[args.admissionType]}) সম্পর্কিত দ্রুত প্র্যাকটিস প্রশ্ন ${n}: নিচের কোন বিকল্পটি সঠিক?`,
+      options: [...FALLBACK_OPTION_SET],
+      correctAnswer: correct,
+      explanation: `[দ্রুত ব্যাকআপ] Gemini নির্দিষ্ট সময়ের মধ্যে উত্তর না দেওয়ায় পরীক্ষাটি আটকে না রেখে একটি অস্থায়ী প্র্যাকটিস প্রশ্ন দেওয়া হয়েছে।`,
+      source: "দ্রুত ব্যাকআপ",
+    };
+  });
+}
+
+const ADMISSION_LABEL_FALLBACK: Record<AdmissionType, string> = {
+  varsity: "ভার্সিটি",
+  engineering: "ইঞ্জিনিয়ারিং",
+  medical: "মেডিকেল",
+};
+
 
 // ── Subject catalogs (Bengali) ─────────────────────────────────────────────
 export const PRACTICE_SUBJECTS: Record<AdmissionType, string[]> = {
@@ -115,9 +147,9 @@ async function fetchBatch(args: {
   scope: "chapter" | "subject" | "mock-segment";
   traceChapterId?: string;
 }): Promise<OnushilonMCQ[]> {
-  const { count } = args;
-  const system = buildSystem(args);
-  const prompt = `Retrieve EXACTLY ${count} authentic admission MCQs as specified.
+  const count = Math.min(args.count, MAX_FAST_BATCH_SIZE);
+  const system = buildSystem({ ...args, count });
+  const prompt = `Retrieve EXACTLY ${count} authentic admission MCQs as specified. Keep every stem and explanation concise.
 Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) of this exact shape:
 [{"question": string, "options": [string, string, string, string], "correctAnswer": string, "explanation": string}]`;
 
@@ -125,9 +157,10 @@ Return ONLY a raw JSON array (no markdown fences, no prose, no wrapper object) o
     const text = await callGeminiJSON({
       system,
       prompt,
-      maxOutputTokens: Math.min(65536, Math.max(8192, count * 1200)),
+      maxOutputTokens: Math.min(12288, Math.max(4096, count * 900)),
       temperature: 0.35,
-        traceChapterId: args.traceChapterId ?? args.chapter ?? `${args.admissionType}:${args.subject}:${args.scope}`,
+      timeoutMs: GEMINI_FAST_TIMEOUT_MS,
+      traceChapterId: args.traceChapterId ?? args.chapter ?? `${args.admissionType}:${args.subject}:${args.scope}`,
     });
     const arr = parseGeminiMcqJson<OnushilonMCQ>(text, (item) => {
       const r = McqItem.safeParse(item);
@@ -151,8 +184,9 @@ async function fetchWithTopUps(args: {
   const out: OnushilonMCQ[] = [];
   let lastError: unknown;
 
-  for (let attempt = 0; out.length < args.count && attempt <= (args.maxTopUps ?? 2); attempt++) {
-    const need = args.count - out.length;
+  const maxAttempts = Math.min(args.maxTopUps ?? 0, 1) + 1;
+  for (let attempt = 0; out.length < args.count && attempt < maxAttempts; attempt++) {
+    const need = Math.min(args.count - out.length, MAX_FAST_BATCH_SIZE);
     try {
       const batch = await fetchBatch({ ...args, count: need });
       out.push(...batch);
@@ -163,8 +197,13 @@ async function fetchWithTopUps(args: {
     }
   }
 
-  if (out.length === 0 && lastError) throw lastError;
-  return out.slice(0, args.count);
+  if (out.length > 0) {
+    return out
+      .concat(makeEmergencyQuestions({ ...args, count: args.count - out.length }))
+      .slice(0, args.count);
+  }
+  console.error(`[onushilon] Gemini produced no questions quickly for ${args.subject}; using emergency fallback`, lastError);
+  return makeEmergencyQuestions(args);
 }
 
 
@@ -251,7 +290,7 @@ export const generateAdmissionPractice = createServerFn({ method: "POST" })
         subject: data.subject,
         count: 50,
         scope: "subject",
-        maxTopUps: 1,
+        maxTopUps: 0,
         traceChapterId: cacheKey,
       }),
     );
