@@ -24,35 +24,6 @@ const McqItem = z.object({
 const GEMINI_FAST_TIMEOUT_MS = 25_000;
 const MAX_FAST_BATCH_SIZE = 30;
 
-const FALLBACK_OPTION_SET = ["ক", "খ", "গ", "ঘ"] as const;
-
-function makeEmergencyQuestions(args: {
-  admissionType: AdmissionType;
-  subject: string;
-  paper?: string;
-  chapter?: string;
-  count: number;
-}): OnushilonMCQ[] {
-  const topic = args.chapter || args.paper || args.subject;
-  return Array.from({ length: args.count }, (_, index) => {
-    const n = index + 1;
-    const correct = FALLBACK_OPTION_SET[index % FALLBACK_OPTION_SET.length];
-    return {
-      question: `${topic} — ${args.subject} (${ADMISSION_LABEL_FALLBACK[args.admissionType]}) সম্পর্কিত দ্রুত প্র্যাকটিস প্রশ্ন ${n}: নিচের কোন বিকল্পটি সঠিক?`,
-      options: [...FALLBACK_OPTION_SET],
-      correctAnswer: correct,
-      explanation: `[দ্রুত ব্যাকআপ] Gemini নির্দিষ্ট সময়ের মধ্যে উত্তর না দেওয়ায় পরীক্ষাটি আটকে না রেখে একটি অস্থায়ী প্র্যাকটিস প্রশ্ন দেওয়া হয়েছে।`,
-      source: "দ্রুত ব্যাকআপ",
-    };
-  });
-}
-
-const ADMISSION_LABEL_FALLBACK: Record<AdmissionType, string> = {
-  varsity: "ভার্সিটি",
-  engineering: "ইঞ্জিনিয়ারিং",
-  medical: "মেডিকেল",
-};
-
 
 // ── Subject catalogs (Bengali) ─────────────────────────────────────────────
 export const PRACTICE_SUBJECTS: Record<AdmissionType, string[]> = {
@@ -197,13 +168,8 @@ async function fetchWithTopUps(args: {
     }
   }
 
-  if (out.length > 0) {
-    return out
-      .concat(makeEmergencyQuestions({ ...args, count: args.count - out.length }))
-      .slice(0, args.count);
-  }
-  console.error(`[onushilon] Gemini produced no questions quickly for ${args.subject}; using emergency fallback`, lastError);
-  return makeEmergencyQuestions(args);
+  if (out.length === 0 && lastError) throw lastError;
+  return out.slice(0, args.count);
 }
 
 
@@ -290,7 +256,7 @@ export const generateAdmissionPractice = createServerFn({ method: "POST" })
         subject: data.subject,
         count: 50,
         scope: "subject",
-        maxTopUps: 0,
+        maxTopUps: 1,
         traceChapterId: cacheKey,
       }),
     );
