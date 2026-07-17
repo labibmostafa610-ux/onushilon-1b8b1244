@@ -11,6 +11,7 @@ export interface GeminiCallOptions {
   maxOutputTokens?: number;
   temperature?: number;
   traceChapterId?: string;
+  timeoutMs?: number;
 }
 
 export async function callGeminiJSON(opts: GeminiCallOptions): Promise<string> {
@@ -29,10 +30,19 @@ class GeminiRateLimitError extends Error {
   }
 }
 
+class GeminiTimeoutError extends Error {
+  retryable = false;
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiTimeoutError";
+  }
+}
+
 async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Missing GEMINI_API_KEY");
   const model = opts.model ?? "gemini-2.5-flash";
+  const timeoutMs = opts.timeoutMs ?? 45_000;
 
   const url = `${GEMINI_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const generationConfig: Record<string, unknown> = {
@@ -50,10 +60,35 @@ async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<
   };
 
   console.log("HITTING GEMINI API NOW for chapter:", opts.traceChapterId ?? "unknown");
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+  const controller = new AbortController();
+  const startedAt = Date.now();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      console.error("[gemini] timeout", {
+        chapter: opts.traceChapterId ?? "unknown",
+        timeoutMs,
+      });
+      throw new GeminiTimeoutError(
+        `Gemini request timed out after ${Math.round(timeoutMs / 1000)} seconds.`,
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  console.log("[gemini] response received", {
+    chapter: opts.traceChapterId ?? "unknown",
+    status: res.status,
+    elapsedMs: Date.now() - startedAt,
   });
 
   if (!res.ok) {

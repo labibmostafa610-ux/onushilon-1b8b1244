@@ -122,7 +122,7 @@ export async function withMcqCache<T extends McqLike>(
   gen: () => Promise<T[]>,
 ): Promise<T[]> {
   const cached = await getCachedQuestions(cacheKey, segment);
-  if (cached && cached.length > 0) {
+  if (cached && cached.length >= count) {
     console.log(`[ai-cache] HIT ${cacheKey} (${cached.length})`);
     return cached.slice(0, count).map((c) => ({
       question: c.question,
@@ -132,9 +132,12 @@ export async function withMcqCache<T extends McqLike>(
       source: c.source,
     } as unknown as T));
   }
+  if (cached && cached.length > 0) {
+    console.log(`[ai-cache] PARTIAL ${cacheKey} (${cached.length}/${count}) → regenerate`);
+  }
   return dedupInflight(`${segment}:${cacheKey}`, async () => {
     const recheck = await getCachedQuestions(cacheKey, segment);
-    if (recheck && recheck.length > 0) {
+    if (recheck && recheck.length >= count) {
       return recheck.slice(0, count).map((c) => ({
         question: c.question,
         options: c.options,
@@ -143,9 +146,12 @@ export async function withMcqCache<T extends McqLike>(
         source: c.source,
       } as unknown as T));
     }
+    if (recheck && recheck.length > 0) {
+      console.log(`[ai-cache] PARTIAL recheck ${cacheKey} (${recheck.length}/${count}) → regenerate`);
+    }
     console.log(`[ai-cache] MISS ${cacheKey} → Gemini`);
     const fresh = await gen();
-    if (fresh.length > 0) {
+    if (fresh.length >= count) {
       const toCache = fresh.map((q) => {
         const { source, explanation } = splitSource(q.explanation, fallbackSource);
         return {
@@ -157,6 +163,8 @@ export async function withMcqCache<T extends McqLike>(
         };
       });
       await upsertCachedQuestions(cacheKey, segment, toCache);
+    } else {
+      console.log(`[ai-cache] SKIP partial cache ${cacheKey} (${fresh.length}/${count})`);
     }
     return fresh;
   });
