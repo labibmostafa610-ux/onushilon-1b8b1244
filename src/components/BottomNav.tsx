@@ -1,11 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BookOpen, ClipboardList, GraduationCap, Home, User } from "lucide-react";
+import { ClipboardList, Home, User } from "lucide-react";
 
 const bottomNavItems = [
   { to: "/dashboard", icon: Home, label: "হোম", ariaLabel: "হোম", tone: "#3b82f6" },
-  { to: "/resources", icon: BookOpen, label: "রিসোর্স", ariaLabel: "রিসোর্স", tone: "#10b981" },
   { to: "/exam", icon: ClipboardList, label: "পরীক্ষা", ariaLabel: "পরীক্ষা", tone: "#f97316" },
-  { to: "/teachers-content", icon: GraduationCap, label: "শিক্ষক", ariaLabel: "শিক্ষকের বিষয়বস্তু", tone: "#6366f1" },
   { to: "/profile", icon: User, label: "প্রোফাইল", ariaLabel: "প্রোফাইল", tone: "#a855f7" },
 ] as const;
 
@@ -19,7 +17,7 @@ export function BottomNav() {
       aria-label="Primary navigation"
       className="app-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-card/95 shadow-[0_-12px_40px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
     >
-      <div className="app-bottom-nav-grid mx-auto grid w-full max-w-md grid-cols-5 items-start px-1 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+      <div className="app-bottom-nav-grid mx-auto grid w-full max-w-md grid-cols-3 items-start px-1 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
         {bottomNavItems.map(({ to, icon: Icon, label, ariaLabel, tone }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
           return (
@@ -50,7 +48,7 @@ export function BottomNav() {
                 />
               </span>
               <span
-                className="block w-full max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-bold leading-tight transition-colors min-[380px]:text-[11px] sm:text-xs"
+                className="block w-full max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-bold leading-tight transition-colors min-[380px]:text-[12px] sm:text-sm"
                 style={{
                   color: isActive ? tone : `color-mix(in oklab, ${tone} 45%, var(--muted-foreground))`,
                 }}
@@ -70,4 +68,3 @@ export function BottomNav() {
     </nav>
   );
 }
-
