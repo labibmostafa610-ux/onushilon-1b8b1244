@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { BottomNav } from "./BottomNav";
+import { SideMenu } from "./SideMenu";
 
 interface PageShellProps {
   children: ReactNode;
@@ -16,7 +17,10 @@ export function PageShell({ children, title, greeting, banner }: PageShellProps)
     <div className="min-h-screen bg-background pb-28">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/92 backdrop-blur-xl">
         <div className="mx-auto flex max-w-md items-center justify-between gap-3 px-5 py-3">
-          <Logo size="sm" />
+          <div className="flex items-center gap-2">
+            <SideMenu />
+            <Logo size="sm" />
+          </div>
           {greeting && (
             <span className="flex-1 text-right text-[11px] text-muted-foreground leading-tight">
               {greeting}
