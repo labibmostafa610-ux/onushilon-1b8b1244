@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -19,6 +19,28 @@ export const Route = createFileRoute("/admin/ai-cache")({
 
 type TopTab = "academic" | "admission";
 type AdmissionTab = AdmissionType;
+const ADMISSION_TYPES: AdmissionTab[] = ["varsity", "medical", "engineering"];
+
+function getAdmissionTypeFromCacheKey(row: AiCacheRow): AdmissionTab | null {
+  if (row.segment !== "admission") return null;
+  const [kind, type] = row.chapter_id.split(":");
+  if (kind !== "practice" && kind !== "mock") return null;
+  return ADMISSION_TYPES.includes(type as AdmissionTab) ? (type as AdmissionTab) : null;
+}
+
+function countAdmissionCache(
+  rowMap: Map<string, AiCacheRow>,
+  type: AdmissionTab,
+  kind?: "practice" | "mock",
+) {
+  let total = 0;
+  rowMap.forEach((row) => {
+    if (getAdmissionTypeFromCacheKey(row) !== type) return;
+    if (kind && !row.chapter_id.startsWith(`${kind}:${type}:`)) return;
+    total += row.question_count;
+  });
+  return total;
+}
 
 function AiCacheManager() {
   const list = useServerFn(listAiCache);
@@ -30,6 +52,7 @@ function AiCacheManager() {
 
   const [tab, setTab] = useState<TopTab>("academic");
   const [admissionTab, setAdmissionTab] = useState<AdmissionTab>("varsity");
+  const [didAutoSelectAdmission, setDidAutoSelectAdmission] = useState(false);
   const [viewing, setViewing] = useState<{ chapter_id: string; segment: string } | null>(null);
 
   const rowMap = useMemo(() => {
@@ -37,6 +60,28 @@ function AiCacheManager() {
     (data ?? []).forEach((r) => m.set(`${r.segment}::${r.chapter_id}`, r));
     return m;
   }, [data]);
+
+  const admissionCounts = useMemo(
+    () =>
+      ADMISSION_TYPES.reduce(
+        (acc, type) => ({ ...acc, [type]: countAdmissionCache(rowMap, type) }),
+        {} as Record<AdmissionTab, number>,
+      ),
+    [rowMap],
+  );
+
+  useEffect(() => {
+    if (tab !== "admission" || didAutoSelectAdmission) return;
+    if (admissionCounts[admissionTab] > 0) {
+      setDidAutoSelectAdmission(true);
+      return;
+    }
+    const best = ADMISSION_TYPES.reduce((top, type) =>
+      admissionCounts[type] > admissionCounts[top] ? type : top,
+    );
+    if (admissionCounts[best] > 0) setAdmissionTab(best);
+    if (Object.values(admissionCounts).some((count) => count > 0)) setDidAutoSelectAdmission(true);
+  }, [admissionCounts, admissionTab, didAutoSelectAdmission, tab]);
 
   return (
     <div className="space-y-5">
@@ -93,6 +138,7 @@ function AiCacheManager() {
           rowMap={rowMap}
           activeType={admissionTab}
           setActiveType={setAdmissionTab}
+          counts={admissionCounts}
           onView={setViewing}
           qc={qc}
         />
@@ -154,12 +200,14 @@ function AdmissionView({
   rowMap,
   activeType,
   setActiveType,
+  counts,
   onView,
   qc,
 }: {
   rowMap: Map<string, AiCacheRow>;
   activeType: AdmissionType;
   setActiveType: (t: AdmissionType) => void;
+  counts: Record<AdmissionTab, number>;
   onView: (v: { chapter_id: string; segment: string }) => void;
   qc: ReturnType<typeof useQueryClient>;
 }) {
@@ -172,6 +220,8 @@ function AdmissionView({
   // For each admission subject we surface two synthetic "chapters" the app
   // actually caches under: the 50-Q practice bank and the mock-test segment.
   const subjects = PRACTICE_SUBJECTS[activeType];
+  const fullMockTotal = countAdmissionCache(rowMap, activeType, "mock");
+  const practiceTotal = countAdmissionCache(rowMap, activeType, "practice");
 
   // Any admission row not matching the synthetic prefixes above (e.g. offline
   // paper chapter caches) is bucketed as "Other" per type — best-effort: we
@@ -190,20 +240,44 @@ function AdmissionView({
   return (
     <div className="space-y-4">
       <div className="inline-flex rounded-xl border border-border bg-card p-1">
-        {(["varsity", "medical", "engineering"] as AdmissionType[]).map((t) => (
+        {ADMISSION_TYPES.map((t) => (
           <button
             key={t}
             onClick={() => setActiveType(t)}
             className={
-              "rounded-lg px-3 py-1 text-[12px] font-semibold transition " +
+              "flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12px] font-semibold transition " +
               (activeType === t
                 ? "bg-accent text-foreground"
                 : "text-muted-foreground hover:text-foreground")
             }
           >
-            {labels[t]}
+            <span>{labels[t]}</span>
+            {counts[t] > 0 && (
+              <span className="rounded-full bg-brand/15 px-1.5 py-0.5 text-[10px] font-bold text-brand">
+                {counts[t]}
+              </span>
+            )}
           </button>
         ))}
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[13px] font-bold text-foreground">{labels[activeType]} cached question bank</p>
+            <p className="text-[11px] text-muted-foreground">
+              Full mock cache is saved subject-wise, so a 100-question mock appears as subject segments.
+            </p>
+          </div>
+          <div className="flex gap-2 text-[11px] font-semibold text-muted-foreground">
+            <span className="rounded-full border border-border bg-background px-2.5 py-1">
+              Mock {fullMockTotal}/100
+            </span>
+            <span className="rounded-full border border-border bg-background px-2.5 py-1">
+              Practice {practiceTotal}
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="space-y-3">
