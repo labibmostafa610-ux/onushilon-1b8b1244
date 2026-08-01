@@ -10,6 +10,7 @@ import {
   type CachedRowDetail,
 } from "@/lib/aiCacheAdmin.functions";
 import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
+import { BulkGenerationConsole } from "@/components/BulkGenerationConsole";
 import { PRACTICE_SUBJECTS, type AdmissionType } from "@/lib/onushilon.functions";
 import { Database, Trash2, Eye, X, RefreshCw, Copy, ChevronDown, ChevronRight } from "lucide-react";
 
@@ -141,7 +142,9 @@ function AiCacheManager() {
           counts={admissionCounts}
           onView={setViewing}
           qc={qc}
+          onCacheChanged={() => refetch()}
         />
+
       )}
 
       {viewing && (
@@ -203,6 +206,7 @@ function AdmissionView({
   counts,
   onView,
   qc,
+  onCacheChanged,
 }: {
   rowMap: Map<string, AiCacheRow>;
   activeType: AdmissionType;
@@ -210,6 +214,7 @@ function AdmissionView({
   counts: Record<AdmissionTab, number>;
   onView: (v: { chapter_id: string; segment: string }) => void;
   qc: ReturnType<typeof useQueryClient>;
+  onCacheChanged: () => void;
 }) {
   const labels: Record<AdmissionType, string> = {
     varsity: "Varsity",
@@ -279,6 +284,9 @@ function AdmissionView({
           </div>
         </div>
       </div>
+
+      {activeType === "engineering" && <BulkGenerationConsole onCacheChanged={onCacheChanged} />}
+
 
       <div className="space-y-3">
         {subjects.map((subject) => {

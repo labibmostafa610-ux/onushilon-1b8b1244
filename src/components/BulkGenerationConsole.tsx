@@ -1,0 +1,141 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Bot, Loader2, Play, Square } from "lucide-react";
+import {
+  getSeedingStatus,
+  startEngineeringSeeding,
+  stopSeeding,
+} from "@/lib/aiSeeding.functions";
+
+export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () => void }) {
+  const status = useServerFn(getSeedingStatus);
+  const start = useServerFn(startEngineeringSeeding);
+  const stop = useServerFn(stopSeeding);
+  const qc = useQueryClient();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["ai-seeding-status", "engineering"],
+    queryFn: () => status({ data: { sub_segment: "engineering" as const } }),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 4000 : 15000),
+  });
+
+  const running = data?.status === "running";
+
+  const startMutation = useMutation({
+    mutationFn: () => start(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
+      onCacheChanged();
+    },
+  });
+
+  const stopMutation = useMutation({
+    mutationFn: () => stop({ data: { runId: data!.id } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] }),
+  });
+
+  const total = data?.total_items ?? 0;
+  const done = data?.done_items ?? 0;
+  const failed = data?.failed_items ?? 0;
+  const pct = total > 0 ? Math.round(((done + failed) / total) * 100) : 0;
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/15 text-brand">
+            <Bot className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-bold text-foreground">Bulk AI Generation Engine</h2>
+            <p className="text-[11px] text-muted-foreground">
+              সার্ভার-সাইড ব্যাকগ্রাউন্ড ইঞ্জিন · প্রতি Gemini কলের মাঝে ৬ সেকেন্ড বিরতি · ট্যাব বন্ধ করলেও চলবে
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => startMutation.mutate()}
+            disabled={running || startMutation.isPending}
+            className="flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-[12px] font-semibold text-brand-foreground shadow hover:opacity-90 disabled:opacity-50"
+          >
+            {startMutation.isPending || running ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Play className="h-3.5 w-3.5" />
+            )}
+            Start Engineering Bulk Generation
+          </button>
+          {running && data && (
+            <button
+              onClick={() => stopMutation.mutate()}
+              disabled={stopMutation.isPending}
+              className="flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-[12px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
+            >
+              <Square className="h-3.5 w-3.5" /> Stop
+            </button>
+          )}
+        </div>
+      </header>
+
+      {startMutation.data && !startMutation.data.started && (
+        <p className="rounded-xl border border-border bg-background/60 px-3 py-2 text-[12px] text-muted-foreground">
+          {startMutation.data.message}
+        </p>
+      )}
+      {startMutation.error && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+          {(startMutation.error as Error).message}
+        </p>
+      )}
+
+      {isLoading ? (
+        <p className="text-[12px] text-muted-foreground">স্টেটাস লোড হচ্ছে…</p>
+      ) : !data ? (
+        <p className="text-[12px] text-muted-foreground">
+          এখনো কোনো ব্যাকগ্রাউন্ড রান হয়নি। উপরের বাটনে ক্লিক করলে Engineering-এর সব “No AI Cache” চ্যাপ্টার একে একে জেনারেট হবে।
+        </p>
+      ) : (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+            <span className="uppercase tracking-wide">
+              {data.status} · {data.current_item ?? "—"}
+            </span>
+            <span>
+              {done + failed}/{total} ({pct}%)
+            </span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className={
+                "h-full rounded-full transition-all duration-500 " +
+                (data.status === "running" ? "bg-brand" : failed > 0 ? "bg-destructive" : "bg-emerald-500")
+              }
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-emerald-500">
+              সফল {done}
+            </span>
+            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-destructive">
+              ব্যর্থ {failed}
+            </span>
+            <span className="rounded-full border border-border bg-background px-2.5 py-1 text-muted-foreground">
+              বাকি {data.pending_items}
+            </span>
+          </div>
+          {data.logs.length > 0 && (
+            <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background/60 p-2.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
+              {data.logs.slice().reverse().map((line, i) => (
+                <p key={i} className="truncate">
+                  {line}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
