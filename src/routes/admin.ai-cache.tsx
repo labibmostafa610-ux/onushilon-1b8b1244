@@ -141,7 +141,9 @@ function AiCacheManager() {
           counts={admissionCounts}
           onView={setViewing}
           qc={qc}
+          onCacheChanged={() => refetch()}
         />
+
       )}
 
       {viewing && (
