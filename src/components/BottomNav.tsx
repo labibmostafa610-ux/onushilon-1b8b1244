@@ -28,7 +28,7 @@ export function BottomNav() {
               data-nav-item={to}
               aria-label={ariaLabel ?? label}
               aria-current={isActive ? "page" : undefined}
-              className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center transition-all active:scale-95 ${
+              className={`flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center transition-all active:scale-95 ${
                 isActive
                   ? "bg-primary/20 text-primary"
                   : "text-muted-foreground hover:text-foreground"
