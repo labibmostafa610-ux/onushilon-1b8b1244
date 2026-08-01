@@ -205,6 +205,7 @@ function AdmissionView({
   counts,
   onView,
   qc,
+  onCacheChanged,
 }: {
   rowMap: Map<string, AiCacheRow>;
   activeType: AdmissionType;
@@ -212,6 +213,7 @@ function AdmissionView({
   counts: Record<AdmissionTab, number>;
   onView: (v: { chapter_id: string; segment: string }) => void;
   qc: ReturnType<typeof useQueryClient>;
+  onCacheChanged: () => void;
 }) {
   const labels: Record<AdmissionType, string> = {
     varsity: "Varsity",
