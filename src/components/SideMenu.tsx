@@ -5,13 +5,6 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetClose 
 
 const menuItems = [
   {
-    to: "/resources",
-    icon: BookOpen,
-    label: "রিসোর্স",
-    description: "বই, নোট ও পিডিএফ",
-    tone: "#10b981",
-  },
-  {
     to: "/teachers-content",
     icon: Users,
     label: "শিক্ষকের বিষয়বস্তু",
