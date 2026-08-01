@@ -18,7 +18,7 @@ export function BottomNav() {
       aria-label="Primary navigation"
       className="app-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-card/95 shadow-[0_-12px_40px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
     >
-      <div className="app-bottom-nav-grid mx-auto grid w-full max-w-md grid-cols-4 items-center gap-1 px-2 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+      <div className="app-bottom-nav-grid mx-auto grid w-full max-w-2xl grid-cols-4 items-center gap-2 px-4 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-8">
         {bottomNavItems.map(({ to, icon: Icon, label, ariaLabel }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
           return (
