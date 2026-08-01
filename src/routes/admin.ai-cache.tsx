@@ -284,6 +284,9 @@ function AdmissionView({
         </div>
       </div>
 
+      {activeType === "engineering" && <BulkGenerationConsole onCacheChanged={onCacheChanged} />}
+
+
       <div className="space-y-3">
         {subjects.map((subject) => {
           const practiceKey = `practice:${activeType}:${subject}`;
