@@ -76,7 +76,8 @@ async function syncTable(
   let from = 0;
   for (;;) {
     let q = cloud.from(table).select("*").range(from, from + PAGE_SIZE - 1);
-    if (cfg.ts && since) q = q.gt(cfg.ts, since).order(cfg.ts, { ascending: true });
+    if (cfg.ts && since)
+      q = q.gt(cfg.ts, since).order(cfg.ts, { ascending: true }).order(cfg.id, { ascending: true });
     else q = q.order(cfg.id, { ascending: true });
     const { data, error } = await q;
     if (error) return { table, rows: copied, error: error.message };
