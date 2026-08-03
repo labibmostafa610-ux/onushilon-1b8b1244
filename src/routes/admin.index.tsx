@@ -103,6 +103,10 @@ function AdminDashboard() {
         </Link>
       </div>
 
+      <BackupConsole />
+
+
+
       <section>
         <h2 className="mb-3 flex items-center gap-2 text-[16px] font-bold text-foreground">
           <BookOpen className="h-4 w-4 text-muted-foreground" />
