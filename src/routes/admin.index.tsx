@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
 import { SUBJECTS } from "@/data/mockTestData";
 import { Upload, ClipboardCheck, BookOpen, Code2, FileText } from "lucide-react";
+import { BackupConsole } from "@/components/BackupConsole";
+
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
@@ -102,6 +104,10 @@ function AdminDashboard() {
           </div>
         </Link>
       </div>
+
+      <BackupConsole />
+
+
 
       <section>
         <h2 className="mb-3 flex items-center gap-2 text-[16px] font-bold text-foreground">
