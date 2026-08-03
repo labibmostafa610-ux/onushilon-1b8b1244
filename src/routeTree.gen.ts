@@ -39,6 +39,7 @@ import { Route as ExamPracticeSubjectRouteImport } from './routes/exam.practice.
 import { Route as ExamPracticeRunRouteImport } from './routes/exam.practice.run'
 import { Route as ExamPracticeResultRouteImport } from './routes/exam.practice.result'
 import { Route as ExamPracticeChapterRouteImport } from './routes/exam.practice.chapter'
+import { Route as ApiPublicBackupSyncRouteImport } from './routes/api/public/backup-sync'
 import { Route as ApiPublicAiSeedTickRouteImport } from './routes/api/public/ai-seed-tick'
 import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
 import { Route as AdminMcqReviewRouteImport } from './routes/admin.mcq.review'
@@ -194,6 +195,11 @@ const ExamPracticeChapterRoute = ExamPracticeChapterRouteImport.update({
   path: '/practice/chapter',
   getParentRoute: () => ExamRoute,
 } as any)
+const ApiPublicBackupSyncRoute = ApiPublicBackupSyncRouteImport.update({
+  id: '/api/public/backup-sync',
+  path: '/api/public/backup-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAiSeedTickRoute = ApiPublicAiSeedTickRouteImport.update({
   id: '/api/public/ai-seed-tick',
   path: '/api/public/ai-seed-tick',
@@ -246,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
+  '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
@@ -281,6 +288,7 @@ export interface FileRoutesByTo {
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
+  '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
@@ -318,6 +326,7 @@ export interface FileRoutesById {
   '/admin/mcq/review': typeof AdminMcqReviewRoute
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
+  '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
@@ -356,6 +365,7 @@ export interface FileRouteTypes {
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
     | '/api/public/ai-seed-tick'
+    | '/api/public/backup-sync'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
@@ -391,6 +401,7 @@ export interface FileRouteTypes {
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
     | '/api/public/ai-seed-tick'
+    | '/api/public/backup-sync'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
@@ -427,6 +438,7 @@ export interface FileRouteTypes {
     | '/admin/mcq/review'
     | '/admin/mcq/upload'
     | '/api/public/ai-seed-tick'
+    | '/api/public/backup-sync'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
@@ -451,6 +463,7 @@ export interface RootRouteChildren {
   TeachersContentRoute: typeof TeachersContentRoute
   TrustRoute: typeof TrustRoute
   ApiPublicAiSeedTickRoute: typeof ApiPublicAiSeedTickRoute
+  ApiPublicBackupSyncRoute: typeof ApiPublicBackupSyncRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -665,6 +678,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamPracticeChapterRouteImport
       parentRoute: typeof ExamRoute
     }
+    '/api/public/backup-sync': {
+      id: '/api/public/backup-sync'
+      path: '/api/public/backup-sync'
+      fullPath: '/api/public/backup-sync'
+      preLoaderRoute: typeof ApiPublicBackupSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ai-seed-tick': {
       id: '/api/public/ai-seed-tick'
       path: '/api/public/ai-seed-tick'
@@ -774,16 +794,8 @@ const rootRouteChildren: RootRouteChildren = {
   TeachersContentRoute: TeachersContentRoute,
   TrustRoute: TrustRoute,
   ApiPublicAiSeedTickRoute: ApiPublicAiSeedTickRoute,
+  ApiPublicBackupSyncRoute: ApiPublicBackupSyncRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
