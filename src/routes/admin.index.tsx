@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { supabaseLovable } from "@/integrations/supabase/lovable-cloud";
 import { SUBJECTS } from "@/data/mockTestData";
 import { Upload, ClipboardCheck, BookOpen, Code2, FileText } from "lucide-react";
+import { BackupConsole } from "@/components/BackupConsole";
+
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboard,
