@@ -74,6 +74,18 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
             )}
             Start Engineering Bulk Generation
           </button>
+          <button
+            onClick={() => testMutation.mutate()}
+            disabled={testMutation.isPending}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+          >
+            {testMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FlaskConical className="h-3.5 w-3.5" />
+            )}
+            Test Run Single Chapter
+          </button>
           {running && data && (
             <button
               onClick={() => stopMutation.mutate()}
@@ -96,6 +108,33 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           {(startMutation.error as Error).message}
         </p>
       )}
+
+      {testMutation.data && (
+        <p
+          className={
+            "rounded-xl border px-3 py-2 text-[12px] " +
+            (testMutation.data.ok
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+              : "border-destructive/40 bg-destructive/10 text-destructive")
+          }
+        >
+          {testMutation.data.ok
+            ? `✅ টেস্ট সফল · ${testMutation.data.subject} · জেনারেট ${testMutation.data.generated}, সংরক্ষিত ${testMutation.data.saved} · ${(testMutation.data.elapsedMs / 1000).toFixed(1)}s · key: ${testMutation.data.cacheKey}`
+            : `⛔ টেস্ট ব্যর্থ: ${testMutation.data.error}`}
+        </p>
+      )}
+      {testMutation.error && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+          {(testMutation.error as Error).message}
+        </p>
+      )}
+
+      {data?.last_error && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-destructive">
+          সর্বশেষ এরর: {data.last_error}
+        </p>
+      )}
+
 
       {isLoading ? (
         <p className="text-[12px] text-muted-foreground">স্টেটাস লোড হচ্ছে…</p>
