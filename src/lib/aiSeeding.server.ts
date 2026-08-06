@@ -272,7 +272,7 @@ export async function runSeedingTick(runId: string, origin: string): Promise<voi
   }
 
   await patchRun(runId, { queue, logs });
-  dispatchTick(runId, origin);
+  void dispatchTick(runId, origin);
 }
 
 /**

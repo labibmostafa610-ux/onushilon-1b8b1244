@@ -51,7 +51,7 @@ export const getSeedingStatus = createServerFn({ method: "POST" })
       pending > 0 &&
       Date.now() - new Date(run.updated_at).getTime() > STALE_MS
     ) {
-      dispatchTick(run.id, getRequestUrl().origin);
+      void dispatchTick(run.id, getRequestUrl().origin);
     }
 
     return {
@@ -107,7 +107,7 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
-    dispatchTick(data.id as string, getRequestUrl().origin);
+    void dispatchTick(data.id as string, getRequestUrl().origin);
     return {
       started: true,
       message: `${queue.length}টি চ্যাপ্টার সার্ভারে জেনারেট হচ্ছে।`,
