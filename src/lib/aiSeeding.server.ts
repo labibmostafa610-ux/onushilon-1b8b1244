@@ -275,14 +275,69 @@ export async function runSeedingTick(runId: string, origin: string): Promise<voi
   dispatchTick(runId, origin);
 }
 
-/** Fires a fresh serverless invocation of the engine (fire-and-forget). */
-export function dispatchTick(runId: string, origin: string): void {
+/**
+ * Fires a fresh serverless invocation of the engine. The request is *issued*
+ * (awaited up to the point the worker accepts it) so a serverless environment
+ * cannot cancel it before it leaves; the response body is not awaited.
+ * Any failure is written into the run row so the admin UI can show it.
+ */
+export async function dispatchTick(runId: string, origin: string): Promise<void> {
   const token = process.env.PERSONAL_SUPABASE_SERVICE_ROLE_KEY;
-  if (!token) return;
+  if (!token) {
+    console.error("[seed] dispatch skipped — PERSONAL_SUPABASE_SERVICE_ROLE_KEY missing");
+    await patchRun(runId, { last_error: "Server misconfigured: seeding token missing" });
+    return;
+  }
   const url = `${origin}/api/public/ai-seed-tick`;
-  void fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-seed-token": token },
-    body: JSON.stringify({ runId, origin }),
-  }).catch((err) => console.error("[seed] dispatch failed", err));
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-seed-token": token },
+      body: JSON.stringify({ runId, origin }),
+    });
+    if (!res.ok) {
+      const msg = `Tick dispatch failed (${res.status}) → ${url}`;
+      console.error("[seed]", msg);
+      await patchRun(runId, { last_error: msg });
+    }
+  } catch (err) {
+    const msg = `Tick dispatch error → ${url}: ${err instanceof Error ? err.message : String(err)}`;
+    console.error("[seed]", msg);
+    await patchRun(runId, { last_error: msg });
+  }
 }
+
+/** Diagnostic: generate + save ONE small pack synchronously and report back. */
+export async function runSingleTestItem(subject = ENGINEERING_SUBJECTS[0]!, count = 5) {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error("GEMINI_API_KEY secret is missing on the server — Gemini cannot be called.");
+  }
+  if (!process.env.PERSONAL_SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("PERSONAL_SUPABASE_SERVICE_ROLE_KEY is missing on the server.");
+  }
+  const key = `test:engineering:${subject}`;
+  const startedAt = Date.now();
+  const batch = await generateEngineeringBatch(subject, count);
+  if (batch.length === 0) throw new Error("Gemini কোনো বৈধ প্রশ্ন দেয়নি (parsing failed)");
+  const toCache: CachedMCQ[] = batch.slice(0, count).map((q) => {
+    const { source, explanation } = splitSource(q.explanation, "Engineering Standard");
+    return {
+      question: q.question,
+      options: q.options,
+      correct_answer: q.correctAnswer,
+      explanation,
+      source,
+    };
+  });
+  await upsertCachedQuestions(key, "admission", toCache);
+  const { data, error } = await seedingAdmin()
+    .from("ai_question_cache")
+    .select("questions_data")
+    .eq("chapter_id", key)
+    .eq("segment", "admission")
+    .maybeSingle();
+  if (error) throw new Error(`Cache verify failed: ${error.message}`);
+  const saved = Array.isArray(data?.questions_data) ? data!.questions_data.length : 0;
+  return { subject, requested: count, generated: batch.length, saved, elapsedMs: Date.now() - startedAt, cacheKey: key };
+}
+
