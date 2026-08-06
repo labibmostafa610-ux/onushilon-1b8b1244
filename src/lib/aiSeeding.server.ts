@@ -180,6 +180,20 @@ export async function runSeedingTick(runId: string, origin: string): Promise<voi
   if (!run) return;
   if (run.status !== "running") return;
 
+  if (!process.env.GEMINI_API_KEY) {
+    const msg = "GEMINI_API_KEY secret is missing on the server — seeding cannot call Gemini.";
+    console.error("[seed]", msg);
+    await patchRun(runId, {
+      status: "failed",
+      last_error: msg,
+      current_item: null,
+      finished_at: new Date().toISOString(),
+      logs: pushLog(run.logs ?? [], `⛔ ${msg}`),
+    });
+    return;
+  }
+
+
   let queue = (run.queue ?? []) as QueueItem[];
   let logs = run.logs ?? [];
   let done = run.done_items ?? 0;
