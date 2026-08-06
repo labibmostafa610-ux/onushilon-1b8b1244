@@ -51,7 +51,7 @@ export const getSeedingStatus = createServerFn({ method: "POST" })
       pending > 0 &&
       Date.now() - new Date(run.updated_at).getTime() > STALE_MS
     ) {
-      dispatchTick(run.id, getRequestUrl().origin);
+      void dispatchTick(run.id, getRequestUrl().origin);
     }
 
     return {
@@ -107,7 +107,7 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
-    dispatchTick(data.id as string, getRequestUrl().origin);
+    void dispatchTick(data.id as string, getRequestUrl().origin);
     return {
       started: true,
       message: `${queue.length}টি চ্যাপ্টার সার্ভারে জেনারেট হচ্ছে।`,
@@ -132,4 +132,21 @@ export const stopSeeding = createServerFn({ method: "POST" })
       .eq("id", data.runId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Diagnostic: generate + save a single small Engineering pack, synchronously. */
+export const testSingleChapterSeeding = createServerFn({ method: "POST" })
+  .middleware([requirePersonalSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.personalSupabase, context.userId);
+    const { runSingleTestItem } = await import("./aiSeeding.server");
+    try {
+      const result = await runSingleTestItem();
+      return { ok: true as const, ...result };
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
   });

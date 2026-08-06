@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Loader2, Play, Square } from "lucide-react";
+import { Bot, FlaskConical, Loader2, Play, Square } from "lucide-react";
 import {
   getSeedingStatus,
   startEngineeringSeeding,
   stopSeeding,
+  testSingleChapterSeeding,
 } from "@/lib/aiSeeding.functions";
 
 export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () => void }) {
   const status = useServerFn(getSeedingStatus);
   const start = useServerFn(startEngineeringSeeding);
   const stop = useServerFn(stopSeeding);
+  const testRun = useServerFn(testSingleChapterSeeding);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -34,10 +36,16 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] }),
   });
 
+  const testMutation = useMutation({
+    mutationFn: () => testRun(),
+    onSuccess: () => onCacheChanged(),
+  });
+
   const total = data?.total_items ?? 0;
   const done = data?.done_items ?? 0;
   const failed = data?.failed_items ?? 0;
   const pct = total > 0 ? Math.round(((done + failed) / total) * 100) : 0;
+
 
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -66,6 +74,18 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
             )}
             Start Engineering Bulk Generation
           </button>
+          <button
+            onClick={() => testMutation.mutate()}
+            disabled={testMutation.isPending}
+            className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+          >
+            {testMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FlaskConical className="h-3.5 w-3.5" />
+            )}
+            Test Run Single Chapter
+          </button>
           {running && data && (
             <button
               onClick={() => stopMutation.mutate()}
@@ -88,6 +108,33 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           {(startMutation.error as Error).message}
         </p>
       )}
+
+      {testMutation.data && (
+        <p
+          className={
+            "rounded-xl border px-3 py-2 text-[12px] " +
+            (testMutation.data.ok
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+              : "border-destructive/40 bg-destructive/10 text-destructive")
+          }
+        >
+          {testMutation.data.ok
+            ? `✅ টেস্ট সফল · ${testMutation.data.subject} · জেনারেট ${testMutation.data.generated}, সংরক্ষিত ${testMutation.data.saved} · ${(testMutation.data.elapsedMs / 1000).toFixed(1)}s · key: ${testMutation.data.cacheKey}`
+            : `⛔ টেস্ট ব্যর্থ: ${testMutation.data.error}`}
+        </p>
+      )}
+      {testMutation.error && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+          {(testMutation.error as Error).message}
+        </p>
+      )}
+
+      {data?.last_error && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-destructive">
+          সর্বশেষ এরর: {data.last_error}
+        </p>
+      )}
+
 
       {isLoading ? (
         <p className="text-[12px] text-muted-foreground">স্টেটাস লোড হচ্ছে…</p>
