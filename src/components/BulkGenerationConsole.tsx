@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Loader2, Play, Square } from "lucide-react";
+import { Bot, FlaskConical, Loader2, Play, Square } from "lucide-react";
 import {
   getSeedingStatus,
   startEngineeringSeeding,
   stopSeeding,
+  testSingleChapterSeeding,
 } from "@/lib/aiSeeding.functions";
 
 export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () => void }) {
   const status = useServerFn(getSeedingStatus);
   const start = useServerFn(startEngineeringSeeding);
   const stop = useServerFn(stopSeeding);
+  const testRun = useServerFn(testSingleChapterSeeding);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -34,10 +36,16 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] }),
   });
 
+  const testMutation = useMutation({
+    mutationFn: () => testRun(),
+    onSuccess: () => onCacheChanged(),
+  });
+
   const total = data?.total_items ?? 0;
   const done = data?.done_items ?? 0;
   const failed = data?.failed_items ?? 0;
   const pct = total > 0 ? Math.round(((done + failed) / total) * 100) : 0;
+
 
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
