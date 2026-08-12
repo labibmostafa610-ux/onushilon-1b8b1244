@@ -292,7 +292,7 @@ export async function runSeedingTick(
   }
 
   await patchRun(runId, { queue, logs });
-  void dispatchTick(runId, origin);
+  if (redispatch) void dispatchTick(runId, origin);
 }
 
 /**
