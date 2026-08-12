@@ -207,7 +207,7 @@ export async function runSeedingTick(
   let processed = 0;
   let calls = 0;
 
-  while (processed < ITEMS_PER_INVOCATION) {
+  while (processed < maxItems) {
     // Honour a stop request between items.
     const fresh = await readRun(runId);
     if (!fresh || fresh.status !== "running") return;
