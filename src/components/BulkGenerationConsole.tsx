@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bot, FlaskConical, Loader2, Play, Square } from "lucide-react";
 import {
   getSeedingStatus,
   startEngineeringSeeding,
+  stepSeeding,
   stopSeeding,
   testSingleChapterSeeding,
 } from "@/lib/aiSeeding.functions";
@@ -12,8 +14,12 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   const status = useServerFn(getSeedingStatus);
   const start = useServerFn(startEngineeringSeeding);
   const stop = useServerFn(stopSeeding);
+  const step = useServerFn(stepSeeding);
   const testRun = useServerFn(testSingleChapterSeeding);
   const qc = useQueryClient();
+  const pumping = useRef(false);
+  const [pumpError, setPumpError] = useState<string | null>(null);
+  const [pumpActive, setPumpActive] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["ai-seeding-status", "engineering"],
@@ -23,9 +29,48 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
 
   const running = data?.status === "running";
 
+  // ── Fallback pump ───────────────────────────────────────────────────────
+  // If the background dispatch never fires (stuck at 0%), drive the queue from
+  // here: one chapter per call, sequentially, with the same 6s Gemini gap
+  // enforced server-side. Stops as soon as the run is no longer "running".
+  const runId = data?.id;
+  const pendingItems = data?.pending_items ?? 0;
+  useEffect(() => {
+    if (!running || !runId || pendingItems <= 0 || pumping.current) return;
+    let cancelled = false;
+    pumping.current = true;
+    setPumpActive(true);
+    (async () => {
+      try {
+        for (;;) {
+          if (cancelled) break;
+          const res = await step({ data: { runId } });
+          if (!res.ok) {
+            setPumpError(res.error ?? "Unknown seeding error");
+            break;
+          }
+          setPumpError(null);
+          await qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
+          onCacheChanged();
+          if (res.status !== "running" || res.pending <= 0) break;
+        }
+      } catch (err) {
+        setPumpError(err instanceof Error ? err.message : String(err));
+      } finally {
+        pumping.current = false;
+        setPumpActive(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, runId]);
+
   const startMutation = useMutation({
     mutationFn: () => start(),
     onSuccess: () => {
+      setPumpError(null);
       qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
       onCacheChanged();
     },
@@ -45,6 +90,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   const done = data?.done_items ?? 0;
   const failed = data?.failed_items ?? 0;
   const pct = total > 0 ? Math.round(((done + failed) / total) * 100) : 0;
+
 
 
   return (
@@ -132,6 +178,17 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
       {data?.last_error && (
         <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-destructive">
           সর্বশেষ এরর: {data.last_error}
+        </p>
+      )}
+
+      {pumpError && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-destructive">
+          ⛔ {pumpError}
+        </p>
+      )}
+      {pumpActive && (
+        <p className="flex items-center gap-1.5 rounded-xl border border-brand/40 bg-brand/10 px-3 py-2 text-[11px] font-semibold text-brand">
+          <Loader2 className="h-3 w-3 animate-spin" /> ফলব্যাক ইঞ্জিন সক্রিয় — এই ট্যাব থেকে চ্যাপ্টারগুলো একে একে জেনারেট হচ্ছে (ট্যাব খোলা রাখুন)।
         </p>
       )}
 

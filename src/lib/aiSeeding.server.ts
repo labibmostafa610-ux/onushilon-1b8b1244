@@ -175,7 +175,13 @@ function pushLog(logs: string[], line: string): string[] {
  * queues survive serverless time budgets. Never throws — failures are logged
  * to the status row and the queue moves on.
  */
-export async function runSeedingTick(runId: string, origin: string): Promise<void> {
+export async function runSeedingTick(
+  runId: string,
+  origin: string,
+  opts: { maxItems?: number; redispatch?: boolean } = {},
+): Promise<void> {
+  const maxItems = opts.maxItems ?? ITEMS_PER_INVOCATION;
+  const redispatch = opts.redispatch !== false;
   let run = await readRun(runId);
   if (!run) return;
   if (run.status !== "running") return;
@@ -201,7 +207,7 @@ export async function runSeedingTick(runId: string, origin: string): Promise<voi
   let processed = 0;
   let calls = 0;
 
-  while (processed < ITEMS_PER_INVOCATION) {
+  while (processed < maxItems) {
     // Honour a stop request between items.
     const fresh = await readRun(runId);
     if (!fresh || fresh.status !== "running") return;
@@ -286,7 +292,7 @@ export async function runSeedingTick(runId: string, origin: string): Promise<voi
   }
 
   await patchRun(runId, { queue, logs });
-  void dispatchTick(runId, origin);
+  if (redispatch) void dispatchTick(runId, origin);
 }
 
 /**

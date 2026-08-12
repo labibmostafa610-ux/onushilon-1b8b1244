@@ -134,6 +134,38 @@ export const stopSeeding = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Client-driven fallback: processes exactly ONE queue item synchronously and
+ * reports back. The console calls this in a loop whenever the background
+ * dispatch is unavailable, so the run always makes progress.
+ */
+export const stepSeeding = createServerFn({ method: "POST" })
+  .middleware([requirePersonalSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ runId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; status: string; pending: number; error?: string }> => {
+    await assertAdmin(context.personalSupabase, context.userId);
+    const { runSeedingTick, readRun } = await import("./aiSeeding.server");
+    if (!process.env.GEMINI_API_KEY) {
+      return { ok: false, status: "failed", pending: 0, error: "Error: API Key Missing (GEMINI_API_KEY)" };
+    }
+    try {
+      await runSeedingTick(data.runId, getRequestUrl().origin, { maxItems: 1, redispatch: false });
+      const run = await readRun(data.runId);
+      return {
+        ok: true,
+        status: run?.status ?? "unknown",
+        pending: (run?.queue ?? []).filter((q) => q.state === "pending").length,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: "error",
+        pending: 0,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+
 /** Diagnostic: generate + save a single small Engineering pack, synchronously. */
 export const testSingleChapterSeeding = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
