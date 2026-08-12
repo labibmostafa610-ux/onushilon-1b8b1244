@@ -107,15 +107,17 @@ interface RawMCQ {
 function validate(item: unknown): RawMCQ | null {
   const o = item as any;
   if (!o || typeof o.question !== "string" || typeof o.correctAnswer !== "string") return null;
-  if (!Array.isArray(o.options) || o.options.length !== 4) return null;
-  if (!o.options.every((x: unknown) => typeof x === "string")) return null;
+  if (!Array.isArray(o.options)) return null;
+  const options = o.options.filter((x: unknown) => typeof x === "string").slice(0, 4);
+  if (options.length !== 4) return null;
   return {
     question: o.question,
-    options: o.options,
+    options,
     correctAnswer: o.correctAnswer,
     explanation: typeof o.explanation === "string" ? o.explanation : "",
   };
 }
+
 
 async function generateEngineeringBatch(subject: string, count: number): Promise<RawMCQ[]> {
   const text = await callGeminiJSON({

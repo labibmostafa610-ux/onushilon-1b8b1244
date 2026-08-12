@@ -134,25 +134,48 @@ export async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs 
   throw lastErr;
 }
 
-export function parseGeminiMcqJson<T>(raw: string, validate: (item: unknown) => T | null): T[] {
-  let cleaned = raw.trim();
-  cleaned = cleaned
-    .replace(/```json\s*/gi, "")
-    .replace(/```\s*/g, "")
+/** Strips fences/prose and yields the most likely JSON array text. */
+function extractJsonArrayText(raw: string): string {
+  let cleaned = raw
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
     .trim();
+
+  // Some models wrap the array in an object: {"questions": [ ... ]}
   const start = cleaned.indexOf("[");
   const end = cleaned.lastIndexOf("]");
-  if (start === -1 || end === -1 || end < start) {
+  if (start !== -1 && end > start) {
+    cleaned = cleaned.slice(start, end + 1);
+  } else if (start !== -1) {
+    // Truncated output (hit maxOutputTokens): salvage the complete objects.
+    const tail = cleaned.lastIndexOf("}");
+    if (tail > start) cleaned = `${cleaned.slice(start, tail + 1)}]`;
+    else throw new Error("Gemini did not return a JSON array");
+  } else {
     throw new Error("Gemini did not return a JSON array");
   }
-  const json = cleaned.slice(start, end + 1).replace(/,\s*}/g, "}").replace(/,\s*]/g, "]");
-  const parsed = JSON.parse(json);
+  return cleaned.replace(/,\s*}/g, "}").replace(/,\s*]/g, "]");
+}
+
+export function parseGeminiMcqJson<T>(raw: string, validate: (item: unknown) => T | null): T[] {
+  const json = extractJsonArrayText(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    // Last-resort repair: drop the trailing incomplete object and close the array.
+    const tail = json.lastIndexOf("},");
+    if (tail === -1) throw new Error("Gemini returned malformed JSON");
+    parsed = JSON.parse(`${json.slice(0, tail + 1)}]`);
+  }
   if (!Array.isArray(parsed)) throw new Error("Gemini response was not an array");
   const out: T[] = [];
   for (const item of parsed) {
     const v = validate(item);
     if (v) out.push(v);
   }
+  if (out.length === 0) throw new Error("Gemini did not return any valid MCQ objects");
   return out;
 }
+
