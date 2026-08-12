@@ -181,6 +181,17 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
         </p>
       )}
 
+      {pumpError && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-destructive">
+          ⛔ {pumpError}
+        </p>
+      )}
+      {pumpActive && (
+        <p className="flex items-center gap-1.5 rounded-xl border border-brand/40 bg-brand/10 px-3 py-2 text-[11px] font-semibold text-brand">
+          <Loader2 className="h-3 w-3 animate-spin" /> ফলব্যাক ইঞ্জিন সক্রিয় — এই ট্যাব থেকে চ্যাপ্টারগুলো একে একে জেনারেট হচ্ছে (ট্যাব খোলা রাখুন)।
+        </p>
+      )}
+
 
       {isLoading ? (
         <p className="text-[12px] text-muted-foreground">স্টেটাস লোড হচ্ছে…</p>
