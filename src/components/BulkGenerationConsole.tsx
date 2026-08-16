@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bot, FlaskConical, Loader2, Play, Square } from "lucide-react";
@@ -17,6 +17,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   const step = useServerFn(stepSeeding);
   const testRun = useServerFn(testSingleChapterSeeding);
   const qc = useQueryClient();
+  const pumping = useRef(false);
   const [pumpError, setPumpError] = useState<string | null>(null);
   const [pumpActive, setPumpActive] = useState(false);
 
@@ -35,8 +36,9 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   const runId = data?.id;
   const pendingItems = data?.pending_items ?? 0;
   useEffect(() => {
-    if (!running || !runId || pendingItems <= 0) return;
+    if (!running || !runId || pendingItems <= 0 || pumping.current) return;
     let cancelled = false;
+    pumping.current = true;
     setPumpActive(true);
     (async () => {
       try {
@@ -56,6 +58,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
       } catch (err) {
         setPumpError(err instanceof Error ? err.message : String(err));
       } finally {
+        pumping.current = false;
         if (!cancelled) setPumpActive(false);
       }
     })();
@@ -63,7 +66,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, runId, pendingItems]);
+  }, [running, runId]);
 
   const startMutation = useMutation({
     mutationFn: () => start(),
@@ -75,7 +78,10 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   });
 
   const stopMutation = useMutation({
-    mutationFn: () => stop({ data: { runId: data!.id } }),
+    mutationFn: () => {
+      if (!data?.id) throw new Error("No active generation run");
+      return stop({ data: { runId: data.id } });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] }),
   });
 
