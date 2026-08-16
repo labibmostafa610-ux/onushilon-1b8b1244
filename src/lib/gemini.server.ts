@@ -165,8 +165,9 @@ export function parseGeminiMcqJson<T>(raw: string, validate: (item: unknown) => 
     parsed = JSON.parse(json);
   } catch {
     // Gemini commonly emits LaTeX like "\sqrt" with a single JSON backslash.
-    // Preserve valid JSON escapes and double only invalid ones before parsing.
-    const repairedEscapes = json.replace(/\\(?!["\\/bfnrtu])/g, "\\\\");
+    // Preserve valid JSON escapes (including complete \uXXXX sequences) and
+    // double invalid ones such as \sqrt, \left, \unit, and \vec.
+    const repairedEscapes = json.replace(/\\(?:u(?![0-9a-fA-F]{4})|(?=[^"\\/bfnrtu])|$)/g, "\\\\");
     try {
       parsed = JSON.parse(repairedEscapes);
     } catch {
