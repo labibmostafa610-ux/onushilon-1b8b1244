@@ -164,10 +164,17 @@ export function parseGeminiMcqJson<T>(raw: string, validate: (item: unknown) => 
   try {
     parsed = JSON.parse(json);
   } catch {
-    // Last-resort repair: drop the trailing incomplete object and close the array.
-    const tail = json.lastIndexOf("},");
-    if (tail === -1) throw new Error("Gemini returned malformed JSON");
-    parsed = JSON.parse(`${json.slice(0, tail + 1)}]`);
+    // Gemini commonly emits LaTeX like "\sqrt" with a single JSON backslash.
+    // Preserve valid JSON escapes and double only invalid ones before parsing.
+    const repairedEscapes = json.replace(/\\(?!["\\/bfnrtu])/g, "\\\\");
+    try {
+      parsed = JSON.parse(repairedEscapes);
+    } catch {
+      // Last-resort repair: drop the trailing incomplete object and close the array.
+      const tail = repairedEscapes.lastIndexOf("},");
+      if (tail === -1) throw new Error("Gemini returned malformed JSON");
+      parsed = JSON.parse(`${repairedEscapes.slice(0, tail + 1)}]`);
+    }
   }
   if (!Array.isArray(parsed)) throw new Error("Gemini response was not an array");
   const out: T[] = [];
