@@ -31,8 +31,8 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
 
   // ── Fallback pump ───────────────────────────────────────────────────────
   // If the background dispatch never fires (stuck at 0%), drive the queue from
-  // here: one chapter per call, sequentially, with the same 6s Gemini gap
-  // enforced server-side. Stops as soon as the run is no longer "running".
+  // here: one small persisted chunk per request. This survives StrictMode and
+  // never races a second background worker.
   const runId = data?.id;
   const pendingItems = data?.pending_items ?? 0;
   useEffect(() => {
@@ -53,12 +53,13 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           await qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
           onCacheChanged();
           if (res.status !== "running" || res.pending <= 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 1500));
         }
       } catch (err) {
         setPumpError(err instanceof Error ? err.message : String(err));
       } finally {
         pumping.current = false;
-        setPumpActive(false);
+        if (!cancelled) setPumpActive(false);
       }
     })();
     return () => {
@@ -77,7 +78,10 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   });
 
   const stopMutation = useMutation({
-    mutationFn: () => stop({ data: { runId: data!.id } }),
+    mutationFn: () => {
+      if (!data?.id) throw new Error("No active generation run");
+      return stop({ data: { runId: data.id } });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] }),
   });
 
@@ -103,7 +107,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           <div className="min-w-0">
             <h2 className="text-[15px] font-bold text-foreground">Bulk AI Generation Engine</h2>
             <p className="text-[11px] text-muted-foreground">
-              সার্ভার-সাইড ব্যাকগ্রাউন্ড ইঞ্জিন · প্রতি Gemini কলের মাঝে ৬ সেকেন্ড বিরতি · ট্যাব বন্ধ করলেও চলবে
+              নিরাপদ চাঙ্কে সার্ভার-সাইড জেনারেশন · প্রতিটি চাঙ্ক সংরক্ষণের পর পরবর্তীটি শুরু হয়
             </p>
           </div>
         </div>
@@ -188,7 +192,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
       )}
       {pumpActive && (
         <p className="flex items-center gap-1.5 rounded-xl border border-brand/40 bg-brand/10 px-3 py-2 text-[11px] font-semibold text-brand">
-          <Loader2 className="h-3 w-3 animate-spin" /> ফলব্যাক ইঞ্জিন সক্রিয় — এই ট্যাব থেকে চ্যাপ্টারগুলো একে একে জেনারেট হচ্ছে (ট্যাব খোলা রাখুন)।
+          <Loader2 className="h-3 w-3 animate-spin" /> Bulk engine সক্রিয় — ছোট চাঙ্কে প্রশ্ন তৈরি ও যাচাই করে সংরক্ষণ হচ্ছে (ট্যাব খোলা রাখুন)।
         </p>
       )}
 

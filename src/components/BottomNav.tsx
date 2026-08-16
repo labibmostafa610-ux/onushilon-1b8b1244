@@ -18,7 +18,7 @@ export function BottomNav() {
       aria-label="Primary navigation"
       className="app-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-card/95 shadow-[0_-12px_40px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl"
     >
-      <div className="app-bottom-nav-grid mx-auto grid w-full max-w-2xl grid-cols-4 items-center gap-2 px-4 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-8">
+      <div className="app-bottom-nav-grid mx-auto grid w-full grid-cols-4 items-center gap-3 px-3 py-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] sm:gap-6 sm:px-8">
         {bottomNavItems.map(({ to, icon: Icon, label, ariaLabel }) => {
           const isActive = pathname === to || pathname.startsWith(to + "/");
           return (
@@ -28,14 +28,14 @@ export function BottomNav() {
               data-nav-item={to}
               aria-label={ariaLabel ?? label}
               aria-current={isActive ? "page" : undefined}
-              className={`flex h-16 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center transition-all active:scale-95 ${
+              className={`flex h-[4.75rem] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center transition-all active:scale-95 ${
                 isActive
                   ? "bg-primary/20 text-primary"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Icon className="h-6 w-6 shrink-0" strokeWidth={isActive ? 2.6 : 2.2} />
-              <span className="block w-full max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-bold leading-tight min-[380px]:text-[12px]">
+              <Icon className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" strokeWidth={isActive ? 2.6 : 2.2} />
+              <span className="block w-full max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-bold leading-tight min-[380px]:text-[13px]">
                 {label}
               </span>
             </Link>
