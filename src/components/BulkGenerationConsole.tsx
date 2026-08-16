@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bot, FlaskConical, Loader2, Play, Square } from "lucide-react";
@@ -17,7 +17,6 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   const step = useServerFn(stepSeeding);
   const testRun = useServerFn(testSingleChapterSeeding);
   const qc = useQueryClient();
-  const pumping = useRef(false);
   const [pumpError, setPumpError] = useState<string | null>(null);
   const [pumpActive, setPumpActive] = useState(false);
 
@@ -31,14 +30,13 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
 
   // ── Fallback pump ───────────────────────────────────────────────────────
   // If the background dispatch never fires (stuck at 0%), drive the queue from
-  // here: one chapter per call, sequentially, with the same 6s Gemini gap
-  // enforced server-side. Stops as soon as the run is no longer "running".
+  // here: one small persisted chunk per request. This survives StrictMode and
+  // never races a second background worker.
   const runId = data?.id;
   const pendingItems = data?.pending_items ?? 0;
   useEffect(() => {
-    if (!running || !runId || pendingItems <= 0 || pumping.current) return;
+    if (!running || !runId || pendingItems <= 0) return;
     let cancelled = false;
-    pumping.current = true;
     setPumpActive(true);
     (async () => {
       try {
@@ -53,19 +51,19 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           await qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
           onCacheChanged();
           if (res.status !== "running" || res.pending <= 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 1500));
         }
       } catch (err) {
         setPumpError(err instanceof Error ? err.message : String(err));
       } finally {
-        pumping.current = false;
-        setPumpActive(false);
+        if (!cancelled) setPumpActive(false);
       }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, runId]);
+  }, [running, runId, pendingItems]);
 
   const startMutation = useMutation({
     mutationFn: () => start(),
@@ -103,7 +101,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           <div className="min-w-0">
             <h2 className="text-[15px] font-bold text-foreground">Bulk AI Generation Engine</h2>
             <p className="text-[11px] text-muted-foreground">
-              সার্ভার-সাইড ব্যাকগ্রাউন্ড ইঞ্জিন · প্রতি Gemini কলের মাঝে ৬ সেকেন্ড বিরতি · ট্যাব বন্ধ করলেও চলবে
+              নিরাপদ চাঙ্কে সার্ভার-সাইড জেনারেশন · প্রতিটি চাঙ্ক সংরক্ষণের পর পরবর্তীটি শুরু হয়
             </p>
           </div>
         </div>
@@ -188,7 +186,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
       )}
       {pumpActive && (
         <p className="flex items-center gap-1.5 rounded-xl border border-brand/40 bg-brand/10 px-3 py-2 text-[11px] font-semibold text-brand">
-          <Loader2 className="h-3 w-3 animate-spin" /> ফলব্যাক ইঞ্জিন সক্রিয় — এই ট্যাব থেকে চ্যাপ্টারগুলো একে একে জেনারেট হচ্ছে (ট্যাব খোলা রাখুন)।
+          <Loader2 className="h-3 w-3 animate-spin" /> Bulk engine সক্রিয় — ছোট চাঙ্কে প্রশ্ন তৈরি ও যাচাই করে সংরক্ষণ হচ্ছে (ট্যাব খোলা রাখুন)।
         </p>
       )}
 

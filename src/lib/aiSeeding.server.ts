@@ -4,16 +4,13 @@
 // closed at any time and the run keeps going / can be resumed.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { callGeminiJSON, parseGeminiMcqJson } from "./gemini.server";
-import { upsertCachedQuestions, splitSource, type CachedMCQ } from "./aiQuestionCache.server";
+import { splitSource, type CachedMCQ } from "./aiQuestionCache.server";
 
 const PERSONAL_URL = "https://mnsehcbusmbhpxvpwoqd.supabase.co";
 
-/** Mandatory anti-throttling gap between two consecutive Gemini calls. */
-export const GEMINI_DELAY_MS = 6_000;
-/** Items handled per serverless invocation before the engine re-dispatches. */
-const ITEMS_PER_INVOCATION = 4;
-const MAX_ATTEMPTS_PER_ITEM = 2;
-const BATCH_SIZE = 25;
+const MAX_ATTEMPTS_PER_ITEM = 3;
+/** One small Gemini call per request keeps every serverless invocation bounded. */
+const BATCH_SIZE = 10;
 
 export const ENGINEERING_SUBJECTS = ["পদার্থবিজ্ঞান", "রসায়ন", "উচ্চতর গণিত", "জীববিজ্ঞান"];
 
@@ -53,8 +50,6 @@ export function seedingAdmin(): SupabaseClient {
   });
   return _client;
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ── Queue building ────────────────────────────────────────────────────────
 export async function buildEngineeringQueue(): Promise<QueueItem[]> {
@@ -110,6 +105,7 @@ function validate(item: unknown): RawMCQ | null {
   if (!Array.isArray(o.options)) return null;
   const options = o.options.filter((x: unknown) => typeof x === "string").slice(0, 4);
   if (options.length !== 4) return null;
+  if (!options.includes(o.correctAnswer)) return null;
   return {
     question: o.question,
     options,
@@ -161,7 +157,7 @@ async function patchRun(id: string, patch: Record<string, unknown>) {
     .from("ai_seeding_status")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", id);
-  if (error) console.error("[seed] status patch failed", error);
+  if (error) throw new Error(`Status update failed: ${error.message}`);
 }
 
 function pushLog(logs: string[], line: string): string[] {
@@ -170,20 +166,55 @@ function pushLog(logs: string[], line: string): string[] {
   return [...logs, stamped].slice(-60);
 }
 
-// ── The background engine ─────────────────────────────────────────────────
-/**
- * Processes up to ITEMS_PER_INVOCATION queue items, sleeping GEMINI_DELAY_MS
- * between every consecutive Gemini call, then re-dispatches itself so long
- * queues survive serverless time budgets. Never throws — failures are logged
- * to the status row and the queue moves on.
- */
+async function readCachedPack(key: string): Promise<CachedMCQ[]> {
+  const { data, error } = await seedingAdmin()
+    .from("ai_question_cache")
+    .select("questions_data")
+    .eq("chapter_id", key)
+    .eq("segment", "admission")
+    .maybeSingle();
+  if (error) throw new Error(`Cache read failed: ${error.message}`);
+  return Array.isArray(data?.questions_data) ? (data.questions_data as CachedMCQ[]) : [];
+}
+
+async function saveCachedPack(key: string, questions: CachedMCQ[]): Promise<number> {
+  const { error } = await seedingAdmin().from("ai_question_cache").upsert(
+    {
+      chapter_id: key,
+      segment: "admission",
+      questions_data: questions,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "chapter_id,segment" },
+  );
+  if (error) throw new Error(`Cache write failed: ${error.message}`);
+  const saved = await readCachedPack(key);
+  if (saved.length !== questions.length) {
+    throw new Error(`Cache verification failed: expected ${questions.length}, found ${saved.length}`);
+  }
+  return saved.length;
+}
+
+function appendUnique(existing: CachedMCQ[], fresh: CachedMCQ[], limit: number): CachedMCQ[] {
+  const seen = new Set(existing.map((q) => q.question.trim().toLocaleLowerCase()));
+  const merged = [...existing];
+  for (const question of fresh) {
+    const key = question.question.trim().toLocaleLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(question);
+    if (merged.length >= limit) break;
+  }
+  return merged;
+}
+
+// ── Request-safe engine step ──────────────────────────────────────────────
+/** Processes one small Gemini chunk and persists it before returning. */
 export async function runSeedingTick(
   runId: string,
-  origin: string,
-  opts: { maxItems?: number; redispatch?: boolean } = {},
+  _origin?: string,
+  _opts: { maxItems?: number; redispatch?: boolean } = {},
 ): Promise<void> {
-  const maxItems = opts.maxItems ?? ITEMS_PER_INVOCATION;
-  const redispatch = opts.redispatch !== false;
   let run = await readRun(runId);
   if (!run) return;
   if (run.status !== "running") return;
@@ -206,34 +237,40 @@ export async function runSeedingTick(
   let logs = run.logs ?? [];
   let done = run.done_items ?? 0;
   let failed = run.failed_items ?? 0;
-  let processed = 0;
-  let calls = 0;
+  const fresh = await readRun(runId);
+  if (!fresh || fresh.status !== "running") return;
+  run = fresh;
+  queue = (run.queue ?? []) as QueueItem[];
+  logs = run.logs ?? logs;
+  done = run.done_items ?? done;
+  failed = run.failed_items ?? failed;
 
-  while (processed < maxItems) {
-    // Honour a stop request between items.
-    const fresh = await readRun(runId);
-    if (!fresh || fresh.status !== "running") return;
+  const idx = queue.findIndex((q) => q.state === "pending");
+  if (idx === -1) {
+    await patchRun(runId, {
+      status: "completed",
+      current_item: null,
+      finished_at: new Date().toISOString(),
+      logs: pushLog(logs, "🏁 সব চ্যাপ্টার শেষ"),
+    });
+    return;
+  }
+  const item = queue[idx];
+  logs = pushLog(logs, `চাঙ্ক শুরু: ${item.key}`);
+  await patchRun(runId, { current_item: item.key, logs, queue });
 
-    const idx = queue.findIndex((q) => q.state === "pending");
-    if (idx === -1) break;
-    const item = queue[idx];
-
-    logs = pushLog(logs, `শুরু: ${item.key} (${item.count}টি)`);
-    await patchRun(runId, { current_item: item.key, logs, queue });
-
-    try {
-      const collected: RawMCQ[] = [];
-      const batches = Math.ceil(item.count / BATCH_SIZE);
-      for (let b = 0; b < batches; b++) {
-        if (calls > 0) await sleep(GEMINI_DELAY_MS); // 6s anti-throttling gap
-        calls++;
-        const need = Math.min(BATCH_SIZE, item.count - collected.length);
+  try {
+      const existing = await readCachedPack(item.key);
+      const need = Math.min(BATCH_SIZE, Math.max(0, item.count - existing.length));
+      if (need === 0) {
+        queue = queue.map((q, i) => (i === idx ? { ...q, state: "done" as const } : q));
+        done++;
+        logs = pushLog(logs, `✅ আগে থেকেই সম্পূর্ণ: ${item.key} — ${existing.length}টি`);
+        await patchRun(runId, { queue, logs, done_items: done, current_item: null, last_error: null });
+      } else {
         const batch = await generateEngineeringBatch(item.subject, need);
-        collected.push(...batch);
-      }
-      if (collected.length === 0) throw new Error("Gemini কোনো বৈধ প্রশ্ন দেয়নি");
-
-      const toCache: CachedMCQ[] = collected.slice(0, item.count).map((q) => {
+        if (batch.length === 0) throw new Error("Gemini কোনো বৈধ প্রশ্ন দেয়নি");
+        const toCache: CachedMCQ[] = batch.map((q) => {
         const { source, explanation } = splitSource(q.explanation, "Engineering Standard");
         return {
           question: q.question,
@@ -243,14 +280,25 @@ export async function runSeedingTick(
           source,
         };
       });
-      await upsertCachedQuestions(item.key, "admission", toCache);
-
-      queue = queue.map((q, i) =>
-        i === idx ? { ...q, state: "done" as const, attempts: q.attempts + 1 } : q,
-      );
-      done++;
-      logs = pushLog(logs, `✅ সংরক্ষিত: ${item.key} — ${toCache.length}টি প্রশ্ন`);
-      await patchRun(runId, { queue, logs, done_items: done, current_item: null });
+        const merged = appendUnique(existing, toCache, item.count);
+        if (merged.length <= existing.length) throw new Error("Gemini শুধু duplicate/invalid প্রশ্ন দিয়েছে");
+        const saved = await saveCachedPack(item.key, merged);
+        const complete = saved >= item.count;
+        queue = queue.map((q, i) =>
+          i === idx
+            ? { ...q, state: complete ? ("done" as const) : ("pending" as const), attempts: 0 }
+            : q,
+        );
+        if (complete) done++;
+        logs = pushLog(logs, `${complete ? "✅ সম্পূর্ণ" : "↻ সংরক্ষিত"}: ${item.key} — ${saved}/${item.count}`);
+        await patchRun(runId, {
+          queue,
+          logs,
+          done_items: done,
+          current_item: null,
+          last_error: null,
+        });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const attempts = item.attempts + 1;
@@ -269,17 +317,12 @@ export async function runSeedingTick(
         last_error: msg.slice(0, 400),
         current_item: null,
       });
-      // Network/quota hiccup → back off before touching Gemini again.
-      await sleep(GEMINI_DELAY_MS);
       if (retry) {
         // Push the retry to the back of the queue so other chapters progress.
         const [retryItem] = queue.splice(idx, 1);
         queue.push(retryItem);
       }
     }
-
-    processed++;
-  }
 
   const remaining = queue.some((q) => q.state === "pending");
   if (!remaining) {
@@ -294,7 +337,6 @@ export async function runSeedingTick(
   }
 
   await patchRun(runId, { queue, logs });
-  if (redispatch) void dispatchTick(runId, origin);
 }
 
 /**
@@ -351,7 +393,7 @@ export async function runSingleTestItem(subject = ENGINEERING_SUBJECTS[0]!, coun
       source,
     };
   });
-  await upsertCachedQuestions(key, "admission", toCache);
+  await saveCachedPack(key, toCache);
   const { data, error } = await seedingAdmin()
     .from("ai_question_cache")
     .select("questions_data")
