@@ -87,8 +87,9 @@ ABSOLUTE RULES:
 2. Each question must contain exactly 4 distinct, highly plausible options with precise mathematical/numerical setups where applicable.
 3. The "explanation" field must contain the core mathematical shortcut or formula used, but must be kept strictly under 2 sentences to minimize token size and optimize transmission speed.
 4. Subject: ${subject}. Distribute the ${count} questions across the high-yield chapters of this subject as they appear in real engineering admission papers.
-5. Output language must be Bengali script (mathematical symbols/LaTeX allowed inside $...$).
-6. Provide EXACTLY ${count} questions. "correctAnswer" must match one option verbatim and be unambiguously correct per the official NCTB HSC textbook. Zero hallucinated facts, formulas, or constants.
+5. Output language must be Bengali script. ALL mathematics must be written as valid KaTeX LaTeX: inline math inside single $...$ and display math inside $$...$$. Use proper commands (\\frac{a}{b}, \\sqrt{x}, \\vec{A}, \\lambda, \\epsilon_0, \\kappa, \\text{Hz}). Never write bare LaTeX outside $...$ and never leave a $ unclosed.
+6. JSON SAFETY: since the output is JSON, every LaTeX backslash MUST be escaped as a double backslash (write "\\\\frac{1}{2}" in the JSON string so it decodes to \\frac{1}{2}). Never emit raw control characters or unescaped backslashes.
+7. Provide EXACTLY ${count} questions. "correctAnswer" must match one option verbatim and be unambiguously correct per the official NCTB HSC textbook. Zero hallucinated facts, formulas, or constants.
 `.trim();
 }
 
