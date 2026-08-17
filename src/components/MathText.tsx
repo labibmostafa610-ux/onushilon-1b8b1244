@@ -31,8 +31,10 @@ function escapeHtml(s: string) {
 }
 
 function renderKatex(expr: string, displayMode: boolean) {
+  // Gemini sometimes over-escapes ("\\frac") — collapse to single backslashes.
+  const cleaned = expr.replace(/\\\\(?=[a-zA-Z])/g, "\\");
   try {
-    return katex.renderToString(expr, {
+    return katex.renderToString(cleaned, {
       displayMode,
       throwOnError: false,
       strict: "ignore",
