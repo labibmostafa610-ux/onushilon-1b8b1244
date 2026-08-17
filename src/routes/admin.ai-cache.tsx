@@ -10,6 +10,7 @@ import {
   type CachedRowDetail,
 } from "@/lib/aiCacheAdmin.functions";
 import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
+import { MathText } from "@/components/MathText";
 import { BulkGenerationConsole } from "@/components/BulkGenerationConsole";
 import { PRACTICE_SUBJECTS, type AdmissionType } from "@/lib/onushilon.functions";
 import { Database, Trash2, Eye, X, RefreshCw, Copy, ChevronDown, ChevronRight } from "lucide-react";
