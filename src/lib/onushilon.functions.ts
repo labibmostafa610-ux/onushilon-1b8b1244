@@ -106,6 +106,8 @@ Strict Rules:
 7. Difficulty discipline: Engineering = HARD analytical/numerical, long math allowed. Medical = HARD overall, biology hardest with deep NCTB detail; physics/chemistry conceptual + short no-calculator numericals only. Varsity = MEDIUM, calculator-free, conceptual or short-derivation.
 8. Mutually exclusive admission standards — never put long multi-step math into medical physics/chemistry; never water down engineering with trivial school questions; never push varsity beyond medium difficulty.
 9. Before finalizing each question, internally verify: (a) the answer is factually correct per NCTB, (b) the three distractors are plausible but unambiguously wrong, (c) no two options are equivalent.
+10. MATH FORMAT: write every formula/symbol as valid KaTeX LaTeX — inline inside single $...$, display inside $$...$$ (e.g. $\\frac{a}{b}$, $\\sqrt{P^2+Q^2}$, $\\vec{A}$, $\\lambda$, $\\text{Hz}$). Never leave bare LaTeX outside $...$ and never leave a $ unclosed.
+11. JSON SAFETY: because the output is JSON, every LaTeX backslash MUST be escaped as a double backslash (write "\\\\frac{1}{2}" so it decodes to \\frac{1}{2}). No unescaped backslashes or control characters.
 `.trim();
 }
 
