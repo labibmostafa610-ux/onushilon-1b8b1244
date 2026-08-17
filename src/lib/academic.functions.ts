@@ -102,6 +102,8 @@ Strict Rules:
 7. No duplicate questions. Distribute across the listed chapters; do not stack all questions on one chapter.
 8. For Physics 2nd Paper: include short-numeric problems but NO long multi-step calculations (HSC level only).
 9. Zero hallucination tolerance — every fact, formula, character name, date, and quotation must be verifiable against NCTB. If uncertain, omit the question entirely rather than guessing.
+10. MATH FORMAT: write every formula/symbol as valid KaTeX LaTeX — inline inside single $...$, display inside $$...$$ (e.g. $\\frac{a}{b}$, $\\sqrt{P^2+Q^2}$, $\\vec{A}$, $\\lambda$, $\\text{Hz}$). Never leave bare LaTeX outside $...$ and never leave a $ unclosed.
+11. JSON SAFETY: because the output is JSON, every LaTeX backslash MUST be escaped as a double backslash (write "\\\\frac{1}{2}" so it decodes to \\frac{1}{2}). No unescaped backslashes or control characters.
 ${addendum}
 `.trim();
 }

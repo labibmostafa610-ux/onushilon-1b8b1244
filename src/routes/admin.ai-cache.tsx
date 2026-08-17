@@ -10,6 +10,7 @@ import {
   type CachedRowDetail,
 } from "@/lib/aiCacheAdmin.functions";
 import { SCIENCE_SUBJECTS } from "@/data/scienceCatalog";
+import { MathText } from "@/components/MathText";
 import { BulkGenerationConsole } from "@/components/BulkGenerationConsole";
 import { PRACTICE_SUBJECTS, type AdmissionType } from "@/lib/onushilon.functions";
 import { Database, Trash2, Eye, X, RefreshCw, Copy, ChevronDown, ChevronRight } from "lucide-react";
@@ -513,7 +514,7 @@ function QuestionList({ data }: { data: CachedRowDetail }) {
           className="rounded-xl border border-border/60 bg-background/50 p-3 text-[13px] leading-relaxed"
         >
           <p className="font-semibold text-foreground">
-            {i + 1}. {q.question}
+            {i + 1}. <MathText>{q.question}</MathText>
           </p>
           <ul className="mt-2 space-y-0.5 pl-1 text-foreground/90">
             {q.options.map((opt, k) => {
@@ -526,16 +527,17 @@ function QuestionList({ data }: { data: CachedRowDetail }) {
                     (correct ? "font-semibold text-emerald-500" : "text-muted-foreground")
                   }
                 >
-                  {["i", "ii", "iii", "iv"][k] ?? k + 1}. {opt}
+                  {["i", "ii", "iii", "iv"][k] ?? k + 1}. <MathText>{opt}</MathText>
                 </li>
               );
             })}
           </ul>
           {q.explanation && (
             <p className="mt-2 rounded-lg bg-accent/20 p-2 text-[11px] text-muted-foreground">
-              💡 {q.explanation}
+              💡 <MathText>{q.explanation}</MathText>
             </p>
           )}
+
           {q.source && (
             <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground/70">
               Source · {q.source}
