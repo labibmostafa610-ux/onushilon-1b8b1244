@@ -385,12 +385,13 @@
     box-shadow: 0 -18px 40px -32px rgba(0, 0, 0, 0.75);
   }
 
-  .app-bottom-nav-grid,
-  nav[data-bottom-nav="onushilon"] > div {
-    display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-    max-width: 28rem !important;
-  }
+.app-bottom-nav-grid,
+nav[data-bottom-nav="onushilon"] > div {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  max-width: none !important;
+}
 
   .app-bottom-nav-grid > a,
   nav[data-bottom-nav="onushilon"] > div > a {
