@@ -390,7 +390,8 @@ nav[data-bottom-nav="onushilon"] > div {
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   width: 100% !important;
-  max-width: none !important;
+  max-width: 28rem !important;
+  margin-inline: auto !important;
 }
 
   .app-bottom-nav-grid > a,
