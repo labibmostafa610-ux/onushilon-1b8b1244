@@ -20,6 +20,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   const pumping = useRef(false);
   const [pumpError, setPumpError] = useState<string | null>(null);
   const [pumpActive, setPumpActive] = useState(false);
+  const [mode, setMode] = useState<"skip" | "append" | "overwrite">("skip");
 
   const { data, isLoading } = useQuery({
     queryKey: ["ai-seeding-status", "engineering"],
@@ -69,7 +70,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   }, [running, runId]);
 
   const startMutation = useMutation({
-    mutationFn: () => start(),
+    mutationFn: () => start({ data: { mode } }),
     onSuccess: () => {
       setPumpError(null);
       qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
@@ -147,6 +148,29 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
           )}
         </div>
       </header>
+
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background/60 px-3 py-2 text-[11px]">
+        <span className="font-semibold text-muted-foreground">ক্যাশ স্ট্র্যাটেজি:</span>
+        {(
+          [
+            ["skip", "Skip existing cache"],
+            ["append", "Append new questions (pool বাড়াও)"],
+            ["overwrite", "Force Regenerate (overwrite existing cache)"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex cursor-pointer items-center gap-1.5 font-medium text-foreground">
+            <input
+              type="radio"
+              name="seeding-mode"
+              className="accent-brand"
+              checked={mode === value}
+              disabled={running}
+              onChange={() => setMode(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
 
       {startMutation.data && !startMutation.data.started && (
         <p className="rounded-xl border border-border bg-background/60 px-3 py-2 text-[12px] text-muted-foreground">

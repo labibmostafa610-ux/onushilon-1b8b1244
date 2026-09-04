@@ -51,7 +51,10 @@ export const getSeedingStatus = createServerFn({ method: "POST" })
 
 export const startEngineeringSeeding = createServerFn({ method: "POST" })
   .middleware([requirePersonalSupabaseAuth])
-  .handler(async ({ context }): Promise<{ started: boolean; message: string; runId?: string }> => {
+  .inputValidator((input: unknown) =>
+    z.object({ mode: z.enum(["skip", "append", "overwrite"]).default("skip") }).parse(input ?? {}),
+  )
+  .handler(async ({ context, data }): Promise<{ started: boolean; message: string; runId?: string }> => {
     const role = await context.personalSupabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (role.error) throw new Error(`Role check failed: ${role.error.message}`);
     if (!role.data) throw new Response("Forbidden: admin role required", { status: 403 });
@@ -62,12 +65,15 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
       return { started: false, message: "একটি ইঞ্জিন ইতিমধ্যে চলছে।", runId: existing.id };
     }
 
-    const queue = await buildEngineeringQueue();
+    const queue = await buildEngineeringQueue(data.mode);
     if (queue.length === 0) {
-      return { started: false, message: "Engineering-এর সব চ্যাপ্টার আগেই ক্যাশে আছে।" };
+      return {
+        started: false,
+        message: "Engineering-এর সব চ্যাপ্টার আগেই ক্যাশে আছে। নতুন প্রশ্ন যোগ করতে Append বা Force Regenerate বেছে নিন।",
+      };
     }
 
-    const { data, error } = await seedingAdmin()
+    const { data: inserted, error } = await seedingAdmin()
       .from("ai_seeding_status")
       .insert({
         segment: "admission",
@@ -75,7 +81,9 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
         status: "running",
         total_items: queue.length,
         queue,
-        logs: [`${new Date().toISOString().slice(11, 19)} · কিউ তৈরি — ${queue.length} আইটেম`],
+        logs: [
+          `${new Date().toISOString().slice(11, 19)} · কিউ তৈরি — ${queue.length} আইটেম · মোড: ${data.mode}`,
+        ],
       })
       .select("id")
       .single();
@@ -84,7 +92,7 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
     return {
       started: true,
       message: `${queue.length}টি প্যাক নিরাপদ চাঙ্কে জেনারেট হচ্ছে।`,
-      runId: data.id as string,
+      runId: inserted.id as string,
     };
   });
 
