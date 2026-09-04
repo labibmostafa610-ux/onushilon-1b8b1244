@@ -69,7 +69,7 @@ export function BulkGenerationConsole({ onCacheChanged }: { onCacheChanged: () =
   }, [running, runId]);
 
   const startMutation = useMutation({
-    mutationFn: () => start(),
+    mutationFn: () => start({ data: { mode } }),
     onSuccess: () => {
       setPumpError(null);
       qc.invalidateQueries({ queryKey: ["ai-seeding-status", "engineering"] });
