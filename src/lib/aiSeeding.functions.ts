@@ -73,7 +73,7 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
       };
     }
 
-    const { data, error } = await seedingAdmin()
+    const { data: inserted, error } = await seedingAdmin()
       .from("ai_seeding_status")
       .insert({
         segment: "admission",
@@ -92,7 +92,7 @@ export const startEngineeringSeeding = createServerFn({ method: "POST" })
     return {
       started: true,
       message: `${queue.length}টি প্যাক নিরাপদ চাঙ্কে জেনারেট হচ্ছে।`,
-      runId: data.id as string,
+      runId: inserted.id as string,
     };
   });
 
