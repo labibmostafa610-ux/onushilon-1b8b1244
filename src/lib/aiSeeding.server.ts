@@ -14,6 +14,8 @@ const BATCH_SIZE = 10;
 
 export const ENGINEERING_SUBJECTS = ["পদার্থবিজ্ঞান", "রসায়ন", "উচ্চতর গণিত", "জীববিজ্ঞান"];
 
+export type SeedingMode = "skip" | "append" | "overwrite";
+
 export interface QueueItem {
   key: string;
   subject: string;
@@ -52,25 +54,50 @@ export function seedingAdmin(): SupabaseClient {
 }
 
 // ── Queue building ────────────────────────────────────────────────────────
-export async function buildEngineeringQueue(): Promise<QueueItem[]> {
+/** Base target per pack; append mode grows the pool by this amount each pass. */
+const PRACTICE_TARGET = 50;
+const MOCK_TARGET = 25;
+
+export async function buildEngineeringQueue(mode: SeedingMode = "skip"): Promise<QueueItem[]> {
   const wanted: Array<Omit<QueueItem, "state" | "attempts">> = [];
   for (const subject of ENGINEERING_SUBJECTS) {
-    wanted.push({ key: `practice:engineering:${subject}`, subject, count: 50, kind: "practice" });
-    wanted.push({ key: `mock:engineering:${subject}`, subject, count: 25, kind: "mock" });
+    wanted.push({ key: `practice:engineering:${subject}`, subject, count: PRACTICE_TARGET, kind: "practice" });
+    wanted.push({ key: `mock:engineering:${subject}`, subject, count: MOCK_TARGET, kind: "mock" });
   }
+  const keys = wanted.map((w) => w.key);
+
+  if (mode === "overwrite") {
+    // Force regenerate: drop the existing packs so every item starts empty.
+    const { error } = await seedingAdmin()
+      .from("ai_question_cache")
+      .delete()
+      .eq("segment", "admission")
+      .in("chapter_id", keys);
+    if (error) throw new Error(`Cache clear failed: ${error.message}`);
+    return wanted.map((w) => ({ ...w, state: "pending" as const, attempts: 0 }));
+  }
+
   const { data } = await seedingAdmin()
     .from("ai_question_cache")
     .select("chapter_id, questions_data")
     .eq("segment", "admission")
-    .in(
-      "chapter_id",
-      wanted.map((w) => w.key),
-    );
+    .in("chapter_id", keys);
   const have = new Map<string, number>();
   (data ?? []).forEach((r: any) =>
     have.set(r.chapter_id, Array.isArray(r.questions_data) ? r.questions_data.length : 0),
   );
-  // Only chapters that currently show "No AI Cache" (or a partial pack).
+
+  if (mode === "append") {
+    // Unlimited pool: every pack grows beyond whatever it already holds.
+    return wanted.map((w) => ({
+      ...w,
+      count: (have.get(w.key) ?? 0) + w.count,
+      state: "pending" as const,
+      attempts: 0,
+    }));
+  }
+
+  // skip: only packs that are still short of their target.
   return wanted
     .filter((w) => (have.get(w.key) ?? 0) < w.count)
     .map((w) => ({ ...w, state: "pending" as const, attempts: 0 }));
