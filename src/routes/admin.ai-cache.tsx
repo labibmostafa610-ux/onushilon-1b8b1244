@@ -26,23 +26,19 @@ const ADMISSION_TYPES: AdmissionTab[] = ["varsity", "medical", "engineering"];
 function getAdmissionTypeFromCacheKey(row: AiCacheRow): AdmissionTab | null {
   if (row.segment !== "admission") return null;
   const [kind, type] = row.chapter_id.split(":");
-  if (kind !== "practice" && kind !== "mock") return null;
+  if (kind !== "pool" && kind !== "practice" && kind !== "mock") return null;
   return ADMISSION_TYPES.includes(type as AdmissionTab) ? (type as AdmissionTab) : null;
 }
 
-function countAdmissionCache(
-  rowMap: Map<string, AiCacheRow>,
-  type: AdmissionTab,
-  kind?: "practice" | "mock",
-) {
+function countAdmissionCache(rowMap: Map<string, AiCacheRow>, type: AdmissionTab) {
   let total = 0;
   rowMap.forEach((row) => {
     if (getAdmissionTypeFromCacheKey(row) !== type) return;
-    if (kind && !row.chapter_id.startsWith(`${kind}:${type}:`)) return;
     total += row.question_count;
   });
   return total;
 }
+
 
 function AiCacheManager() {
   const list = useServerFn(listAiCache);
