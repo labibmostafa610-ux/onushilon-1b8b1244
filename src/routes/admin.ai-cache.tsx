@@ -219,25 +219,28 @@ function AdmissionView({
     engineering: "Engineering",
   };
 
-  // For each admission subject we surface two synthetic "chapters" the app
-  // actually caches under: the 50-Q practice bank and the mock-test segment.
+  // One unified question bank per subject: mock tests and subject practice
+  // both draw from the same pool row.
   const subjects = PRACTICE_SUBJECTS[activeType];
-  const fullMockTotal = countAdmissionCache(rowMap, activeType, "mock");
-  const practiceTotal = countAdmissionCache(rowMap, activeType, "practice");
+  const poolTotal = countAdmissionCache(rowMap, activeType);
 
-  // Any admission row not matching the synthetic prefixes above (e.g. offline
-  // paper chapter caches) is bucketed as "Other" per type — best-effort: we
-  // can't infer admission type for arbitrary chapter IDs, so list all "other"
-  // admission rows in a single collapsible group at the bottom of every tab.
+  // Any admission row that is not a subject pool (e.g. offline paper chapter
+  // caches) is bucketed into a single collapsible "Other" group.
   const otherRows = useMemo(() => {
     const out: AiCacheRow[] = [];
     rowMap.forEach((r) => {
       if (r.segment !== "admission") return;
-      if (r.chapter_id.startsWith("practice:") || r.chapter_id.startsWith("mock:")) return;
+      if (
+        r.chapter_id.startsWith("pool:") ||
+        r.chapter_id.startsWith("practice:") ||
+        r.chapter_id.startsWith("mock:")
+      )
+        return;
       out.push(r);
     });
     return out;
   }, [rowMap]);
+
 
   return (
     <div className="space-y-4">
