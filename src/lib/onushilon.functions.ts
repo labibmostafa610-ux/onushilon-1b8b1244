@@ -248,19 +248,22 @@ const PracticeInput = z.object({
 export const generateAdmissionPractice = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => PracticeInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    // Synthetic cache key — one shared bank per (admissionType, subject).
-    // First student's 50-question fetch is cached; all future students hit DB.
-    const cacheKey = `practice:${data.admissionType}:${data.subject}`;
-    const { withMcqCache } = await import("./aiQuestionCache.server");
-    return withMcqCache(cacheKey, "admission", 50, "Admission Standard", () =>
-      fetchWithTopUps({
-        admissionType: data.admissionType,
-        subject: data.subject,
-        count: 50,
-        scope: "subject",
-        maxTopUps: 1,
-        traceChapterId: cacheKey,
-      }),
+    // One unified bank per (admissionType, subject) — shared with mock tests.
+    const { withSubjectPool, poolKey } = await import("./aiQuestionCache.server");
+    return withSubjectPool<OnushilonMCQ>(
+      data.admissionType,
+      data.subject,
+      50,
+      "Admission Standard",
+      () =>
+        fetchWithTopUps({
+          admissionType: data.admissionType,
+          subject: data.subject,
+          count: 50,
+          scope: "subject",
+          maxTopUps: 1,
+          traceChapterId: poolKey(data.admissionType, data.subject),
+        }),
     );
   });
 
@@ -277,20 +280,20 @@ async function fetchSegmentCached(
   subject: string,
   total: number,
 ): Promise<OnushilonMCQ[]> {
-  // Synthetic key so every mock-test student reuses the same subject bank.
-  const cacheKey = `mock:${admissionType}:${subject}`;
-  const { withMcqCache } = await import("./aiQuestionCache.server");
-  return withMcqCache(cacheKey, "admission", total, "Admission Standard", () =>
+  // Mock segments draw from the very same unified subject pool.
+  const { withSubjectPool, poolKey } = await import("./aiQuestionCache.server");
+  return withSubjectPool<OnushilonMCQ>(admissionType, subject, total, "Admission Standard", () =>
     fetchWithTopUps({
       admissionType,
       subject,
       count: total,
       scope: "mock-segment",
       maxTopUps: 0,
-      traceChapterId: cacheKey,
+      traceChapterId: poolKey(admissionType, subject),
     }),
   );
 }
+
 
 export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => MockInput.parse(input))

@@ -54,16 +54,22 @@ export function seedingAdmin(): SupabaseClient {
 }
 
 // ── Queue building ────────────────────────────────────────────────────────
-/** Base target per pack; append mode grows the pool by this amount each pass. */
-const PRACTICE_TARGET = 50;
-const MOCK_TARGET = 25;
+/** Base target per unified subject pool; append mode grows it each pass. */
+const POOL_TARGET = 75;
 
 export async function buildEngineeringQueue(mode: SeedingMode = "skip"): Promise<QueueItem[]> {
-  const wanted: Array<Omit<QueueItem, "state" | "attempts">> = [];
+  // Fold any legacy practice:/mock: packs into the unified pool first.
+  const { mergeLegacyIntoPool, poolKey } = await import("./aiQuestionCache.server");
   for (const subject of ENGINEERING_SUBJECTS) {
-    wanted.push({ key: `practice:engineering:${subject}`, subject, count: PRACTICE_TARGET, kind: "practice" });
-    wanted.push({ key: `mock:engineering:${subject}`, subject, count: MOCK_TARGET, kind: "mock" });
+    await mergeLegacyIntoPool("engineering", subject);
   }
+
+  const wanted: Array<Omit<QueueItem, "state" | "attempts">> = ENGINEERING_SUBJECTS.map((subject) => ({
+    key: poolKey("engineering", subject),
+    subject,
+    count: POOL_TARGET,
+    kind: "practice" as const,
+  }));
   const keys = wanted.map((w) => w.key);
 
   if (mode === "overwrite") {
@@ -102,6 +108,7 @@ export async function buildEngineeringQueue(mode: SeedingMode = "skip"): Promise
     .filter((w) => (have.get(w.key) ?? 0) < w.count)
     .map((w) => ({ ...w, state: "pending" as const, attempts: 0 }));
 }
+
 
 // ── Strict "Engineering Standard" Gemini prompt ───────────────────────────
 function engineeringSystem(subject: string, count: number): string {

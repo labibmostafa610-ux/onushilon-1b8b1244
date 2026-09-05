@@ -169,3 +169,124 @@ export async function withMcqCache<T extends McqLike>(
     return fresh;
   });
 }
+
+// ── Unified subject pool ──────────────────────────────────────────────────
+// One single question bank per (admissionType, subject). Mock tests and
+// subject-wise practice both draw from this same pool — no separate
+// "practice" / "mock" packs any more.
+export function poolKey(admissionType: string, subject: string): string {
+  return `pool:${admissionType}:${subject}`;
+}
+
+function dedupeMerge(existing: CachedMCQ[], fresh: CachedMCQ[]): CachedMCQ[] {
+  const seen = new Set(existing.map((q) => q.question?.trim().toLocaleLowerCase()));
+  const out = [...existing];
+  for (const q of fresh) {
+    const k = q.question?.trim().toLocaleLowerCase();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(q);
+  }
+  return out;
+}
+
+/**
+ * Folds any legacy `practice:*` / `mock:*` packs into the unified pool row
+ * and deletes the old rows. Safe to call repeatedly.
+ */
+export async function mergeLegacyIntoPool(
+  admissionType: string,
+  subject: string,
+): Promise<CachedMCQ[]> {
+  const key = poolKey(admissionType, subject);
+  const legacyKeys = [`practice:${admissionType}:${subject}`, `mock:${admissionType}:${subject}`];
+  try {
+    const { data } = await admin()
+      .from("ai_question_cache")
+      .select("chapter_id, questions_data")
+      .eq("segment", "admission")
+      .in("chapter_id", [key, ...legacyKeys]);
+    const rows = data ?? [];
+    let pool = (rows.find((r: any) => r.chapter_id === key)?.questions_data ?? []) as CachedMCQ[];
+    if (!Array.isArray(pool)) pool = [];
+    const legacyRows = rows.filter((r: any) => legacyKeys.includes(r.chapter_id));
+    if (legacyRows.length === 0) return pool;
+    for (const r of legacyRows) {
+      const arr = Array.isArray(r.questions_data) ? (r.questions_data as CachedMCQ[]) : [];
+      pool = dedupeMerge(pool, arr);
+    }
+    await upsertCachedQuestions(key, "admission", pool);
+    await admin()
+      .from("ai_question_cache")
+      .delete()
+      .eq("segment", "admission")
+      .in("chapter_id", legacyKeys);
+    console.log(`[ai-cache] merged legacy packs into ${key} (${pool.length})`);
+    return pool;
+  } catch (err) {
+    console.error("[ai-cache] legacy merge failed", err);
+    return [];
+  }
+}
+
+function pickRandom<T>(arr: T[], count: number): T[] {
+  if (arr.length <= count) return arr.slice(0, count);
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+  }
+  return copy.slice(0, count);
+}
+
+/**
+ * Draws `count` questions from the unified subject pool. Generates and APPENDS
+ * to the pool only when it is short; existing questions are never discarded.
+ */
+export async function withSubjectPool<T extends McqLike>(
+  admissionType: string,
+  subject: string,
+  count: number,
+  fallbackSource: string,
+  gen: () => Promise<T[]>,
+): Promise<T[]> {
+  const key = poolKey(admissionType, subject);
+  const toOut = (rows: CachedMCQ[]): T[] =>
+    pickRandom(rows, count).map(
+      (c) =>
+        ({
+          question: c.question,
+          options: c.options,
+          correctAnswer: c.correct_answer,
+          explanation: c.explanation,
+          source: c.source,
+        }) as unknown as T,
+    );
+
+  const pool = await mergeLegacyIntoPool(admissionType, subject);
+  if (pool.length >= count) {
+    console.log(`[ai-cache] POOL HIT ${key} (${pool.length})`);
+    return toOut(pool);
+  }
+
+  return dedupInflight(`pool:${key}`, async () => {
+    const current = (await getCachedQuestions(key, "admission")) ?? [];
+    if (current.length >= count) return toOut(current);
+    console.log(`[ai-cache] POOL MISS ${key} (${current.length}/${count}) → Gemini`);
+    const fresh = await gen();
+    const mapped: CachedMCQ[] = fresh.map((q) => {
+      const { source, explanation } = splitSource(q.explanation, fallbackSource);
+      return {
+        question: q.question,
+        options: q.options,
+        correct_answer: q.correctAnswer,
+        explanation,
+        source,
+      };
+    });
+    const merged = dedupeMerge(current, mapped);
+    if (merged.length > current.length) await upsertCachedQuestions(key, "admission", merged);
+    if (merged.length === 0) return fresh;
+    return toOut(merged);
+  });
+}

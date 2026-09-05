@@ -6,6 +6,7 @@ import {
   listAiCache,
   deleteAiCacheRow,
   getAiCacheRow,
+  mergeAdmissionPools,
   type AiCacheRow,
   type CachedRowDetail,
 } from "@/lib/aiCacheAdmin.functions";
@@ -26,23 +27,19 @@ const ADMISSION_TYPES: AdmissionTab[] = ["varsity", "medical", "engineering"];
 function getAdmissionTypeFromCacheKey(row: AiCacheRow): AdmissionTab | null {
   if (row.segment !== "admission") return null;
   const [kind, type] = row.chapter_id.split(":");
-  if (kind !== "practice" && kind !== "mock") return null;
+  if (kind !== "pool" && kind !== "practice" && kind !== "mock") return null;
   return ADMISSION_TYPES.includes(type as AdmissionTab) ? (type as AdmissionTab) : null;
 }
 
-function countAdmissionCache(
-  rowMap: Map<string, AiCacheRow>,
-  type: AdmissionTab,
-  kind?: "practice" | "mock",
-) {
+function countAdmissionCache(rowMap: Map<string, AiCacheRow>, type: AdmissionTab) {
   let total = 0;
   rowMap.forEach((row) => {
     if (getAdmissionTypeFromCacheKey(row) !== type) return;
-    if (kind && !row.chapter_id.startsWith(`${kind}:${type}:`)) return;
     total += row.question_count;
   });
   return total;
 }
+
 
 function AiCacheManager() {
   const list = useServerFn(listAiCache);
@@ -51,6 +48,19 @@ function AiCacheManager() {
     queryKey: ["ai-cache-list"],
     queryFn: () => list(),
   });
+
+  // Fold legacy practice:/mock: packs into unified subject banks once.
+  const mergePools = useServerFn(mergeAdmissionPools);
+  const [didMerge, setDidMerge] = useState(false);
+  useEffect(() => {
+    if (didMerge) return;
+    setDidMerge(true);
+    mergePools()
+      .then((r) => {
+        if (r.merged > 0) refetch();
+      })
+      .catch(() => {});
+  }, [didMerge, mergePools, refetch]);
 
   const [tab, setTab] = useState<TopTab>("academic");
   const [admissionTab, setAdmissionTab] = useState<AdmissionTab>("varsity");
@@ -223,25 +233,28 @@ function AdmissionView({
     engineering: "Engineering",
   };
 
-  // For each admission subject we surface two synthetic "chapters" the app
-  // actually caches under: the 50-Q practice bank and the mock-test segment.
+  // One unified question bank per subject: mock tests and subject practice
+  // both draw from the same pool row.
   const subjects = PRACTICE_SUBJECTS[activeType];
-  const fullMockTotal = countAdmissionCache(rowMap, activeType, "mock");
-  const practiceTotal = countAdmissionCache(rowMap, activeType, "practice");
+  const poolTotal = countAdmissionCache(rowMap, activeType);
 
-  // Any admission row not matching the synthetic prefixes above (e.g. offline
-  // paper chapter caches) is bucketed as "Other" per type — best-effort: we
-  // can't infer admission type for arbitrary chapter IDs, so list all "other"
-  // admission rows in a single collapsible group at the bottom of every tab.
+  // Any admission row that is not a subject pool (e.g. offline paper chapter
+  // caches) is bucketed into a single collapsible "Other" group.
   const otherRows = useMemo(() => {
     const out: AiCacheRow[] = [];
     rowMap.forEach((r) => {
       if (r.segment !== "admission") return;
-      if (r.chapter_id.startsWith("practice:") || r.chapter_id.startsWith("mock:")) return;
+      if (
+        r.chapter_id.startsWith("pool:") ||
+        r.chapter_id.startsWith("practice:") ||
+        r.chapter_id.startsWith("mock:")
+      )
+        return;
       out.push(r);
     });
     return out;
   }, [rowMap]);
+
 
   return (
     <div className="space-y-4">
@@ -272,15 +285,12 @@ function AdmissionView({
           <div>
             <p className="text-[13px] font-bold text-foreground">{labels[activeType]} cached question bank</p>
             <p className="text-[11px] text-muted-foreground">
-              Full mock cache is saved subject-wise, so a 100-question mock appears as subject segments.
+              Every subject has ONE unified bank. Mock tests and subject practice both draw from it.
             </p>
           </div>
           <div className="flex gap-2 text-[11px] font-semibold text-muted-foreground">
             <span className="rounded-full border border-border bg-background px-2.5 py-1">
-              Mock {fullMockTotal}/100
-            </span>
-            <span className="rounded-full border border-border bg-background px-2.5 py-1">
-              Practice {practiceTotal}
+              Total {poolTotal}
             </span>
           </div>
         </div>
@@ -291,31 +301,37 @@ function AdmissionView({
 
       <div className="space-y-3">
         {subjects.map((subject) => {
-          const practiceKey = `practice:${activeType}:${subject}`;
-          const mockKey = `mock:${activeType}:${subject}`;
+          const key = `pool:${activeType}:${subject}`;
+          const legacy = [`practice:${activeType}:${subject}`, `mock:${activeType}:${subject}`]
+            .map((k) => rowMap.get(`admission::${k}`))
+            .filter(Boolean) as AiCacheRow[];
           return (
             <SubjectGroup key={subject} title={subject}>
               <div className="space-y-1.5">
                 <ChapterRow
-                  label="Subject Practice (৫০টি)"
-                  chapter_id={practiceKey}
+                  label="Question Bank"
+                  chapter_id={key}
                   segment="admission"
-                  row={rowMap.get(`admission::${practiceKey}`)}
+                  row={rowMap.get(`admission::${key}`)}
                   onView={onView}
                   qc={qc}
                 />
-                <ChapterRow
-                  label="Mock Test Segment"
-                  chapter_id={mockKey}
-                  segment="admission"
-                  row={rowMap.get(`admission::${mockKey}`)}
-                  onView={onView}
-                  qc={qc}
-                />
+                {legacy.map((r) => (
+                  <ChapterRow
+                    key={r.chapter_id}
+                    label="Legacy pack (merges on next generation)"
+                    chapter_id={r.chapter_id}
+                    segment="admission"
+                    row={r}
+                    onView={onView}
+                    qc={qc}
+                  />
+                ))}
               </div>
             </SubjectGroup>
           );
         })}
+
 
         {otherRows.length > 0 && (
           <SubjectGroup title={`Other cached chapters (${otherRows.length})`} defaultOpen={false}>

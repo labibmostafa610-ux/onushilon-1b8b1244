@@ -105,3 +105,33 @@ export const deleteAiCacheRow = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+/**
+ * Folds every legacy `practice:*` / `mock:*` admission pack into the unified
+ * `pool:*` bank for its subject and deletes the old rows.
+ */
+export const mergeAdmissionPools = createServerFn({ method: "POST" })
+  .middleware([requirePersonalSupabaseAuth])
+  .handler(async ({ context }): Promise<{ merged: number }> => {
+    await assertAdmin(context.personalSupabase, context.userId);
+    const admin = adminClient();
+    const { data, error } = await admin
+      .from("ai_question_cache")
+      .select("chapter_id")
+      .eq("segment", "admission");
+    if (error) throw new Error(error.message);
+    const pairs = new Set<string>();
+    (data ?? []).forEach((r: any) => {
+      const [kind, type, ...rest] = String(r.chapter_id).split(":");
+      if (kind !== "practice" && kind !== "mock") return;
+      if (!type || rest.length === 0) return;
+      pairs.add(`${type}::${rest.join(":")}`);
+    });
+    if (pairs.size === 0) return { merged: 0 };
+    const { mergeLegacyIntoPool } = await import("./aiQuestionCache.server");
+    for (const p of pairs) {
+      const [type, subject] = p.split("::");
+      await mergeLegacyIntoPool(type!, subject!);
+    }
+    return { merged: pairs.size };
+  });
