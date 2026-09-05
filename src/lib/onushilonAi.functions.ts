@@ -26,14 +26,36 @@ export const askOnushilonAi = createServerFn({ method: "POST" })
       .join("\n\n");
     const prompt = `${transcript}\n\nঅনূশীলন AI:`;
 
-    const answer = await withRetry(() =>
-      callGeminiText({
-        system: SYSTEM,
-        prompt,
-        maxOutputTokens: 8192,
-        temperature: 0.5,
-        traceChapterId: "onushilon-ai-chat",
-      }),
-    );
-    return { answer: answer.trim() };
+    try {
+      const answer = await withRetry(
+        () =>
+          callGeminiText({
+            system: SYSTEM,
+            prompt,
+            maxOutputTokens: 8192,
+            temperature: 0.5,
+            traceChapterId: "onushilon-ai-chat",
+          }),
+        2,
+      );
+      return { answer: answer.trim() };
+    } catch (err) {
+      console.error("[onushilon-ai] direct Gemini failed, falling back", err);
+    }
+
+    const lovableKey = process.env.LOVABLE_API_KEY;
+    if (!lovableKey) throw new Error("AI সাড়া দিচ্ছে না। একটু পরে আবার চেষ্টা করো।");
+
+    const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
+    const { streamText } = await import("ai");
+    const gateway = createLovableAiGatewayProvider(lovableKey);
+    const result = streamText({
+      model: gateway("google/gemini-3.6-flash"),
+      system: SYSTEM,
+      prompt,
+    });
+    const text = (await result.text).trim();
+    if (!text) throw new Error("AI সাড়া দিচ্ছে না। আবার চেষ্টা করো।");
+    return { answer: text };
   });
+
