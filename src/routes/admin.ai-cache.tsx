@@ -271,15 +271,12 @@ function AdmissionView({
           <div>
             <p className="text-[13px] font-bold text-foreground">{labels[activeType]} cached question bank</p>
             <p className="text-[11px] text-muted-foreground">
-              Full mock cache is saved subject-wise, so a 100-question mock appears as subject segments.
+              Every subject has ONE unified bank. Mock tests and subject practice both draw from it.
             </p>
           </div>
           <div className="flex gap-2 text-[11px] font-semibold text-muted-foreground">
             <span className="rounded-full border border-border bg-background px-2.5 py-1">
-              Mock {fullMockTotal}/100
-            </span>
-            <span className="rounded-full border border-border bg-background px-2.5 py-1">
-              Practice {practiceTotal}
+              Total {poolTotal}
             </span>
           </div>
         </div>
@@ -290,31 +287,37 @@ function AdmissionView({
 
       <div className="space-y-3">
         {subjects.map((subject) => {
-          const practiceKey = `practice:${activeType}:${subject}`;
-          const mockKey = `mock:${activeType}:${subject}`;
+          const key = `pool:${activeType}:${subject}`;
+          const legacy = [`practice:${activeType}:${subject}`, `mock:${activeType}:${subject}`]
+            .map((k) => rowMap.get(`admission::${k}`))
+            .filter(Boolean) as AiCacheRow[];
           return (
             <SubjectGroup key={subject} title={subject}>
               <div className="space-y-1.5">
                 <ChapterRow
-                  label="Subject Practice (৫০টি)"
-                  chapter_id={practiceKey}
+                  label="Question Bank"
+                  chapter_id={key}
                   segment="admission"
-                  row={rowMap.get(`admission::${practiceKey}`)}
+                  row={rowMap.get(`admission::${key}`)}
                   onView={onView}
                   qc={qc}
                 />
-                <ChapterRow
-                  label="Mock Test Segment"
-                  chapter_id={mockKey}
-                  segment="admission"
-                  row={rowMap.get(`admission::${mockKey}`)}
-                  onView={onView}
-                  qc={qc}
-                />
+                {legacy.map((r) => (
+                  <ChapterRow
+                    key={r.chapter_id}
+                    label="Legacy pack (merges on next generation)"
+                    chapter_id={r.chapter_id}
+                    segment="admission"
+                    row={r}
+                    onView={onView}
+                    qc={qc}
+                  />
+                ))}
               </div>
             </SubjectGroup>
           );
         })}
+
 
         {otherRows.length > 0 && (
           <SubjectGroup title={`Other cached chapters (${otherRows.length})`} defaultOpen={false}>
