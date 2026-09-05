@@ -6,6 +6,7 @@ import {
   listAiCache,
   deleteAiCacheRow,
   getAiCacheRow,
+  mergeAdmissionPools,
   type AiCacheRow,
   type CachedRowDetail,
 } from "@/lib/aiCacheAdmin.functions";
@@ -47,6 +48,19 @@ function AiCacheManager() {
     queryKey: ["ai-cache-list"],
     queryFn: () => list(),
   });
+
+  // Fold legacy practice:/mock: packs into unified subject banks once.
+  const mergePools = useServerFn(mergeAdmissionPools);
+  const [didMerge, setDidMerge] = useState(false);
+  useEffect(() => {
+    if (didMerge) return;
+    setDidMerge(true);
+    mergePools()
+      .then((r) => {
+        if (r.merged > 0) refetch();
+      })
+      .catch(() => {});
+  }, [didMerge, mergePools, refetch]);
 
   const [tab, setTab] = useState<TopTab>("academic");
   const [admissionTab, setAdmissionTab] = useState<AdmissionTab>("varsity");
