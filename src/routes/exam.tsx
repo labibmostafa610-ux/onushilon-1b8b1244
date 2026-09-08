@@ -28,7 +28,6 @@ import {
 import { toast } from "sonner";
 import {
   generateOnushilonQuestions,
-  generateAdmissionPractice,
   generateAdmissionMockTest,
   PRACTICE_SUBJECTS,
   type AdmissionType,
@@ -86,7 +85,6 @@ function ExamPage() {
   const [pickedSubject, setPickedSubject] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const fetchPractice = useServerFn(generateAdmissionPractice);
   const fetchMock = useServerFn(generateAdmissionMockTest);
   const runGeminiRequest = useGeminiRequestGate();
 
@@ -232,7 +230,7 @@ function ExamPage() {
             <DialogDescription className="text-[14px]">
               {mode === "choose"
                 ? "পরীক্ষার ধরন বেছে নাও"
-                : "সাবজেক্ট বেছে নাও — ৫০টি প্রশ্ন, ৫০ মিনিট"}
+                : "সাবজেক্ট বেছে নাও — এরপর অধ্যায় বেছে নেবে"}
             </DialogDescription>
           </DialogHeader>
 
@@ -241,7 +239,7 @@ function ExamPage() {
               <ChoiceCard
                 icon={<BookOpen className="h-6 w-6" />}
                 title="সাবজেক্ট-ভিত্তিক প্র্যাকটিস"
-                desc="একটি সাবজেক্ট • ৫০ প্রশ্ন • ৫০ মিনিট"
+                desc="সাবজেক্ট → অধ্যায় → পরীক্ষা"
                 onClick={() => setMode("subject")}
                 disabled={busy}
               />
