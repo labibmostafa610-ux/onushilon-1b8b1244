@@ -273,7 +273,11 @@ export async function withSubjectPool<T extends McqLike>(
         }) as unknown as T,
     );
 
-  const pool = await mergeLegacyIntoPool(admissionType, subject);
+  const legacyPool = await mergeLegacyIntoPool(admissionType, subject);
+  // Chapter-wise banks belong to the same subject — mock tests and subject-wide
+  // practice draw from every chapter bank of that subject too.
+  const pool = dedupeMerge(legacyPool, await readChapterPools(admissionType, subject));
+
   if (pool.length >= count) {
     console.log(`[ai-cache] POOL HIT ${key} (${pool.length})`);
     return toOut(pool);
