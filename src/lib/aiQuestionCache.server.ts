@@ -178,6 +178,16 @@ export function poolKey(admissionType: string, subject: string): string {
   return `pool:${admissionType}:${subject}`;
 }
 
+/** Chapter-wise bank inside a subject: pool:{type}:{subject}:{chapterId} */
+export function chapterPoolKey(
+  admissionType: string,
+  subject: string,
+  chapterId: string,
+): string {
+  return `pool:${admissionType}:${subject}:${chapterId}`;
+}
+
+
 function dedupeMerge(existing: CachedMCQ[], fresh: CachedMCQ[]): CachedMCQ[] {
   const seen = new Set(existing.map((q) => q.question?.trim().toLocaleLowerCase()));
   const out = [...existing];
