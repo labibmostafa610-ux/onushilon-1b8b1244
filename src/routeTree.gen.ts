@@ -39,6 +39,7 @@ import { Route as ExamPracticeSubjectRouteImport } from './routes/exam.practice.
 import { Route as ExamPracticeRunRouteImport } from './routes/exam.practice.run'
 import { Route as ExamPracticeResultRouteImport } from './routes/exam.practice.result'
 import { Route as ExamPracticeChapterRouteImport } from './routes/exam.practice.chapter'
+import { Route as ExamAdmissionChapterRouteImport } from './routes/exam.admission.chapter'
 import { Route as ApiPublicBackupSyncRouteImport } from './routes/api/public/backup-sync'
 import { Route as ApiPublicAiSeedTickRouteImport } from './routes/api/public/ai-seed-tick'
 import { Route as AdminMcqUploadRouteImport } from './routes/admin.mcq.upload'
@@ -195,6 +196,11 @@ const ExamPracticeChapterRoute = ExamPracticeChapterRouteImport.update({
   path: '/practice/chapter',
   getParentRoute: () => ExamRoute,
 } as any)
+const ExamAdmissionChapterRoute = ExamAdmissionChapterRouteImport.update({
+  id: '/admission/chapter',
+  path: '/admission/chapter',
+  getParentRoute: () => ExamRoute,
+} as any)
 const ApiPublicBackupSyncRoute = ApiPublicBackupSyncRouteImport.update({
   id: '/api/public/backup-sync',
   path: '/api/public/backup-sync',
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
   '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
+  '/exam/admission/chapter': typeof ExamAdmissionChapterRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
@@ -289,6 +296,7 @@ export interface FileRoutesByTo {
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
   '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
+  '/exam/admission/chapter': typeof ExamAdmissionChapterRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/admin/mcq/upload': typeof AdminMcqUploadRoute
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
   '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
+  '/exam/admission/chapter': typeof ExamAdmissionChapterRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
@@ -366,6 +375,7 @@ export interface FileRouteTypes {
     | '/admin/mcq/upload'
     | '/api/public/ai-seed-tick'
     | '/api/public/backup-sync'
+    | '/exam/admission/chapter'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
@@ -402,6 +412,7 @@ export interface FileRouteTypes {
     | '/admin/mcq/upload'
     | '/api/public/ai-seed-tick'
     | '/api/public/backup-sync'
+    | '/exam/admission/chapter'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/admin/mcq/upload'
     | '/api/public/ai-seed-tick'
     | '/api/public/backup-sync'
+    | '/exam/admission/chapter'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
@@ -678,6 +690,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamPracticeChapterRouteImport
       parentRoute: typeof ExamRoute
     }
+    '/exam/admission/chapter': {
+      id: '/exam/admission/chapter'
+      path: '/admission/chapter'
+      fullPath: '/exam/admission/chapter'
+      preLoaderRoute: typeof ExamAdmissionChapterRouteImport
+      parentRoute: typeof ExamRoute
+    }
     '/api/public/backup-sync': {
       id: '/api/public/backup-sync'
       path: '/api/public/backup-sync'
@@ -742,6 +761,7 @@ interface ExamRouteChildren {
   ExamResultRoute: typeof ExamResultRoute
   ExamRunRoute: typeof ExamRunRoute
   ExamSelectRoute: typeof ExamSelectRoute
+  ExamAdmissionChapterRoute: typeof ExamAdmissionChapterRoute
   ExamPracticeChapterRoute: typeof ExamPracticeChapterRoute
   ExamPracticeResultRoute: typeof ExamPracticeResultRoute
   ExamPracticeRunRoute: typeof ExamPracticeRunRoute
@@ -754,6 +774,7 @@ const ExamRouteChildren: ExamRouteChildren = {
   ExamResultRoute: ExamResultRoute,
   ExamRunRoute: ExamRunRoute,
   ExamSelectRoute: ExamSelectRoute,
+  ExamAdmissionChapterRoute: ExamAdmissionChapterRoute,
   ExamPracticeChapterRoute: ExamPracticeChapterRoute,
   ExamPracticeResultRoute: ExamPracticeResultRoute,
   ExamPracticeRunRoute: ExamPracticeRunRoute,

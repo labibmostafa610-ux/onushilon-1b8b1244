@@ -100,39 +100,14 @@ function ExamPage() {
     setPickedSubject(null);
   };
 
-  const startPractice = async () => {
+  const startPractice = () => {
     if (!openAdm || !pickedSubject) return;
-    setBusy(true);
-    const tId = toast.loading(`${pickedSubject} — ৫০টি প্রশ্ন আনা হচ্ছে…`);
-    try {
-      const cacheKey = `practice:${openAdm}:${pickedSubject}`;
-      const qs = await runGeminiRequest(cacheKey, (signal) =>
-        fetchPractice({ data: { admissionType: openAdm, subject: pickedSubject }, signal }),
-      );
-      if (!qs?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
-      const mcqs = toMCQs(qs, `practice-${openAdm}-${pickedSubject}`);
-      saveExam({
-        subjectId: `adm-${openAdm}-${pickedSubject}`,
-        subjectName: pickedSubject,
-        paperId: "practice",
-        paperName: `${ADMISSION_LABEL[openAdm]} প্র্যাকটিস`,
-        chapterIds: ["all"],
-        chapterNames: ["সম্পূর্ণ সিলেবাস"],
-        questions: mcqs,
-        answers: {},
-        startedAt: Date.now(),
-        durationSec: 50 * 60,
-      });
-      toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
-      closeDialog();
-      navigate({ to: "/exam/run" });
-    } catch (err: any) {
-      if (isGeminiAbortError(err)) return;
-      toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
-    } finally {
-      setBusy(false);
-    }
+    const adm = openAdm;
+    const sub = pickedSubject;
+    closeDialog();
+    navigate({ to: "/exam/admission/chapter", search: { type: adm, subject: sub } });
   };
+
 
   const startFullMock = async () => {
     if (!openAdm) return;
