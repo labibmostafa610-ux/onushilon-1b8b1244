@@ -320,3 +320,48 @@ export const generateAdmissionMockTest = createServerFn({ method: "POST" })
   });
 
 
+// ── Chapter-wise Admission Practice (subject → chapters → exam) ────────────
+const ChapterPracticeInput = z.object({
+  admissionType: AdmissionType,
+  subject: z.string().min(1).max(120),
+  chapters: z
+    .array(z.object({ id: z.string().min(1).max(120), name: z.string().min(1).max(200) }))
+    .min(1)
+    .max(12),
+  perChapter: z.number().int().min(5).max(30).default(15),
+});
+
+export const generateAdmissionChapterPractice = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => ChapterPracticeInput.parse(input))
+  .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
+    const { withChapterPool, chapterPoolKey } = await import("./aiQuestionCache.server");
+    const settled = await Promise.allSettled(
+      data.chapters.map((ch) =>
+        withChapterPool<OnushilonMCQ>(
+          data.admissionType,
+          data.subject,
+          ch.id,
+          data.perChapter,
+          "Admission Standard",
+          () =>
+            fetchWithTopUps({
+              admissionType: data.admissionType,
+              subject: data.subject,
+              chapter: ch.name,
+              count: data.perChapter,
+              scope: "chapter",
+              maxTopUps: 1,
+              traceChapterId: chapterPoolKey(data.admissionType, data.subject, ch.id),
+            }),
+        ),
+      ),
+    );
+
+    const out: OnushilonMCQ[] = [];
+    settled.forEach((r, i) => {
+      if (r.status === "fulfilled") out.push(...r.value);
+      else console.error(`[onushilon] chapter "${data.chapters[i]?.name}" failed`, r.reason);
+    });
+    if (out.length === 0) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি — পরে আবার চেষ্টা করো।");
+    return out;
+  });
