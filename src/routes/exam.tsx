@@ -28,7 +28,6 @@ import {
 import { toast } from "sonner";
 import {
   generateOnushilonQuestions,
-  generateAdmissionPractice,
   generateAdmissionMockTest,
   PRACTICE_SUBJECTS,
   type AdmissionType,
@@ -86,7 +85,6 @@ function ExamPage() {
   const [pickedSubject, setPickedSubject] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const fetchPractice = useServerFn(generateAdmissionPractice);
   const fetchMock = useServerFn(generateAdmissionMockTest);
   const runGeminiRequest = useGeminiRequestGate();
 
@@ -100,39 +98,14 @@ function ExamPage() {
     setPickedSubject(null);
   };
 
-  const startPractice = async () => {
+  const startPractice = () => {
     if (!openAdm || !pickedSubject) return;
-    setBusy(true);
-    const tId = toast.loading(`${pickedSubject} — ৫০টি প্রশ্ন আনা হচ্ছে…`);
-    try {
-      const cacheKey = `practice:${openAdm}:${pickedSubject}`;
-      const qs = await runGeminiRequest(cacheKey, (signal) =>
-        fetchPractice({ data: { admissionType: openAdm, subject: pickedSubject }, signal }),
-      );
-      if (!qs?.length) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি");
-      const mcqs = toMCQs(qs, `practice-${openAdm}-${pickedSubject}`);
-      saveExam({
-        subjectId: `adm-${openAdm}-${pickedSubject}`,
-        subjectName: pickedSubject,
-        paperId: "practice",
-        paperName: `${ADMISSION_LABEL[openAdm]} প্র্যাকটিস`,
-        chapterIds: ["all"],
-        chapterNames: ["সম্পূর্ণ সিলেবাস"],
-        questions: mcqs,
-        answers: {},
-        startedAt: Date.now(),
-        durationSec: 50 * 60,
-      });
-      toast.success("পরীক্ষা শুরু হচ্ছে…", { id: tId });
-      closeDialog();
-      navigate({ to: "/exam/run" });
-    } catch (err: any) {
-      if (isGeminiAbortError(err)) return;
-      toast.error(err?.message ?? "প্রশ্ন আনতে সমস্যা হয়েছে", { id: tId });
-    } finally {
-      setBusy(false);
-    }
+    const adm = openAdm;
+    const sub = pickedSubject;
+    closeDialog();
+    navigate({ to: "/exam/admission/chapter", search: { type: adm, subject: sub } });
   };
+
 
   const startFullMock = async () => {
     if (!openAdm) return;
@@ -257,7 +230,7 @@ function ExamPage() {
             <DialogDescription className="text-[14px]">
               {mode === "choose"
                 ? "পরীক্ষার ধরন বেছে নাও"
-                : "সাবজেক্ট বেছে নাও — ৫০টি প্রশ্ন, ৫০ মিনিট"}
+                : "সাবজেক্ট বেছে নাও — এরপর অধ্যায় বেছে নেবে"}
             </DialogDescription>
           </DialogHeader>
 
@@ -266,7 +239,7 @@ function ExamPage() {
               <ChoiceCard
                 icon={<BookOpen className="h-6 w-6" />}
                 title="সাবজেক্ট-ভিত্তিক প্র্যাকটিস"
-                desc="একটি সাবজেক্ট • ৫০ প্রশ্ন • ৫০ মিনিট"
+                desc="সাবজেক্ট → অধ্যায় → পরীক্ষা"
                 onClick={() => setMode("subject")}
                 disabled={busy}
               />
