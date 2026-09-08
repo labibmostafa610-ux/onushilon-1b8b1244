@@ -304,3 +304,87 @@ export async function withSubjectPool<T extends McqLike>(
     return toOut(merged);
   });
 }
+
+// ── Chapter-wise banks ────────────────────────────────────────────────────
+/** Reads every chapter bank belonging to (admissionType, subject). */
+export async function readChapterPools(
+  admissionType: string,
+  subject: string,
+): Promise<CachedMCQ[]> {
+  const prefix = `${poolKey(admissionType, subject)}:`;
+  try {
+    const { data, error } = await admin()
+      .from("ai_question_cache")
+      .select("chapter_id, questions_data")
+      .eq("segment", "admission")
+      .like("chapter_id", `${prefix}%`);
+    if (error) {
+      console.error("[ai-cache] chapter pools read error", error);
+      return [];
+    }
+    let out: CachedMCQ[] = [];
+    for (const row of data ?? []) {
+      const arr = Array.isArray((row as any).questions_data)
+        ? ((row as any).questions_data as CachedMCQ[])
+        : [];
+      out = dedupeMerge(out, arr);
+    }
+    return out;
+  } catch (err) {
+    console.error("[ai-cache] chapter pools read exception", err);
+    return [];
+  }
+}
+
+/**
+ * Draws `count` questions from ONE chapter bank of a subject, generating and
+ * appending only when that chapter bank is short.
+ */
+export async function withChapterPool<T extends McqLike>(
+  admissionType: string,
+  subject: string,
+  chapterId: string,
+  count: number,
+  fallbackSource: string,
+  gen: () => Promise<T[]>,
+): Promise<T[]> {
+  const key = chapterPoolKey(admissionType, subject, chapterId);
+  const toOut = (rows: CachedMCQ[]): T[] =>
+    pickRandom(rows, count).map(
+      (c) =>
+        ({
+          question: c.question,
+          options: c.options,
+          correctAnswer: c.correct_answer,
+          explanation: c.explanation,
+          source: c.source,
+        }) as unknown as T,
+    );
+
+  const existing = (await getCachedQuestions(key, "admission")) ?? [];
+  if (existing.length >= count) {
+    console.log(`[ai-cache] CHAPTER HIT ${key} (${existing.length})`);
+    return toOut(existing);
+  }
+
+  return dedupInflight(`chapter:${key}`, async () => {
+    const current = (await getCachedQuestions(key, "admission")) ?? [];
+    if (current.length >= count) return toOut(current);
+    console.log(`[ai-cache] CHAPTER MISS ${key} (${current.length}/${count}) → Gemini`);
+    const fresh = await gen();
+    const mapped: CachedMCQ[] = fresh.map((q) => {
+      const { source, explanation } = splitSource(q.explanation, fallbackSource);
+      return {
+        question: q.question,
+        options: q.options,
+        correct_answer: q.correctAnswer,
+        explanation,
+        source,
+      };
+    });
+    const merged = dedupeMerge(current, mapped);
+    if (merged.length > current.length) await upsertCachedQuestions(key, "admission", merged);
+    if (merged.length === 0) return fresh;
+    return toOut(merged);
+  });
+}
