@@ -362,6 +362,29 @@ export const generateAdmissionChapterPractice = createServerFn({ method: "POST" 
       if (r.status === "fulfilled") out.push(...r.value);
       else console.error(`[onushilon] chapter "${data.chapters[i]?.name}" failed`, r.reason);
     });
-    if (out.length === 0) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি — পরে আবার চেষ্টা করো।");
+
+    if (out.length === 0) {
+      // Every chapter bank came back empty — fall back to the subject bank so
+      // the student still gets an exam instead of a dead end.
+      const { withSubjectPool, poolKey } = await import("./aiQuestionCache.server");
+      const want = data.chapters.length * data.perChapter;
+      const pooled = await withSubjectPool<OnushilonMCQ>(
+        data.admissionType,
+        data.subject,
+        want,
+        "Admission Standard",
+        () =>
+          fetchWithTopUps({
+            admissionType: data.admissionType,
+            subject: data.subject,
+            count: want,
+            scope: "subject",
+            maxTopUps: 1,
+            traceChapterId: poolKey(data.admissionType, data.subject),
+          }),
+      );
+      if (pooled.length === 0) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি — পরে আবার চেষ্টা করো।");
+      return pooled;
+    }
     return out;
   });
