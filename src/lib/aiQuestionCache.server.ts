@@ -371,20 +371,33 @@ export async function withChapterPool<T extends McqLike>(
     const current = (await getCachedQuestions(key, "admission")) ?? [];
     if (current.length >= count) return toOut(current);
     console.log(`[ai-cache] CHAPTER MISS ${key} (${current.length}/${count}) → Gemini`);
-    const fresh = await gen();
-    const mapped: CachedMCQ[] = fresh.map((q) => {
-      const { source, explanation } = splitSource(q.explanation, fallbackSource);
-      return {
-        question: q.question,
-        options: q.options,
-        correct_answer: q.correctAnswer,
-        explanation,
-        source,
-      };
-    });
+    let mapped: CachedMCQ[] = [];
+    try {
+      const fresh = await gen();
+      mapped = fresh.map((q) => {
+        const { source, explanation } = splitSource(q.explanation, fallbackSource);
+        return {
+          question: q.question,
+          options: q.options,
+          correct_answer: q.correctAnswer,
+          explanation,
+          source,
+        };
+      });
+    } catch (err) {
+      console.error(`[ai-cache] chapter gen failed ${key}`, err);
+    }
     const merged = dedupeMerge(current, mapped);
     if (merged.length > current.length) await upsertCachedQuestions(key, "admission", merged);
-    if (merged.length === 0) return fresh;
-    return toOut(merged);
+    if (merged.length >= count) return toOut(merged);
+
+    // Last-resort fallback: borrow from the subject-wide bank so a practice
+    // exam is never empty when a chapter bank is still being filled.
+    const subjectPool = (await getCachedQuestions(poolKey(admissionType, subject), "admission")) ?? [];
+    const filled = dedupeMerge(merged, pickRandom(subjectPool, Math.max(0, count - merged.length)));
+    if (filled.length === 0) {
+      console.error(`[ai-cache] CHAPTER EMPTY ${key} — no generated or pooled questions`);
+    }
+    return toOut(filled);
   });
 }
