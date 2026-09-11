@@ -335,13 +335,13 @@ const ChapterPracticeInput = z.object({
 export const generateAdmissionChapterPractice = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => ChapterPracticeInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    const { withChapterPool, chapterPoolKey } = await import("./aiQuestionCache.server");
+    const { withLivePractice, chapterPoolKey } = await import("./aiQuestionCache.server");
     const settled = await Promise.allSettled(
       data.chapters.map((ch) =>
-        withChapterPool<OnushilonMCQ>(
+        withLivePractice<OnushilonMCQ>(
           data.admissionType,
           data.subject,
-          ch.id,
+          chapterPoolKey(data.admissionType, data.subject, ch.id),
           data.perChapter,
           "Admission Standard",
           () =>
