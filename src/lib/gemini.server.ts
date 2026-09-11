@@ -118,6 +118,88 @@ async function callGemini(opts: GeminiCallOptions & { _mime: string }): Promise<
   return text;
 }
 
+/** Multimodal (image + text) Gemini call. Returns raw JSON text. */
+export async function callGeminiVisionJSON(opts: {
+  system: string;
+  prompt: string;
+  images: Array<{ mimeType: string; data: string }>;
+  model?: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+  timeoutMs?: number;
+  traceChapterId?: string;
+}): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("Missing GEMINI_API_KEY");
+  const model = opts.model ?? "gemini-2.5-flash";
+  const timeoutMs = opts.timeoutMs ?? 45_000;
+  const url = `${GEMINI_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const parts: unknown[] = [{ text: opts.prompt }];
+  for (const img of opts.images) {
+    parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: opts.system }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          maxOutputTokens: opts.maxOutputTokens ?? 2048,
+          temperature: opts.temperature ?? 0.2,
+          responseMimeType: "application/json",
+        },
+      }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new GeminiTimeoutError(`Gemini vision request timed out after ${Math.round(timeoutMs / 1000)}s.`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    if (res.status === 429) throw new GeminiRateLimitError("Gemini রেট-লিমিট — একটু পরে আবার চেষ্টা করো।");
+    if (res.status === 401 || res.status === 403) throw new Error("Invalid GEMINI_API_KEY.");
+    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 300)}`);
+  }
+
+  const json: any = await res.json();
+  const text: string | undefined = json?.candidates?.[0]?.content?.parts
+    ?.map((p: any) => p?.text ?? "")
+    .join("");
+  if (!text) throw new Error("Gemini returned an empty response");
+  return text;
+}
+
+/** Parses a single JSON object out of a raw Gemini response. */
+export function parseGeminiObjectJson<T>(raw: string): T {
+  const cleaned = raw
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("Gemini did not return a JSON object");
+  const slice = cleaned.slice(start, end + 1);
+  try {
+    return JSON.parse(slice) as T;
+  } catch {
+    return JSON.parse(slice.replace(/\\(?!["\\/bfnrtu])/g, "\\\\")) as T;
+  }
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, tries = 3, baseDelayMs = 600): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < tries; i++) {
