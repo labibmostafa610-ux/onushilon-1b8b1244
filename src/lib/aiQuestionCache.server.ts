@@ -401,3 +401,94 @@ export async function withChapterPool<T extends McqLike>(
     return toOut(filled);
   });
 }
+
+// ── Live practice mode ────────────────────────────────────────────────────
+// While a subject's bank is still small, PRACTICE exams always generate fresh
+// questions straight from Gemini and append them to the cache. Once the whole
+// subject bank crosses LIVE_POOL_THRESHOLD, practice starts serving from cache
+// like mock tests do.
+export const LIVE_POOL_THRESHOLD = 2500;
+
+const toOutMapped = <T,>(rows: CachedMCQ[], count: number): T[] =>
+  pickRandom(rows, count).map(
+    (c) =>
+      ({
+        question: c.question,
+        options: c.options,
+        correctAnswer: c.correct_answer,
+        explanation: c.explanation,
+        source: c.source,
+      }) as unknown as T,
+  );
+
+/** Total questions stored for a subject (subject bank + every chapter bank). */
+export async function subjectBankSize(
+  admissionType: string,
+  subject: string,
+): Promise<number> {
+  const base = (await getCachedQuestions(poolKey(admissionType, subject), "admission")) ?? [];
+  const chapters = await readChapterPools(admissionType, subject);
+  return dedupeMerge(base, chapters).length;
+}
+
+/**
+ * Practice-exam source. Generates fresh questions from AI and appends them to
+ * `cacheKey`, unless the subject bank is already large enough to serve from cache.
+ */
+export async function withLivePractice<T extends McqLike>(
+  admissionType: string,
+  subject: string,
+  cacheKey: string,
+  count: number,
+  fallbackSource: string,
+  gen: () => Promise<T[]>,
+): Promise<T[]> {
+  const bankSize = await subjectBankSize(admissionType, subject);
+  if (bankSize >= LIVE_POOL_THRESHOLD) {
+    const cached = (await getCachedQuestions(cacheKey, "admission")) ?? [];
+    const pool =
+      cached.length >= count
+        ? cached
+        : dedupeMerge(cached, await readChapterPools(admissionType, subject));
+    if (pool.length >= count) {
+      console.log(`[ai-cache] LIVE→CACHE ${cacheKey} (bank ${bankSize})`);
+      return toOutMapped<T>(pool, count);
+    }
+  }
+
+  console.log(`[ai-cache] LIVE GEN ${cacheKey} (bank ${bankSize}/${LIVE_POOL_THRESHOLD})`);
+  let fresh: T[] = [];
+  try {
+    fresh = await gen();
+  } catch (err) {
+    console.error(`[ai-cache] live gen failed ${cacheKey}`, err);
+  }
+
+  if (fresh.length > 0) {
+    const mapped: CachedMCQ[] = fresh.map((q) => {
+      const { source, explanation } = splitSource(q.explanation, fallbackSource);
+      return {
+        question: q.question,
+        options: q.options,
+        correct_answer: q.correctAnswer,
+        explanation,
+        source,
+      };
+    });
+    const current = (await getCachedQuestions(cacheKey, "admission")) ?? [];
+    const merged = dedupeMerge(current, mapped);
+    if (merged.length > current.length) await upsertCachedQuestions(cacheKey, "admission", merged);
+    return fresh;
+  }
+
+  // AI failed — fall back to whatever is cached so the exam is never empty.
+  const cached = dedupeMerge(
+    (await getCachedQuestions(cacheKey, "admission")) ?? [],
+    await readChapterPools(admissionType, subject),
+  );
+  const withSubject = dedupeMerge(
+    cached,
+    (await getCachedQuestions(poolKey(admissionType, subject), "admission")) ?? [],
+  );
+  return toOutMapped<T>(withSubject, count);
+}
