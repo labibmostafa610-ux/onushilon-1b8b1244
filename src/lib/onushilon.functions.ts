@@ -248,11 +248,12 @@ const PracticeInput = z.object({
 export const generateAdmissionPractice = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => PracticeInput.parse(input))
   .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
-    // One unified bank per (admissionType, subject) — shared with mock tests.
-    const { withSubjectPool, poolKey } = await import("./aiQuestionCache.server");
-    return withSubjectPool<OnushilonMCQ>(
+    // Practice = fresh from AI, appended to the shared subject bank.
+    const { withLivePractice, poolKey } = await import("./aiQuestionCache.server");
+    return withLivePractice<OnushilonMCQ>(
       data.admissionType,
       data.subject,
+      poolKey(data.admissionType, data.subject),
       50,
       "Admission Standard",
       () =>
