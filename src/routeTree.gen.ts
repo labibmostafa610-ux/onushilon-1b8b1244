@@ -35,10 +35,13 @@ import { Route as ExamEvaluatingRouteImport } from './routes/exam.evaluating'
 import { Route as ExamChaptersRouteImport } from './routes/exam.chapters'
 import { Route as AdminNotesRouteImport } from './routes/admin.notes'
 import { Route as AdminAiCacheRouteImport } from './routes/admin.ai-cache'
+import { Route as ExamWrittenRunRouteImport } from './routes/exam.written.run'
+import { Route as ExamWrittenResultRouteImport } from './routes/exam.written.result'
 import { Route as ExamPracticeSubjectRouteImport } from './routes/exam.practice.subject'
 import { Route as ExamPracticeRunRouteImport } from './routes/exam.practice.run'
 import { Route as ExamPracticeResultRouteImport } from './routes/exam.practice.result'
 import { Route as ExamPracticeChapterRouteImport } from './routes/exam.practice.chapter'
+import { Route as ExamAdmissionPracticeRouteImport } from './routes/exam.admission.practice'
 import { Route as ExamAdmissionChapterRouteImport } from './routes/exam.admission.chapter'
 import { Route as ApiPublicBackupSyncRouteImport } from './routes/api/public/backup-sync'
 import { Route as ApiPublicAiSeedTickRouteImport } from './routes/api/public/ai-seed-tick'
@@ -176,6 +179,16 @@ const AdminAiCacheRoute = AdminAiCacheRouteImport.update({
   path: '/ai-cache',
   getParentRoute: () => AdminRoute,
 } as any)
+const ExamWrittenRunRoute = ExamWrittenRunRouteImport.update({
+  id: '/written/run',
+  path: '/written/run',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamWrittenResultRoute = ExamWrittenResultRouteImport.update({
+  id: '/written/result',
+  path: '/written/result',
+  getParentRoute: () => ExamRoute,
+} as any)
 const ExamPracticeSubjectRoute = ExamPracticeSubjectRouteImport.update({
   id: '/practice/subject',
   path: '/practice/subject',
@@ -194,6 +207,11 @@ const ExamPracticeResultRoute = ExamPracticeResultRouteImport.update({
 const ExamPracticeChapterRoute = ExamPracticeChapterRouteImport.update({
   id: '/practice/chapter',
   path: '/practice/chapter',
+  getParentRoute: () => ExamRoute,
+} as any)
+const ExamAdmissionPracticeRoute = ExamAdmissionPracticeRouteImport.update({
+  id: '/admission/practice',
+  path: '/admission/practice',
   getParentRoute: () => ExamRoute,
 } as any)
 const ExamAdmissionChapterRoute = ExamAdmissionChapterRouteImport.update({
@@ -260,10 +278,13 @@ export interface FileRoutesByFullPath {
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
   '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
   '/exam/admission/chapter': typeof ExamAdmissionChapterRoute
+  '/exam/admission/practice': typeof ExamAdmissionPracticeRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
   '/exam/practice/subject': typeof ExamPracticeSubjectRoute
+  '/exam/written/result': typeof ExamWrittenResultRoute
+  '/exam/written/run': typeof ExamWrittenRunRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -297,10 +318,13 @@ export interface FileRoutesByTo {
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
   '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
   '/exam/admission/chapter': typeof ExamAdmissionChapterRoute
+  '/exam/admission/practice': typeof ExamAdmissionPracticeRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
   '/exam/practice/subject': typeof ExamPracticeSubjectRoute
+  '/exam/written/result': typeof ExamWrittenResultRoute
+  '/exam/written/run': typeof ExamWrittenRunRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -336,10 +360,13 @@ export interface FileRoutesById {
   '/api/public/ai-seed-tick': typeof ApiPublicAiSeedTickRoute
   '/api/public/backup-sync': typeof ApiPublicBackupSyncRoute
   '/exam/admission/chapter': typeof ExamAdmissionChapterRoute
+  '/exam/admission/practice': typeof ExamAdmissionPracticeRoute
   '/exam/practice/chapter': typeof ExamPracticeChapterRoute
   '/exam/practice/result': typeof ExamPracticeResultRoute
   '/exam/practice/run': typeof ExamPracticeRunRoute
   '/exam/practice/subject': typeof ExamPracticeSubjectRoute
+  '/exam/written/result': typeof ExamWrittenResultRoute
+  '/exam/written/run': typeof ExamWrittenRunRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -376,10 +403,13 @@ export interface FileRouteTypes {
     | '/api/public/ai-seed-tick'
     | '/api/public/backup-sync'
     | '/exam/admission/chapter'
+    | '/exam/admission/practice'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
     | '/exam/practice/subject'
+    | '/exam/written/result'
+    | '/exam/written/run'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -413,10 +443,13 @@ export interface FileRouteTypes {
     | '/api/public/ai-seed-tick'
     | '/api/public/backup-sync'
     | '/exam/admission/chapter'
+    | '/exam/admission/practice'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
     | '/exam/practice/subject'
+    | '/exam/written/result'
+    | '/exam/written/run'
   id:
     | '__root__'
     | '/'
@@ -451,10 +484,13 @@ export interface FileRouteTypes {
     | '/api/public/ai-seed-tick'
     | '/api/public/backup-sync'
     | '/exam/admission/chapter'
+    | '/exam/admission/practice'
     | '/exam/practice/chapter'
     | '/exam/practice/result'
     | '/exam/practice/run'
     | '/exam/practice/subject'
+    | '/exam/written/result'
+    | '/exam/written/run'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -662,6 +698,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAiCacheRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/exam/written/run': {
+      id: '/exam/written/run'
+      path: '/written/run'
+      fullPath: '/exam/written/run'
+      preLoaderRoute: typeof ExamWrittenRunRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/written/result': {
+      id: '/exam/written/result'
+      path: '/written/result'
+      fullPath: '/exam/written/result'
+      preLoaderRoute: typeof ExamWrittenResultRouteImport
+      parentRoute: typeof ExamRoute
+    }
     '/exam/practice/subject': {
       id: '/exam/practice/subject'
       path: '/practice/subject'
@@ -688,6 +738,13 @@ declare module '@tanstack/react-router' {
       path: '/practice/chapter'
       fullPath: '/exam/practice/chapter'
       preLoaderRoute: typeof ExamPracticeChapterRouteImport
+      parentRoute: typeof ExamRoute
+    }
+    '/exam/admission/practice': {
+      id: '/exam/admission/practice'
+      path: '/admission/practice'
+      fullPath: '/exam/admission/practice'
+      preLoaderRoute: typeof ExamAdmissionPracticeRouteImport
       parentRoute: typeof ExamRoute
     }
     '/exam/admission/chapter': {
@@ -762,10 +819,13 @@ interface ExamRouteChildren {
   ExamRunRoute: typeof ExamRunRoute
   ExamSelectRoute: typeof ExamSelectRoute
   ExamAdmissionChapterRoute: typeof ExamAdmissionChapterRoute
+  ExamAdmissionPracticeRoute: typeof ExamAdmissionPracticeRoute
   ExamPracticeChapterRoute: typeof ExamPracticeChapterRoute
   ExamPracticeResultRoute: typeof ExamPracticeResultRoute
   ExamPracticeRunRoute: typeof ExamPracticeRunRoute
   ExamPracticeSubjectRoute: typeof ExamPracticeSubjectRoute
+  ExamWrittenResultRoute: typeof ExamWrittenResultRoute
+  ExamWrittenRunRoute: typeof ExamWrittenRunRoute
 }
 
 const ExamRouteChildren: ExamRouteChildren = {
@@ -775,10 +835,13 @@ const ExamRouteChildren: ExamRouteChildren = {
   ExamRunRoute: ExamRunRoute,
   ExamSelectRoute: ExamSelectRoute,
   ExamAdmissionChapterRoute: ExamAdmissionChapterRoute,
+  ExamAdmissionPracticeRoute: ExamAdmissionPracticeRoute,
   ExamPracticeChapterRoute: ExamPracticeChapterRoute,
   ExamPracticeResultRoute: ExamPracticeResultRoute,
   ExamPracticeRunRoute: ExamPracticeRunRoute,
   ExamPracticeSubjectRoute: ExamPracticeSubjectRoute,
+  ExamWrittenResultRoute: ExamWrittenResultRoute,
+  ExamWrittenRunRoute: ExamWrittenRunRoute,
 }
 
 const ExamRouteWithChildren = ExamRoute._addFileChildren(ExamRouteChildren)

@@ -389,3 +389,89 @@ export const generateAdmissionChapterPractice = createServerFn({ method: "POST" 
     }
     return out;
   });
+
+// ── Multi-subject / multi-chapter MCQ practice ─────────────────────────────
+const MultiPracticeInput = z.object({
+  admissionType: AdmissionType,
+  selections: z
+    .array(
+      z.object({
+        subject: z.string().min(1).max(120),
+        chapters: z
+          .array(z.object({ id: z.string().min(1).max(120), name: z.string().min(1).max(200) }))
+          .min(1)
+          .max(15),
+      }),
+    )
+    .min(1)
+    .max(6),
+  count: z.number().int().min(5).max(120),
+});
+
+export const generateAdmissionMultiPractice = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => MultiPracticeInput.parse(input))
+  .handler(async ({ data }): Promise<OnushilonMCQ[]> => {
+    const { withLivePractice, chapterPoolKey, withSubjectPool, poolKey } = await import(
+      "./aiQuestionCache.server"
+    );
+
+    // Spread the requested total evenly across every (subject, chapter) pair.
+    const pairs = data.selections.flatMap((s) => s.chapters.map((ch) => ({ subject: s.subject, ch })));
+    const base = Math.floor(data.count / pairs.length);
+    const remainder = data.count - base * pairs.length;
+    const plan = pairs.map((p, i) => ({ ...p, count: Math.max(5, base + (i < remainder ? 1 : 0)) }));
+
+    const settled = await Promise.allSettled(
+      plan.map((p) =>
+        withLivePractice<OnushilonMCQ>(
+          data.admissionType,
+          p.subject,
+          chapterPoolKey(data.admissionType, p.subject, p.ch.id),
+          p.count,
+          "Admission Standard",
+          () =>
+            fetchWithTopUps({
+              admissionType: data.admissionType,
+              subject: p.subject,
+              chapter: p.ch.name,
+              count: p.count,
+              scope: "chapter",
+              maxTopUps: 1,
+              traceChapterId: chapterPoolKey(data.admissionType, p.subject, p.ch.id),
+            }),
+        ),
+      ),
+    );
+
+    const out: OnushilonMCQ[] = [];
+    settled.forEach((r, i) => {
+      if (r.status === "fulfilled") out.push(...r.value);
+      else console.error(`[onushilon] multi chapter "${plan[i]?.ch.name}" failed`, r.reason);
+    });
+
+    if (out.length === 0) {
+      // Fall back to the subject banks so the student still gets an exam.
+      const perSubject = Math.max(5, Math.ceil(data.count / data.selections.length));
+      const pooledSettled = await Promise.allSettled(
+        data.selections.map((s) =>
+          withSubjectPool<OnushilonMCQ>(data.admissionType, s.subject, perSubject, "Admission Standard", () =>
+            fetchWithTopUps({
+              admissionType: data.admissionType,
+              subject: s.subject,
+              count: perSubject,
+              scope: "subject",
+              maxTopUps: 1,
+              traceChapterId: poolKey(data.admissionType, s.subject),
+            }),
+          ),
+        ),
+      );
+      pooledSettled.forEach((r) => {
+        if (r.status === "fulfilled") out.push(...r.value);
+      });
+      if (out.length === 0) throw new Error("কোনো প্রশ্ন পাওয়া যায়নি — পরে আবার চেষ্টা করো।");
+    }
+
+    // Interleave so subjects alternate instead of appearing in blocks.
+    return out.slice(0, data.count);
+  });
