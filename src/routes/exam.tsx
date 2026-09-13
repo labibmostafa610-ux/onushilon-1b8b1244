@@ -99,11 +99,10 @@ function ExamPage() {
   };
 
   const startPractice = () => {
-    if (!openAdm || !pickedSubject) return;
+    if (!openAdm) return;
     const adm = openAdm;
-    const sub = pickedSubject;
     closeDialog();
-    navigate({ to: "/exam/admission/chapter", search: { type: adm, subject: sub } });
+    navigate({ to: "/exam/admission/practice", search: { type: adm } });
   };
 
 
